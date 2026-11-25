@@ -1,0 +1,96 @@
+# Отчёт: миграция паттернов v1.7.0 / v4.4 → patterns_rules_engine.json
+
+Дата: 2026-11-06
+Автор: Спринт 0, шаг 2.2
+Источник: сверка patterns_rules_engine_v4.4.json (70) с patterns_rules_engine.json (32)
+
+## Причина расхождения 70 → 32
+
+`migrate_data.py` (строка 228) мигрирует из `patterns_rules_engine_v1_7_0.json` (архив bio-expert 2.0), а НЕ из v4.4.
+В v1.7.0 было 32 правила. В v4.4 — 70. Разница 38 — паттерны, добавленные в v4.x ПОСЛЕ v1.7.0.
+Таким образом, 32 — это НЕ «потерянные при миграции», а «все, что были в v1.7.0».
+38 — это НОВЫЕ паттерны v4.x, ещё не включённые в рабочий движок.
+
+## Эталон results_v6.json
+
+Эталон содержит 10 паттернов (результат движка v1.7.0):
+- EXTERNAL_DEHYDRATION
+- EXTERNAL_POLYMORBIDITY
+- HEPATODYSTROPHY_ADVANCED
+- HEPATODYSTROPHY_INITIAL
+- HEPATOPATHY_FAT_MOBILIZATION_HDL_LDL
+- NEPHROPATHY_SUSPECTED
+- OSTEODYSTROPHY_ACIDOSIS_CLINICAL
+- OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL
+- PANCREOPATHY_PROBABLE
+- PANCREOPATHY_SUSPECTED
+
+engine.py воспроизводит эталон 1:1 (см. tests/_run_check.txt и tests/_run_check_new.json).
+
+## 38 паттернов v4.4, отсутствующих в текущем движке
+
+### Группа A — CANDIDATE (9), НЕ ВОЗВРАЩАТЬ
+Причина: rule_status=CANDIDATE, confidence_level=CANDIDATE. Это гипотезы, место — 12_candidates.jsonl.
+- CAND_CAND_001
+- CAND_CAND_002
+- CAND_CAND_003
+- CAND_CAND_004
+- CAND_CAND_005
+- CAND_CAND_006
+- CAND_CAND_007
+- CAND_CAND_008
+- CAND_CAND_009
+
+### Группа B — EXPERT_ONLY / CONFIRMED (29), ВОЗВРАЩАТЬ ПОЭТАПНО
+Причина: реальные паттерны v4.4, добавленные после v1.7.0. Не входят в эталон results_v6.json (эталон — v1.7.0).
+Стратегия: добавить в patterns_rules_engine_extended.json (61 = 32 + 29), переключить engine.py на него ПОСЛЕ закрытия reference-дыр (Спринт 1).
+
+1. CHOLE_STASIS_SUBCLINICAL         — EXPERT_ONLY, middle, cattle
+2. CHOLE_STASIS_CLINICAL            — EXPERT_ONLY, middle, cattle
+3. URINARY_TRACT_INFLAMMATION       — EXPERT_ONLY, middle, cattle
+4. REPRO_URINARY_VICIOUS_CIRCLE     — EXPERT_ONLY, middle, cattle
+5. ANEMIA_IRON_DEFICIENCY_CRITICAL  — EXPERT_ONLY, middle, cattle
+6. IMMUNODEFICIENCY_CALVES_SUSPECTED — EXPERT_ONLY, middle, cattle
+7. IMMUNODEFICIENCY_CALVES_ADVANCED — EXPERT_ONLY, middle, cattle
+8. IMMUNODEFICIENCY_CALVES_AGE2     — EXPERT_ONLY, middle, cattle
+9. ACIDOSIS_ABVS                    — EXPERT_ONLY, middle, cattle
+10. ACIDOSIS_HYPERCHLOREMIA         — EXPERT_ONLY, middle, cattle
+11. RICKETS_ACIDOTIC_CALVES_V44     — EXPERT_ONLY, middle, cattle
+12. MYOCARDIODYSTROPHY_SUSPECTED    — EXPERT_ONLY, middle, cattle
+13. MYOCARDIODYSTROPHY_PROBABLE     — EXPERT_ONLY, middle, cattle
+14. MYOCARDIODYSTROPHY_CALIBRATED   — EXPERT_ONLY, middle, cattle
+15. ABOMASUM_DISPLACEMENT_SUSPECTED — EXPERT_ONLY, middle, cattle
+16. ABOMASUM_DISPLACEMENT_CONFIRMED — EXPERT_ONLY, middle, cattle
+17. HYPOMAGNESEMIA_TETANY_RISK      — EXPERT_ONLY, middle, cattle
+18. HYPOMAGNESEMIA_HYPOCALCEMIA_FRESH — EXPERT_ONLY, middle, cattle
+19. HYPOCALCEMIA_TETANY_SHEEP       — EXPERT_ONLY, middle, sheep (не cattle!)
+20. HYPOMAGNESEMIA_PREDISPOSITION_CAL — EXPERT_ONLY, middle, cattle
+21. DEHYDRATION_CALIBRATED          — EXPERT_ONLY, middle, cattle
+22. STRESS_HYPERGLYCEMIA            — EXPERT_ONLY, middle, cattle
+23. STRESS_HYPERGLYCEMIA_ALBGQ      — EXPERT_ONLY, middle, cattle
+24. POLYMORBID_ACIDOSIS_PANCREO_HEPATO_OSTEO — EXPERT_ONLY, middle, cattle
+25. POLYMORBID_ACIDOSIS_HEPATO_ANEMIA — EXPERT_ONLY, middle, cattle
+26. RICKETS_OSTEODYSTROPHY_TRIAD    — EXPERT_ONLY, middle, cattle
+27. OSTEODYSTROPHY_VITD_IMMUNODEFICIENCY — EXPERT_ONLY, middle, cattle
+28. OSTEODYSTROPHY_ZINC_IMMUNODEFICIENCY — EXPERT_ONLY, middle, cattle
+29. POLYMORBID_CASCADE_FULL         — EXPERT_ONLY, middle, cattle
+
+## Что сделано в этом шаге
+
+1. Создан patterns_rules_engine_extended.json (61 правило = 32 + 29).
+2. engine.py НЕ переключён на extended (воспроизводит эталон v6).
+3. Переключение — в Спринте 1, после reference-дыр.
+## ВАЖНО (обновление 2.3c)
+
+29 паттернов v4.4 НЕ ВАЛИДНЫ по pattern_schema.json. 76 ошибок:
+- graph_role: "middle" (28 паттернов) — не в схеме (только root/intermediate/leaf/terminal/external)
+- op: "between" (CHOLE_STASIS_SUBCLINICAL, MYOCARDIODYSTROPHY_SUSPECTED)
+- op: "flag", value_type: "boolean", value: true (POLYMORBID_*, REPRO_URINARY_VICIOUS_CIRCLE)
+- value_type: "reference_range" (CHOLE_STASIS_SUBCLINICAL, MYOCARDIODYSTROPHY_SUSPECTED)
+- conditions: [] (URINARY_TRACT_INFLAMMATION)
+
+Это истинная причина, почему 29 паттернов не в рабочем движке:
+они писались под расширенную схему, которой в pattern_schema.json нет.
+
+Файл переименован в patterns_rules_engine_extended.draft.json.
+Включать в движок после нормализации (Спринт 1.5 или отдельный мини-спринт).

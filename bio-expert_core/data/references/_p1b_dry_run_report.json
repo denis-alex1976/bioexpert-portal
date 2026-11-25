@@ -1,0 +1,38 @@
+{
+  "stats": {
+    "total": 961,
+    "fact_from_notes": 505,
+    "source_from_fact": 505,
+    "fallback_by_school": 446,
+    "still_none": 10,
+    "conflict_fact_not_in_lb": 0
+  },
+  "examples_still_none": [
+    {
+      "analyte": "HCT",
+      "school": "western_2011",
+      "notes": "group assigned per user approval; species-group"
+    },
+    {
+      "analyte": "ERY_DIAMETER",
+      "school": "western_2011",
+      "notes": "group assigned per user approval; species-group"
+    },
+    {
+      "analyte": "ERY_DIAMETER",
+      "school": "western_2011",
+      "notes": "group assigned per user approval; species-group"
+    },
+    {
+      "analyte": "ERY_DIAMETER",
+      "school": "western_2011",
+      "notes": "group assigned per user approval; species-group"
+    },
+    {
+      "analyte": "ERY_DIAMETER",
+      "school": "western_2011",
+      "notes": "group assigned per user approval; species-group"
+    }
+  ],
+  "expected_by_source": "KONDR1985 + PETROV2019 (+None for western_2011)"
+}

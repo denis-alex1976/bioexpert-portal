@@ -1,0 +1,22 @@
+{
+  "_comment": "D-034 + D-044a + Sprint 1.4: kasкад по списку групп. v1.3 добавляет DRY, LACT, COWS_ALL, FRESH_1_14D, LACT_HIGH_YIELD, LACT_GENERAL. Закрывает reference-дыры для взрослых коров через COWS_ALL (D-034: каскад по списку групп).",
+  "_version": "1.3",
+  "_date": "2026-11-06",
+  "_audit": "data/kb/_out_reference_gaps.txt, data/kb/_out_cows_all_coverage.txt",
+  "inherit": {
+    "DRY_2": ["DRY", "COWS_ALL", "COWS_ALL_GENERAL"],
+    "DRY": ["COWS_ALL", "COWS_ALL_GENERAL"],
+    "FRESH": ["FRESH", "FRESH_1_14D", "COWS_ALL", "COWS_ALL_GENERAL"],
+    "FRESH_1_14D": ["FRESH", "COWS_ALL", "COWS_ALL_GENERAL"],
+    "LACT": ["COWS_ALL", "COWS_ALL_GENERAL"],
+    "LACT_GENERAL": ["LACT", "COWS_ALL", "COWS_ALL_GENERAL"],
+    "LACT_HIGH_YIELD": ["HIGH_YIELD", "LACT", "COWS_ALL", "COWS_ALL_GENERAL"],
+    "HIGH_YIELD": ["LACT", "COWS_ALL", "COWS_ALL_GENERAL"],
+    "MID_YIELD": ["LACT", "COWS_ALL", "COWS_ALL_GENERAL"],
+    "COWS_ALL": ["COWS_ALL_GENERAL"],
+    "PREGNANT": ["COWS_ALL_GENERAL", "COWS_ALL"],
+    "HEIFERS": ["COWS_ALL_GENERAL", "COWS_ALL"],
+    "CALVES_3_6M": ["CALVES"],
+    "COWS_STANDARD": ["COWS_ALL"]
+  }
+}

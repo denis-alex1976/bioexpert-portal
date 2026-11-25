@@ -1,0 +1,8 @@
+{
+  "_comment": "Правила распространения статусов по графу патогенеза. Если у источника статус CONFIRMED — цель получает HIGH_RISK. SUSPECTED не активирует цель (null).",
+  "_version": "1.0",
+  "rules": [
+    {"if_source_status": "CONFIRMED", "then_target_status": "HIGH_RISK"},
+    {"if_source_status": "SUSPECTED", "then_target_status": null}
+  ]
+}

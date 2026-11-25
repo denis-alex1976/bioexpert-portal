@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+*.exe
+*.bak*
+*.v_before*
+.venv/
+venv/
+service-account.json
+.streamlit/secrets.toml
+portal_audit.db

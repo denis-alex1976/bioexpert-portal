@@ -1,0 +1,186 @@
+{
+  "ref_file": "C:\\Users\\d.plomodjalov\\Desktop\\БИОХИМИЯ, Логойка\\ШАБЛОНЫ\\bio-expert_core\\data\\references\\reference_matrix.jsonl",
+  "lb_file": "C:\\Users\\d.plomodjalov\\Desktop\\БИОХИМИЯ, Логойка\\ШАБЛОНЫ\\bio-expert_core\\data\\literature\\literature_facts.jsonl",
+  "total_ref_rows": 961,
+  "already_has_source_id": 0,
+  "can_fill_from_lb": 0,
+  "no_fact_id": 961,
+  "fact_id_not_in_lb": 0,
+  "fact_to_source_map_size": 2792,
+  "expected_by_source_after_patch": {
+    "KONDR1985_PETROV2019_or_specific": 0,
+    "still_none": 961
+  },
+  "unmatched_examples": [
+    {
+      "reason": "no_fact_id",
+      "keys": [
+        "analyte",
+        "group",
+        "school",
+        "species",
+        "low",
+        "high",
+        "clinical_low",
+        "clinical_high",
+        "critical_low",
+        "critical_high",
+        "unit",
+        "extraction_notes"
+      ]
+    },
+    {
+      "reason": "no_fact_id",
+      "keys": [
+        "analyte",
+        "group",
+        "school",
+        "species",
+        "low",
+        "high",
+        "clinical_low",
+        "clinical_high",
+        "critical_low",
+        "critical_high",
+        "unit",
+        "extraction_notes"
+      ]
+    },
+    {
+      "reason": "no_fact_id",
+      "keys": [
+        "analyte",
+        "group",
+        "school",
+        "species",
+        "low",
+        "high",
+        "clinical_low",
+        "clinical_high",
+        "critical_low",
+        "critical_high",
+        "unit",
+        "extraction_notes"
+      ]
+    },
+    {
+      "reason": "no_fact_id",
+      "keys": [
+        "analyte",
+        "group",
+        "school",
+        "species",
+        "low",
+        "high",
+        "clinical_low",
+        "clinical_high",
+        "critical_low",
+        "critical_high",
+        "unit",
+        "extraction_notes"
+      ]
+    },
+    {
+      "reason": "no_fact_id",
+      "keys": [
+        "analyte",
+        "group",
+        "school",
+        "species",
+        "low",
+        "high",
+        "clinical_low",
+        "clinical_high",
+        "critical_low",
+        "critical_high",
+        "unit",
+        "extraction_notes"
+      ]
+    },
+    {
+      "reason": "no_fact_id",
+      "keys": [
+        "analyte",
+        "group",
+        "school",
+        "species",
+        "low",
+        "high",
+        "clinical_low",
+        "clinical_high",
+        "critical_low",
+        "critical_high",
+        "unit",
+        "extraction_notes"
+      ]
+    },
+    {
+      "reason": "no_fact_id",
+      "keys": [
+        "analyte",
+        "group",
+        "school",
+        "species",
+        "low",
+        "high",
+        "clinical_low",
+        "clinical_high",
+        "critical_low",
+        "critical_high",
+        "unit",
+        "extraction_notes"
+      ]
+    },
+    {
+      "reason": "no_fact_id",
+      "keys": [
+        "analyte",
+        "group",
+        "school",
+        "species",
+        "low",
+        "high",
+        "clinical_low",
+        "clinical_high",
+        "critical_low",
+        "critical_high",
+        "unit",
+        "extraction_notes"
+      ]
+    },
+    {
+      "reason": "no_fact_id",
+      "keys": [
+        "analyte",
+        "group",
+        "school",
+        "species",
+        "low",
+        "high",
+        "clinical_low",
+        "clinical_high",
+        "critical_low",
+        "critical_high",
+        "unit",
+        "extraction_notes"
+      ]
+    },
+    {
+      "reason": "no_fact_id",
+      "keys": [
+        "analyte",
+        "group",
+        "school",
+        "species",
+        "low",
+        "high",
+        "clinical_low",
+        "clinical_high",
+        "critical_low",
+        "critical_high",
+        "unit",
+        "extraction_notes"
+      ]
+    }
+  ]
+}

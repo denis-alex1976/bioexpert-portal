@@ -1,0 +1,192 @@
+{
+  "version": "v1.12",
+  "date": "2026-10-31",
+  "layers": {
+    "01_deviations": {
+      "rows": 237791,
+      "no_ref": 175530,
+      "significant": 21084,
+      "note": "no_ref 78.5% -> 73.8% (186739 -> 175530) после PATCH-20/20b/20c/20d group_map.py. COWS_ALL_GENERAL 1857 -> 192; DRY -> 2100; FRESH -> 2124; LACT -> 1983. Остаток no_ref — reference-дыры (GOT/GPT/BIL/LIPA/CHOL/TRI для FRESH/DRY/LACT), задача B.",
+      "normal": 41177,
+      "severity": {
+        "none": 41177,
+        "moderate": 11996,
+        "severe": 4736,
+        "critical": 4352
+      }
+    },
+    "02_complexes": {
+      "animals": 8342,
+      "single": 5945,
+      "complex": 2262,
+      "unique": 1110,
+      "avg_deviations": 2.53,
+      "note": "Перепрогон после 01: significant_rows 21084, animals 8342, unique 1110, avg 2.53. CA_low доминирует; CA_low+GLU_low вошёл в топ (гипогликемия+гипокальциемия).",
+      "significant_rows": 21084
+    },
+    "03_complex_to_pattern": {
+      "complexes_n2": 2262,
+      "unique": 359,
+      "avg_confidence": 0.934,
+      "note": "ANEMIA attribution-шум; PO4_high — reference дыра."
+    },
+    "04_analyte_to_pattern": {
+      "significant_rows": 12113,
+      "unique_rules": 105,
+      "avg_confidence": 0.794,
+      "note": "Severity не влияет для CAPO4P (см. 09)."
+    },
+    "05_pattern_graph": {
+      "status": "deferred",
+      "reason": "LLM-шаги не патогенез; граф — из экспертного источника (М3)."
+    },
+    "06_pattern_causes": {
+      "patterns": 28,
+      "causes_with_quote": 1956,
+      "rows": 593,
+      "avg_causes_per_pattern": 21.18,
+      "note": "v1 не тронут (D-047b); нормализация в v2."
+    },
+    "06_pattern_causes_v2": {
+      "file": "06_pattern_causes.v2.jsonl",
+      "rows": 593,
+      "rows_with_theme": 582,
+      "coverage": 0.981,
+      "null": 11,
+      "themes": 48,
+      "uniq_theme_with_subtype": 61,
+      "hypocalcemia": "187 -> 39 themes (49 subtypes)",
+      "anemia": "107 -> 15",
+      "hyperglycemia": "113 -> 26",
+      "note": "Словарь 48 тем, не стемминг; подтипы не склеиваются; null 11 (D-010)."
+    },
+    "06_unmapped_causes": {
+      "rows": 10095,
+      "keys": 603,
+      "note": "keys=603 (факт; было 2706 в слепке — не подтвердилось, D-017)."
+    },
+    "07_pattern_prognosis": {
+      "status": "deferred",
+      "reason": "prognosis в LLM = 0/374."
+    },
+    "08_group_patterns": {
+      "groups": 10,
+      "animals_with_llm": 7200,
+      "cows_all_general": 192,
+      "dry": 2100,
+      "fresh": 2124,
+      "lact": 1983,
+      "high_yield": 79,
+      "note": "COWS_ALL_GENERAL 1857->192 (-90%, fallback D-010: с/д, откорм, группа N, даты, не-КРС). HIGH_YIELD 233->79 (раздой -> FRESH). n_animals = уникальные animal_id; ИТОГО 8565 vs 8811 (246 в 2+ протоколах)."
+    },
+    "09_severity_risk": {
+      "file": "09_severity_risk.jsonl",
+      "size_bytes": 31772,
+      "rows": 68,
+      "rows_monotonic_rule": 24,
+      "rows_nonmonotonic_observation": 44,
+      "min_n_per_bin": 10,
+      "skipped_n_lt_10": 229,
+      "key_rule": "CA/low -> HYPOCALCEMIA_PARESIS_RISK: 0.259->0.326->0.387, asc",
+      "note": "CAPO4P/low->PANCREOPATHY noise; GLU/high observation (severe-пик). Не обобщать."
+    },
+    "10_style_profile": {
+      "file": "10_style_profile.json",
+      "size_bytes": 538669,
+      "version": "1.0-draft",
+      "status": "draft",
+      "n_terms": 351,
+      "n_recommendations": 925,
+      "n_quotes": 500,
+      "n_phrases": 100,
+      "PH_MIN_DF": 10,
+      "PH_MAX_DF": 150,
+      "structure_ok": true,
+      "defects": [
+        "terms: падежи слились не полностью (гепатодистрофия/гепатодистрофии раздельно) — 351 завышено",
+        "phrases: boilerplate (df<=150 не спас; параметризованный шаблон отчёта) — не обороты"
+      ],
+      "note": "Draft. Главное (terms, recommendations, structure) записано. Починка — отдельная задача."
+    },
+    "11_anomalies": {
+      "file": "11_anomalies.jsonl",
+      "rows": 10,
+      "by_type": {
+        "attribution_noise": 1,
+        "group_residual": 1,
+        "quote_mismatch": 2,
+        "reference_gap": 1,
+        "unmapped": 1,
+        "normalization_null": 1,
+        "severity_heterogeneity": 1,
+        "style_draft_defect": 2
+      },
+      "note": "Плоский jsonl. extraction_notes — в манифесте (D-017: не смешивать). 1857=08(animals), 117096=01(строки) — разные срезы."
+    },
+    "12_candidates": {
+      "file": "12_candidates.jsonl",
+      "rows": 4301,
+      "quarantine": true,
+      "status": "candidate",
+      "source": "06_unmapped_causes",
+      "unique_keys": 603,
+      "artifacts_flagged": 203,
+      "n_neq_n_ids_pairs": 5,
+      "note": "Карантин D-047c. Кандидат = уникальная (key,cause). n_occurrences = вхождения, n_ids = протоколы. 203 помечены possible_artifact (не фильтр). 5 пар n>n_ids (diff=1): 4x 'ГГТ (гиперферментемия)', 1x 'α-амилаза (гипоферментемия)' — множественные вхождения цитаты в одном протоколе, не дубли id."
+    },
+    "group_map": {
+      "file": "group_map.py",
+      "version": "PATCH-20d",
+      "pairs": 85,
+      "canonical_codes": 10,
+      "exact_map": {
+        "д": "LACT"
+      },
+      "patches": [
+        "PATCH-20 (14 правил, 26->40)",
+        "PATCH-20b (EXACT_MAP + 25, 40->82)",
+        "PATCH-20c (100 дн/200 дн, 82->84)",
+        "PATCH-20d (порядок + после отела, 84->85)"
+      ],
+      "note": "Единый substring-маппинг + EXACT_MAP. Идемпотентно. Снимки .v1-.v4. Fallback COWS_ALL_GENERAL."
+    }
+  },
+  "anomalies": [
+    "ANEMIA_IRON_DEFICIENCY attribution-шум (все слои)",
+    "PO4_high — reference дыра",
+    "no_ref 89.2%",
+    "Слой 5: граф из LLM-шагов не патогенез (deferred)",
+    "Слой 7: prognosis в LLM = 0/374 (deferred)",
+    "avg_causes 21.18 — шум формулировок (закрыто нормализацией v2)",
+    "COWS_ALL_GENERAL 1857 — остаток 'д' + неопознанные",
+    "1956 не воспроизводится: sum_n_protocols=1893, sum_quote_examples=970 (D-017)",
+    "Severity-сигнал неоднороден: 24/625 монотонных, 68 сигнальных; CAPO4P — не влияет, CA/GLU/KREA/CHOL — влияет",
+    "Слой 10 (draft): terms — падежи не полностью слиты; phrases — boilerplate, не обороты",
+    "Attribution noise ANEMIA: confidence 0.006–1.0 (24/106 в 0.55–0.62); слепок 0.55–0.62 — оценка, D-017",
+    "06_unmapped_causes: 603 key (не 2706); 4301 (key,cause)-кандидатов; 5 пар n>n_ids (diff=1) — множественные вхождения цитаты в одном протоколе; 203 possible_artifact помечены (CAND_/_dysbalance/_deficiency/UPPER), не фильтр.",
+    "Перепрогон 01/02/08 с group_map.py: 01 no_ref 89.2%->78.5%; DRY 3263->42229; COWS_ALL_GENERAL 117096->51364; CALVES 8239->22438; COWS_ALL 1501->14172. 02 unique 374->957. 08 без изменений. Факт: ~1565 с/с-животных (не 1009, D-017).",
+    "COWS_ALL_GENERAL 192 fallback (D-010): с/д, откорм, группа 3/4/6, даты, \"-\", т, ст., п/з, не-КРС (свинья/утёнок/утка/кобыла/хряк/ярки). Не гадать — оставлено fallback.",
+    "08 ИТОГО 8565 vs 8811: n_animals = уникальные animal_id; 246 animal_id в 2+ протоколах. Не баг, определение.",
+    "HIGH_YIELD 233->79 после PATCH-20d: \"раздой\" -> FRESH (по решению \"раздой = начало лактации\")."
+  ],
+  "notes": [
+    "v1.2/v1.3/v1.4/v1.5 — снимки (D-047b). Не перезаписывать.",
+    "v1.6: добавлен 10_style_profile (draft). Слои 01–09 без изменений.",
+    "Нормализация: 187 -> 39 тем (не 5–7; 5–7 — оценка слепка, D-017).",
+    "F1 (0.008/0.179) — не критерий KB (ТЗ п.6).",
+    "Attribution-шум: эксперт даёт паттерны на протокол, не на животное.",
+    "Слой 9: severity — предиктор для части пар; 24 rule + 44 observation.",
+    "Слой 10: draft, починка стеммера и phrases — отдельная задача (diff между отчётами / шаблонные слоты).",
+    "Слои 1–4, 6, 8, 9 закрыты; 10 — draft. Слои 5, 7 deferred.",
+    "v1.7: добавлен 11_anomalies (10); уточнение 1857 = 08 (animals), 117096 = 01 (строки) — разные срезы.",
+    "11: extraction_notes — в манифесте, не в jsonl (D-017).",
+    "v1.8: добавлен 12_candidates (4301, карантин). 06_unmapped.keys=603 (факт, D-017).",
+    "12: extraction_notes — в манифесте, не в jsonl (D-017); 203 флага possible_artifact (эвристика, не фильтр).",
+    "v1.9: перепрогон 01/02/08 после group_map.py (единый substring-маппинг, canonical из 08). engine.py и gold_etalon.py не тронуты (D-017).",
+    "group_map.py: canonical=10 кодов 08; union ключей build_deviations∪build_group∪test_engine_v3; с/с добавлен (корень расхождения). mapping_groups.json (М1, exact) — отдельный слой.",
+    "v1.10: GROUP_MAP PATCH-20 (14 правил, 26->40 пар). no_ref 186739->179205.",
+    "v1.11: PATCH-20b (EXACT_MAP + 25 правил) + PATCH-20c (100 дн/200 дн). no_ref 179205->176357. 84 пары.",
+    "v1.12: PATCH-20d (порядок). no_ref 176357->175530. 85 пар. COWS_ALL_GENERAL 1857->192, HIGH_YIELD 233->79."
+  ],
+  "next": "B (reference): расширить reference_matrix (GOT/GPT/BIL/LIPA/CHOL/TRI для FRESH/DRY/LACT), no_ref 73.8% -> цель. GROUP_MAP-расширение закрыто (v1.12, 85 пар, COWS_ALL_GENERAL -90%). Отдельно: перепрогон 03/04 (зависят от 01), починка 10 (стеммер/phrases), разбор 12-кандидатов, anomaly 11 (+3 записи)."
+}

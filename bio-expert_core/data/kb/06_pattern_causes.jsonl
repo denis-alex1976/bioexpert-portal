@@ -1,0 +1,30 @@
+{"pattern_code": "HYPOCALCEMIA_PARESIS_RISK", "cause_text": "Кальций — один из важнейших компонентов системы, регулирующей проницаемость мембран. ... Уровень общего кальция в крови определяется суммой ионизированного связанного с белками крови и различных анион", "source": "KONDR1985 p.81", "fact_id": "LF-00104", "confidence": "high"}
+{"pattern_code": "HYPOCALCEMIA_PARESIS_RISK", "cause_text": "Снижение содержания кальция в крови отмечается при длительном недостаточном поступлении его с кормом, плохом усвоении вследствие дефицита витамина D и паратгормона, которое обеспечивает его всасывание", "source": "KONDR1985 p.82", "fact_id": "LF-00105", "confidence": "high"}
+{"pattern_code": "OSTEODYSTROPHY_ALKALOTIC", "cause_text": "Состояние метаболического алкалоза у животных бывает при алкалозе рубца, введении в организм больших доз пищевой соды.", "source": "KONDR1985 p.69", "fact_id": "LF-00182", "confidence": "high"}
+{"pattern_code": "HYPOCALCEMIA_PARESIS_RISK", "cause_text": "Причиной гипокальциемии может быть гипофункция околощитовидных желез.", "source": "KONDR1985 p.82", "fact_id": "LF-00195", "confidence": "high"}
+{"pattern_code": "RICKETS_OSTEODYSTROPHY_TRIAD", "cause_text": "витамин_d_/_рахит", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "RICKETS_ACIDOTIC_CALVES", "cause_text": "витамин_d_/_рахит_у_телят", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "RICKETS_ACIDOTIC_CALVES", "cause_text": "врождённый_рахит_у_телят", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "OSTEODYSTROPHY_VITD_DEFICIENCY", "cause_text": "вторичная_недостаточность_витамина_d", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "STRESS_HYPERGLYCEMIA", "cause_text": "гипергликемия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "HYPOCALCEMIA_PARESIS_RISK", "cause_text": "гипокальциемия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "HYPOCALCEMIA_PARESIS_RISK", "cause_text": "гипокальциемия_ионизированного_кальция", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "HYPOCALCEMIA_PARESIS_RISK", "cause_text": "гипокальциемия_послеродовая", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "ANEMIA_IRON_DEFICIENCY", "cause_text": "гипоферроемия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "OSTEODYSTROPHY_VITD_DEFICIENCY", "cause_text": "гипохолекальциферолемия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "OSTEODYSTROPHY_ZINC_DEFICIENCY", "cause_text": "гипоцинкемия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "STRESS_HYPERGLYCEMIA", "cause_text": "глюкоза,_гипергликемия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "ANEMIA_IRON_DEFICIENCY", "cause_text": "железо,_гипоферроемия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "HYPOCALCEMIA_PARESIS_RISK", "cause_text": "кальций,_гипокальциемия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "OSTEODYSTROPHY_VITD_DEFICIENCY", "cause_text": "недостаточность_витамина_d", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "RICKETS_ACIDOTIC_CALVES", "cause_text": "недостаточность_витамина_d_и_врождённый_рахит_у_телят", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "HYPOCALCEMIA_PARESIS_RISK", "cause_text": "общий_кальций/_гипокальциемия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "HYPOCALCEMIA_PARESIS_RISK", "cause_text": "послеродовая_гипокальциемия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "RICKETS_OSTEODYSTROPHY_TRIAD", "cause_text": "рахит", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "RICKETS_ACIDOTIC_CALVES", "cause_text": "рахит_у_телят", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "HYPOCALCEMIA_PARESIS_RISK", "cause_text": "скрытый_дефицит_кальция", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "HYPOCALCEMIA_PARESIS_RISK", "cause_text": "снижение_концентрации_общего_кальция", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "OSTEODYSTROPHY_ZINC_DEFICIENCY", "cause_text": "цинк,_гипоцинкемия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "OSTEODYSTROPHY_ZINC_DEFICIENCY", "cause_text": "цинковая_недостаточность", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "OSTEODYSTROPHY_ENZOOTIC_ZINC", "cause_text": "энзоотическая_остеодистрофия", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}
+{"pattern_code": "RICKETS_OSTEODYSTROPHY_TRIAD", "cause_text": "энзоотический_рахит", "source": "expert_key_map", "fact_id": null, "confidence": "medium"}

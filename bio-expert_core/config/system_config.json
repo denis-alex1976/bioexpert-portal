@@ -1,0 +1,36 @@
+{
+  "project": "bio-expert_core",
+  "version": "3.0",
+  "archive_path": "C:\\Users\\d.plomodjalov\\Desktop\\БИОХИМИЯ, Логойка\\ШАБЛОНЫ\\bio-expert 2.0",
+  "legacy_references_path": "C:\\Users\\d.plomodjalov\\Desktop\\БИОХИМИЯ, Логойка\\ШАБЛОНЫ\\bio-expert\\data\\reference_ranges_v6.4.jsonl",
+  "paths": {
+    "references": "data/references/",
+    "patterns": "data/patterns/",
+    "graph": "data/graph/",
+    "schemas": "config/schemas/",
+    "tests": "tests/",
+    "prognosis": "data/prognosis/",
+    "auth": "data/auth/",
+    "audit": "data/audit/",
+    "admin": "data/admin/",
+    "sync": "data/sync/",
+    "backups": "backups/"
+  },
+  "defaults": {
+    "school": "soviet_1985",
+    "species": "cattle"
+  },
+  "files": {
+    "reference_matrix": "data/references/reference_matrix.jsonl",
+    "schools_registry": "data/references/schools_registry.json",
+    "mapping_groups": "data/references/mapping_groups.json",
+    "reference_mapping_rules": "data/references/reference_mapping_rules.json",
+    "units_converter": "data/references/units_converter.json",
+    "patterns_rules_engine": "data/patterns/patterns_rules_engine.json",
+    "z_score_config": "data/patterns/z_score_config.json",
+    "conditions_operators": "data/patterns/conditions_operators.json",
+    "pathogenesis_graph": "data/graph/pathogenesis_graph.json",
+    "prognosis_links": "data/graph/prognosis_links.json",
+    "propagation_rules": "data/graph/propagation_rules.json"
+  }
+}

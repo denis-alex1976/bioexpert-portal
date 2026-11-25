@@ -1,0 +1,157 @@
+{
+  "_version": "1.0",
+  "_date": "2026-11-06",
+  "_source": "bio-expert/data/prognosis_rules_v1.0.json + bio-expert 2.0/prognosis_links_v1.0.json",
+  "_note": "D-010: копия факта. Покрыто 6 из 10 паттернов эталона v6. HEPATODYSTROPHY_INITIAL/ADVANCED, EXTERNAL_DEHYDRATION, EXTERNAL_POLYMORBIDITY -> prognosis null.",
+  "risks": [
+    {
+      "risk_id": "hypocalcemia_postpartum",
+      "name": "Послеродовая гипокальциемия (субклиническая или клиническая)",
+      "trigger_patterns": [
+        "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+        "OSTEODYSTROPHY_ACIDOSIS_CLINICAL"
+      ],
+      "trigger_systems": [
+        "остеодистрофия"
+      ],
+      "min_match": 1,
+      "timeframe": "1–14 дней после отёла",
+      "consequences": [
+        "Снижение молочной продуктивности",
+        "Задержка последа",
+        "Риск эндометрита",
+        "Снижение резистентности"
+      ],
+      "correction_outcome": "Устраняется"
+    },
+    {
+      "risk_id": "subclinical_ketosis",
+      "name": "Субклинический кетоз",
+      "trigger_patterns": [
+        "PANCREOPATHY_SUSPECTED",
+        "PANCREOPATHY_PROBABLE"
+      ],
+      "trigger_systems": [
+        "панкреопатия"
+      ],
+      "min_match": 1,
+      "timeframe": "1–3 недели после отёла",
+      "consequences": [
+        "Снижение молочной продуктивности",
+        "Риск гепатоза",
+        "Иммуносупрессия",
+        "Снижение воспроизводительной функции"
+      ],
+      "correction_outcome": "Снижается"
+    },
+    {
+      "risk_id": "reduced_productivity",
+      "name": "Снижение молочной продуктивности",
+      "trigger_patterns": [
+        "PANCREOPATHY_SUSPECTED",
+        "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+        "NEPHROPATHY_SUSPECTED"
+      ],
+      "trigger_systems": [
+        "панкреопатия",
+        "остеодистрофия",
+        "нефропатия"
+      ],
+      "min_match": 2,
+      "timeframe": "в течение лактации",
+      "consequences": [
+        "Экономические потери",
+        "Снижение рентабельности"
+      ],
+      "correction_outcome": "Снижается"
+    },
+    {
+      "risk_id": "hepatopathy_progression",
+      "name": "Прогрессирование гепатодистрофии",
+      "trigger_patterns": [
+        "HEPATOPATHY_FAT_MOBILIZATION_HDL_LDL",
+        "HEPATOPATHY_FAT_MOBILIZATION_ACUTE"
+      ],
+      "trigger_systems": [
+        "гепатодистрофия"
+      ],
+      "min_match": 1,
+      "timeframe": "2–6 недель",
+      "consequences": [
+        "Снижение синтетической функции печени",
+        "Гепатоэнцефалопатия",
+        "Снижение продуктивности"
+      ],
+      "correction_outcome": "Снижается"
+    },
+    {
+      "risk_id": "immunosuppression",
+      "name": "Иммуносупрессия, заболеваемость телят",
+      "trigger_patterns": [
+        "EXTERNAL_IMMUNODEFICIENCY",
+        "PANCREOPATHY_SUSPECTED"
+      ],
+      "trigger_systems": [
+        "иммунодефицит",
+        "панкреопатия"
+      ],
+      "min_match": 2,
+      "timeframe": "после отёла, у телят 1–2 мес",
+      "consequences": [
+        "Заболеваемость телят (диспепсия, пневмония)",
+        "Снижение ответа на вакцинацию",
+        "Падёж молодняка"
+      ],
+      "correction_outcome": "Снижается"
+    },
+    {
+      "risk_id": "nephropathy_progression",
+      "name": "Прогрессирование нефропатии",
+      "trigger_patterns": [
+        "NEPHROPATHY_SUSPECTED"
+      ],
+      "trigger_systems": [
+        "нефропатия"
+      ],
+      "min_match": 1,
+      "timeframe": "4–8 недель",
+      "consequences": [
+        "Хроническая почечная недостаточность",
+        "Усугубление остеодистрофии (снижение синтеза витамина D)"
+      ],
+      "correction_outcome": "Сохраняется"
+    },
+    {
+      "risk_id": "polyhypovitaminosis",
+      "name": "Полигиповитаминоз (A, D, E)",
+      "trigger_patterns": [
+        "PANCREOPATHY_SUSPECTED",
+        "HEPATOPATHY_FAT_MOBILIZATION_HDL_LDL",
+        "NEPHROPATHY_SUSPECTED"
+      ],
+      "trigger_systems": [
+        "панкреопатия",
+        "гепатодистрофия",
+        "нефропатия"
+      ],
+      "min_match": 2,
+      "timeframe": "1–3 мес",
+      "consequences": [
+        "Снижение резистентности",
+        "Нарушение воспроизводительной функции",
+        "Остеодистрофия"
+      ],
+      "correction_outcome": "Устраняется"
+    }
+  ],
+  "pattern_code_mapping": {
+    "OST-001": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+    "OST-002": "OSTEODYSTROPHY_ACIDOSIS_CLINICAL",
+    "PAN-001": "PANCREOPATHY_SUSPECTED",
+    "PAN-002": "PANCREOPATHY_PROBABLE",
+    "HEP-001": "HEPATOPATHY_FAT_MOBILIZATION_HDL_LDL",
+    "HEP-002": "HEPATOPATHY_FAT_MOBILIZATION_ACUTE",
+    "NEP-001": "NEPHROPATHY_SUSPECTED",
+    "IMM-001": "EXTERNAL_IMMUNODEFICIENCY"
+  }
+}

@@ -1,0 +1,72 @@
+# Reference-дыры: 173310 из 237791 (72.9%)
+# Уникальных пар (analyte, group) без нормы: 274
+
+analyte         group                  n_rows  n_animals
+------------------------------------------------------------
+MG              FRESH                    2146       2124
+CL              FRESH                    2146       2124
+GE              FRESH                    2146       2124
+GOT             FRESH                    2145       2123
+BIL             FRESH                    2145       2123
+LIPA            FRESH                    2145       2123
+TRI             FRESH                    2145       2123
+KREA            FRESH                    2145       2123
+HST             FRESH                    2145       2123
+NA              FRESH                    2145       2123
+K               FRESH                    2145       2123
+PO4             FRESH                    2145       2124
+AMYL            FRESH                    2144       2122
+ALBGQ           FRESH                    2144       2122
+ALB             FRESH                    2144       2122
+GLO             FRESH                    2144       2122
+GPT             FRESH                    2143       2121
+CHOL            FRESH                    2143       2121
+BILD            FRESH                    2142       2120
+FE              FRESH                    2142       2120
+GOT             DRY                      2132       2100
+GPT             DRY                      2132       2100
+BIL             DRY                      2132       2100
+BILD            DRY                      2132       2100
+LIPA            DRY                      2132       2100
+TRI             DRY                      2132       2100
+HST             DRY                      2132       2100
+NA              DRY                      2132       2100
+K               DRY                      2132       2100
+CL              DRY                      2132       2100
+
+# Топ аналитов по числу no_ref:
+analyte           n_no_ref
+------------------------------
+TRI                   8156
+HST                   8156
+ALBGQ                 8140
+CAI                   8136
+GGT                   8038
+KORI                  8010
+GLO                   7682
+BIL                   7152
+NA                    7152
+K                     7152
+CL                    7152
+LIPA                  7151
+GOT                   7150
+FE                    7148
+GPT                   7147
+BILD                  7147
+ALB                   7135
+AMYL                  7110
+CAPO4P                5432
+MG                    5020
+
+# Топ групп по числу no_ref:
+group                  n_no_ref
+-----------------------------------
+FRESH                     51735
+LACT                      47105
+DRY                       42593
+HEIFERS                   11487
+CALVES                     8247
+COWS_ALL                   5060
+COWS_ALL_GENERAL           4890
+HIGH_YIELD                 2001
+PREGNANT                    192

@@ -1,0 +1,170 @@
+{
+  "map_id": "csv_analyte_map",
+  "version": "1.0",
+  "date": "2026-11-19",
+  "source": "expert_confirmed_2026-11-19",
+  "device_family": "Mindray",
+  "csv_format": {
+    "sep": "\t",
+    "encoding": "utf-8",
+    "decimal": ".",
+    "orientation": "long"
+  },
+  "columns": {
+    "sample_id": "ИД пробы",
+    "barcode": "Штрихкод",
+    "analyte": "Химанализ",
+    "value": "Резул.",
+    "unit": "Ед.изм.",
+    "flag": "Флаг",
+    "ref_range": "Реф.диап",
+    "species": "Животн",
+    "sample_type": "Тип пробы",
+    "order_date": "Дата заказа",
+    "done_date": "Дата вып."
+  },
+  "unit_map": {
+    "mmol/L": "mmol/l",
+    "μmol/L": "µmol/l",
+    "U/L": "U/l",
+    "g/L": "g/l",
+    "µmol/L": "µmol/l",
+    "umol/L": "µmol/l"
+  },
+  "rounding_decimals": 2,
+  "rounding_note": "Все значения округляются до 2 знаков (решение эксперта 2026-11-19)",
+  "map": {
+    "AST": {
+      "short": "GOT",
+      "unit_in": "U/L",
+      "unit_out": "U/l",
+      "type": "fact"
+    },
+    "ALT": {
+      "short": "GPT",
+      "unit_in": "U/L",
+      "unit_out": "U/l",
+      "type": "fact"
+    },
+    "γ-GT": {
+      "short": "GGT",
+      "unit_in": "U/L",
+      "unit_out": "U/l",
+      "type": "fact"
+    },
+    "T-Bil-V": {
+      "short": "BIL",
+      "unit_in": "μmol/L",
+      "unit_out": "µmol/l",
+      "type": "fact"
+    },
+    "D-Bil-V": {
+      "short": "BILD",
+      "unit_in": "μmol/L",
+      "unit_out": "µmol/l",
+      "type": "fact"
+    },
+    "α-AMY": {
+      "short": "AMYL",
+      "unit_in": "U/L",
+      "unit_out": "U/l",
+      "type": "fact"
+    },
+    "TG": {
+      "short": "TRI",
+      "unit_in": "mmol/L",
+      "unit_out": "mmol/l",
+      "type": "fact"
+    },
+    "TC": {
+      "short": "CHOL",
+      "unit_in": "mmol/L",
+      "unit_out": "mmol/l",
+      "type": "fact"
+    },
+    "CREA-S": {
+      "short": "KREA",
+      "unit_in": "μmol/L",
+      "unit_out": "µmol/l",
+      "type": "fact"
+    },
+    "UREA": {
+      "short": "HST",
+      "unit_in": "mmol/L",
+      "unit_out": "mmol/l",
+      "type": "fact"
+    },
+    "Ca": {
+      "short": "CA",
+      "unit_in": "mmol/L",
+      "unit_out": "mmol/l",
+      "type": "fact"
+    },
+    "P Ⅱ": {
+      "short": "PO4",
+      "unit_in": "mmol/L",
+      "unit_out": "mmol/l",
+      "type": "fact"
+    },
+    "Mg Ⅱ": {
+      "short": "MG",
+      "unit_in": "mmol/L",
+      "unit_out": "mmol/l",
+      "type": "fact"
+    },
+    "Fe": {
+      "short": "FE",
+      "unit_in": "μmol/L",
+      "unit_out": "µmol/l",
+      "type": "fact"
+    },
+    "Glu-G": {
+      "short": "GLU",
+      "unit_in": "mmol/L",
+      "unit_out": "mmol/l",
+      "type": "fact"
+    },
+    "TP Ⅱ": {
+      "short": "GE",
+      "unit_in": "g/L",
+      "unit_out": "g/l",
+      "type": "fact"
+    },
+    "ALB Ⅱ": {
+      "short": "ALB",
+      "unit_in": "g/L",
+      "unit_out": "g/l",
+      "type": "fact"
+    },
+    "Glo Ⅱ": {
+      "short": "GLO",
+      "unit_in": "g/L",
+      "unit_out": "g/l",
+      "type": "fact_or_formula",
+      "fallback_formula": "GE - ALB"
+    },
+    "Ca/P": {
+      "short": "CAPO4P",
+      "unit_in": "g/L",
+      "unit_out": null,
+      "type": "ratio",
+      "note": "unit прибора g/L — артефакт; значение = CA/PO4"
+    },
+    "AST/ALT": {
+      "short": "KORI",
+      "unit_in": null,
+      "unit_out": null,
+      "type": "ratio"
+    },
+    "A/G Ⅱ": {
+      "short": "ALBGQ",
+      "unit_in": null,
+      "unit_out": null,
+      "type": "fact_or_formula",
+      "fallback_formula": "ALB / GLO"
+    }
+  },
+  "unmapped_note": "25 кодов шаблона без пары в этом CSV (NA,K,CL,CAI,HDL,LDL,LDHT,AP,NEFS,CRP,CK,CKMB,UA,PAM,CORT,PROG,PTHI,T4,E3G,VITD,VITB12,CUVB,ZNVB,ABVS + др.) — маппинг не делаем до появления в CSV (D-010).",
+  "flag_rule": "Флаг '<' = ниже предела обнаружения; значение сохраняется, помечается flag='<', не теряется.",
+  "ref_rule": "Реф.диап пусто у прибора -> no_ref (D-010), не подставлять."
+}

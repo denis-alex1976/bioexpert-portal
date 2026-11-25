@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "reference_schema.json",
+  "title": "Reference Matrix Row",
+  "description": "Одна строка reference_matrix.jsonl — норма аналита для группы/школы/вида. Поля page/source/source_fact/year — трассировка LB (ТЗ LB §9: explainable AI).",
+  "type": "object",
+  "required": [
+    "analyte",
+    "group",
+    "school",
+    "low",
+    "high",
+    "unit"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "analyte": {
+      "type": "string",
+      "description": "Код аналита (CA, GLU, BHB, AST, ...)",
+      "pattern": "^[A-Z0-9_]+$"
+    },
+    "group": {
+      "type": "string",
+      "description": "Код группы животных (DRY_2, FRESH, LACT_1, ...)"
+    },
+    "school": {
+      "type": "string",
+      "description": "ID школы/источника норм",
+      "default": "soviet_1985"
+    },
+    "species": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Вид животного; null = все виды",
+      "default": "cattle"
+    },
+    "low": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Нижняя граница нормы (null = только верхняя)"
+    },
+    "high": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Верхняя граница нормы (null = только нижняя)"
+    },
+    "clinical_low": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Клинически значимая нижняя граница (опционально)"
+    },
+    "clinical_high": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Клинически значимая верхняя граница (опционально)"
+    },
+    "critical_low": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Критическая нижняя граница"
+    },
+    "critical_high": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Критическая верхняя граница"
+    },
+    "unit": {
+      "type": "string",
+      "description": "Единица измерения (mmol/L, U/l, g/l, ...)"
+    },
+    "extraction_notes": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Пометки о происхождении/неоднозначности данных"
+    },
+    "source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "LB: автор источника (например, 'Кондрахин И.П. и др.')"
+    },
+    "year": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "LB: год издания источника"
+    },
+    "source_fact": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "LB: fact_id в literature_facts.jsonl (LF-XXXXX) — трассировка LB→KB (ТЗ LB §9)"
+    },
+    "page": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "LB: номер страницы источника"
+    },
+    "source_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "KONDR1985/PETROV2019/LATIMER2011 или null"
+    },
+    "source_id_method": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "fact",
+        "school",
+        null
+      ]
+    }
+  }
+}

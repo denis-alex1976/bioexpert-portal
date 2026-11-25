@@ -1,0 +1,451 @@
+{
+  "version": "v1.19",
+  "date": "2026-11-06",
+  "layers": {
+    "01_deviations": {
+      "rows": 237791,
+      "no_ref": 35773,
+      "no_ref_pct": 15.0,
+      "significant": 60759,
+      "normal": 141259,
+      "severity": {
+        "none": 141259,
+        "moderate": 21580,
+        "severe": 16208,
+        "critical": 22971
+      },
+      "note": "Спринт 1.4: build_deviations.py пропатчен - использует inherit (D-034). no_ref 72.9% -> 15.0% (173310 -> 35773). Причина: inherit v1.3 (DRY, LACT, COWS_ALL, FRESH_1_14D, LACT_HIGH_YIELD, LACT_GENERAL). Остаток no_ref - GLO (нет COWS_ALL для GLO), HST (только CALVES), единичные. D-010: не выдумывать."
+    },
+    "02_complexes": {
+      "animals": 8775,
+      "significant_rows": 60759,
+      "unique": 5375,
+      "avg_deviations": 6.92,
+      "top_complexes": [
+        {
+          "complex": [
+            "CAPO4P_low"
+          ],
+          "n": 173
+        },
+        {
+          "complex": [
+            "ALBGQ_low",
+            "AMYL_high",
+            "BILD_low",
+            "CAPO4P_low",
+            "KORI_high"
+          ],
+          "n": 41
+        },
+        {
+          "complex": [
+            "AMYL_high",
+            "BILD_low",
+            "CAPO4P_low",
+            "KORI_high"
+          ],
+          "n": 36
+        }
+      ],
+      "note": "Спринт 1.5: пересборка. unique 1110 -> 5375 (×4.8), avg_deviations 2.53 -> 6.92 (×2.7). Новые аналиты в комплексах: ALBGQ, AMYL, BILD, KORI, LIPA (были no_ref)."
+    },
+    "03_complex_to_pattern": {
+      "file": "03_complex_to_pattern.jsonl",
+      "rows": 5372,
+      "prev_rows": 1093,
+      "input_n_ge_2": 8583,
+      "unique_complexes": 5372,
+      "avg_confidence_top": 0.957,
+      "prev_avg_confidence": 0.934,
+      "note": "Спринт 1.5: пересборка. rows 1093 -> 5372 (×4.9), unique 359 -> 5372 (×15), conf 0.934 -> 0.957. Топ-комплексы с новыми аналитами: ALBGQ, AMYL, BILD, KORI."
+    },
+    "04_analyte_to_pattern": {
+      "file": "04_analyte_to_pattern.jsonl",
+      "rows": 190,
+      "prev_rows": 170,
+      "significant_rows_input": 60759,
+      "unique_rules": 190,
+      "avg_confidence_top": 0.737,
+      "prev_avg_confidence": 0.794,
+      "note": "Спринт 1.5: пересборка. rows 170 -> 190 (+20), conf 0.794 -> 0.737 (снизился, потому что новые аналиты ALBGQ/AMYL/BILD/KORI имеют меньше данных). D-017: не подгонять."
+    },
+    "05_pattern_graph": {
+      "status": "deferred",
+      "reason": "LLM-шаги не патогенез; граф — из экспертного источника (М3)."
+    },
+    "06_pattern_causes": {
+      "patterns": 28,
+      "causes_with_quote": 1956,
+      "rows": 593,
+      "avg_causes_per_pattern": 21.18,
+      "note": "v1 не тронут (D-047b); нормализация в v2."
+    },
+    "06_pattern_causes_v2": {
+      "file": "06_pattern_causes.v2.jsonl",
+      "rows": 593,
+      "rows_with_theme": 582,
+      "coverage": 0.981,
+      "null": 11,
+      "themes": 48,
+      "uniq_theme_with_subtype": 61,
+      "hypocalcemia": "187 -> 39 themes (49 subtypes)",
+      "anemia": "107 -> 15",
+      "hyperglycemia": "113 -> 26",
+      "note": "Словарь 48 тем, не стемминг; подтипы не склеиваются; null 11 (D-010)."
+    },
+    "06_unmapped_causes": {
+      "rows": 10095,
+      "keys": 603,
+      "note": "keys=603 (факт; было 2706 в слепке — не подтвердилось, D-017)."
+    },
+    "07_pattern_prognosis": {
+      "status": "deferred",
+      "reason": "prognosis в LLM = 0/374."
+    },
+    "08_group_patterns": {
+      "groups": 10,
+      "animals_total": 8811,
+      "animals_with_llm": 7200,
+      "top_groups": {
+        "FRESH": {
+          "n_animals": 2124,
+          "n_protocols": 241,
+          "top": [
+            {
+              "code": "PANCREOPATHY_SUSPECTED",
+              "share": 0.679
+            },
+            {
+              "code": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+              "share": 0.637
+            },
+            {
+              "code": "ANEMIA_IRON_DEFICIENCY",
+              "share": 0.607
+            }
+          ]
+        },
+        "DRY": {
+          "n_animals": 2100,
+          "n_protocols": 221,
+          "top": [
+            {
+              "code": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+              "share": 0.719
+            },
+            {
+              "code": "PANCREOPATHY_SUSPECTED",
+              "share": 0.691
+            },
+            {
+              "code": "ANEMIA_IRON_DEFICIENCY",
+              "share": 0.568
+            }
+          ]
+        },
+        "LACT": {
+          "n_animals": 1983,
+          "n_protocols": 179,
+          "top": [
+            {
+              "code": "PANCREOPATHY_SUSPECTED",
+              "share": 0.676
+            },
+            {
+              "code": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+              "share": 0.614
+            },
+            {
+              "code": "ANEMIA_IRON_DEFICIENCY",
+              "share": 0.575
+            }
+          ]
+        }
+      },
+      "note": "Спринт 1.5: пересборка. 10 групп (те же). DRY OSTEODYSTROPHY 0.637 -> 0.719 (из-за inherit DRY->COWS_ALL)."
+    },
+    "09_severity_risk": {
+      "file": "09_severity_risk.jsonl",
+      "size_bytes": 31772,
+      "rows": 30,
+      "rows_monotonic_rule": 24,
+      "rows_nonmonotonic_observation": 44,
+      "min_n_per_bin": 10,
+      "skipped_n_lt_10": 229,
+      "key_rule": "CA/low -> HYPOCALCEMIA_PARESIS_RISK: 0.259->0.326->0.387, asc",
+      "note": "v1.13: пороги подняты (было MIN_N=10 на bin, шум). 30 строк: 15 rule + 15 obs. KEY CHECKS (CA/low, GLU/high, CAPO4P/low) NOT — не монотонны при n>=15/bin, D-017 (не подгонять).",
+      "prev_rows": 68,
+      "monotonic_rules": 15,
+      "observations": 15,
+      "MIN_N_BIN": 15,
+      "MIN_N_TOTAL": 30,
+      "SPREAD_RULE": 0.1,
+      "SPREAD_WEAK": 0.05
+    },
+    "10_style_profile": {
+      "file": "10_style_profile.json",
+      "size_bytes": 538669,
+      "version": "1.1",
+      "status": "draft",
+      "n_terms": 351,
+      "n_recommendations": 925,
+      "n_quotes": 500,
+      "n_phrases": 100,
+      "PH_MIN_DF": 10,
+      "PH_MAX_DF": 120,
+      "structure_ok": true,
+      "defects": [
+        "terms: падежи слились не полностью (гепатодистрофия/гепатодистрофии раздельно) — 351 завышено",
+        "phrases: boilerplate (df<=150 не спас; параметризованный шаблон отчёта) — не обороты"
+      ],
+      "note": "terms 351->340 (дубли слились). recommendations 925 (нормализация Counter, не дефект).",
+      "prev_version": "1.0-draft",
+      "terms": 340,
+      "prev_terms": 351,
+      "recommendations": 925,
+      "quotes": 500,
+      "phrases": 100,
+      "prev_PH_MAX_DF": 150,
+      "stemmer_fix": "добавлен суффикс 'ии' перед 'и' (слияние …ия/…ии/…ий)",
+      "phrases_filter": "слоты: цифры/единицы/дефисы/пробелы по краям",
+      "known_defect": "phrases: шаблонные слоты (т д, л, ие, ггт, кфс) не отсеяны полностью; DF не различает шаблон/оборот; нужен diff-подход (отдельная задача)."
+    },
+    "11_anomalies": {
+      "file": "11_anomalies.jsonl",
+      "rows": 10,
+      "by_type": {
+        "attribution_noise": 1,
+        "group_residual": 1,
+        "quote_mismatch": 2,
+        "reference_gap": 1,
+        "unmapped": 1,
+        "normalization_null": 1,
+        "severity_heterogeneity": 1,
+        "style_draft_defect": 2
+      },
+      "note": "Плоский jsonl. extraction_notes — в манифесте (D-017: не смешивать). 1857=08(animals), 117096=01(строки) — разные срезы."
+    },
+    "12_candidates": {
+      "file": "12_candidates.v2.jsonl",
+      "rows": 3190,
+      "quarantine": true,
+      "status": "candidate",
+      "source": "06_unmapped_causes",
+      "unique_keys": 603,
+      "artifacts_flagged": 203,
+      "n_neq_n_ids_pairs": 5,
+      "note": "v2: осторожная нормализация (key — скобки сохраняются, cause — скобки/пунктуация -> пробел). Артефакты 203 отдельно. n_ids = max по группе (ids не сохранены в v1) — помечено n_ids_note. D-047c.",
+      "prev_file": "12_candidates.jsonl",
+      "prev_rows": 4301,
+      "non_artifact_before": 4098,
+      "collapse": 908,
+      "artifacts_file": "12_artifacts.jsonl",
+      "artifacts_rows": 203,
+      "merged_from_gt1": 661
+    },
+    "group_map": {
+      "file": "group_map.py",
+      "version": "PATCH-20d",
+      "pairs": 85,
+      "canonical_codes": 10,
+      "exact_map": {
+        "д": "LACT"
+      },
+      "patches": [
+        "PATCH-20 (14 правил, 26->40)",
+        "PATCH-20b (EXACT_MAP + 25, 40->82)",
+        "PATCH-20c (100 дн/200 дн, 82->84)",
+        "PATCH-20d (порядок + после отела, 84->85)"
+      ],
+      "note": "Единый substring-маппинг + EXACT_MAP. Идемпотентно. Снимки .v1-.v4. Fallback COWS_ALL_GENERAL."
+    }
+  },
+  "anomalies": [
+    "ANEMIA_IRON_DEFICIENCY attribution-шум (все слои)",
+    "PO4_high — reference дыра",
+    "Слой 5: граф из LLM-шагов не патогенез (deferred)",
+    "Слой 7: prognosis в LLM = 0/374 (deferred)",
+    "avg_causes 21.18 — шум формулировок (закрыто нормализацией v2)",
+    "COWS_ALL_GENERAL 1857 — остаток 'д' + неопознанные",
+    "1956 не воспроизводится: sum_n_protocols=1893, sum_quote_examples=970 (D-017)",
+    "Severity-сигнал неоднороден: 24/625 монотонных, 68 сигнальных; CAPO4P — не влияет, CA/GLU/KREA/CHOL — влияет",
+    "Слой 10 (draft): terms — падежи не полностью слиты; phrases — boilerplate, не обороты",
+    "Attribution noise ANEMIA: confidence 0.006–1.0 (24/106 в 0.55–0.62); слепок 0.55–0.62 — оценка, D-017",
+    "06_unmapped_causes: 603 key (не 2706); 4301 (key,cause)-кандидатов; 5 пар n>n_ids (diff=1) — множественные вхождения цитаты в одном протоколе; 203 possible_artifact помечены (CAND_/_dysbalance/_deficiency/UPPER), не фильтр.",
+    "COWS_ALL_GENERAL 192 fallback (D-010): с/д, откорм, группа 3/4/6, даты, \"-\", т, ст., п/з, не-КРС (свинья/утёнок/утка/кобыла/хряк/ярки). Не гадать — оставлено fallback.",
+    "08 ИТОГО 8565 vs 8811: n_animals = уникальные animal_id; 246 animal_id в 2+ протоколах. Не баг, определение.",
+    "HIGH_YIELD 233->79 после PATCH-20d: \"раздой\" -> FRESH (по решению \"раздой = начало лактации\").",
+    "09 severity: KEY CHECKS (CA/low -> HYPOCALCEMIA_PARESIS_RISK; GLU/high -> PANCREOPATHY; CAPO4P/low -> PANCREOPATHY) NOT IN OUTPUT. Данные не дают монотонного сигнала spread>=0.10 при n>=15/bin. D-017: правило не выдумываем, оставлено как есть.",
+    "12 v2: n_ids = max по группе (в 12 v1 сохранены только счётчики n_ids, не сами id). Точный пересчёт — из 06_unmapped_causes с ids. Помечено n_ids_note. Не баг, ограничение входа.",
+    "10 v1.1: phrases (100) содержат шаблонные слоты (т д, л, ие, ггт, кфс). DF не отличает шаблон от оборота; нужен diff-подход (сравнение отчётов). Known-defect, не блокирует слой.",
+    "Спринт 1.4: no_ref 72.9% -> 15.0%. Остаток: GLO (нет COWS_ALL для GLO), HST (только CALVES в LB), единичные. D-010: не выдумывать.",
+    "Спринт 1.5: avg_conf 04 снизился 0.794 -> 0.737. Причина: новые аналиты ALBGQ/AMYL/BILD/KORI - меньше данных, выше шум. D-017: не подгонять."
+  ],
+  "notes": [
+    "v1.2/v1.3/v1.4/v1.5 — снимки (D-047b). Не перезаписывать.",
+    "v1.6: добавлен 10_style_profile (draft). Слои 01–09 без изменений.",
+    "Нормализация: 187 -> 39 тем (не 5–7; 5–7 — оценка слепка, D-017).",
+    "F1 (0.008/0.179) — не критерий KB (ТЗ п.6).",
+    "Attribution-шум: эксперт даёт паттерны на протокол, не на животное.",
+    "Слой 9: severity — предиктор для части пар; 24 rule + 44 observation.",
+    "Слой 10: draft, починка стеммера и phrases — отдельная задача (diff между отчётами / шаблонные слоты).",
+    "Слои 1–4, 6, 8, 9 закрыты; 10 — draft. Слои 5, 7 deferred.",
+    "v1.7: добавлен 11_anomalies (10); уточнение 1857 = 08 (animals), 117096 = 01 (строки) — разные срезы.",
+    "11: extraction_notes — в манифесте, не в jsonl (D-017).",
+    "v1.8: добавлен 12_candidates (4301, карантин). 06_unmapped.keys=603 (факт, D-017).",
+    "12: extraction_notes — в манифесте, не в jsonl (D-017); 203 флага possible_artifact (эвристика, не фильтр).",
+    "v1.9: перепрогон 01/02/08 после group_map.py (единый substring-маппинг, canonical из 08). engine.py и gold_etalon.py не тронуты (D-017).",
+    "group_map.py: canonical=10 кодов 08; union ключей build_deviations∪build_group∪test_engine_v3; с/с добавлен (корень расхождения). mapping_groups.json (М1, exact) — отдельный слой.",
+    "v1.10: GROUP_MAP PATCH-20 (14 правил, 26->40 пар). no_ref 186739->179205.",
+    "v1.11: PATCH-20b (EXACT_MAP + 25 правил) + PATCH-20c (100 дн/200 дн). no_ref 179205->176357. 84 пары.",
+    "v1.12: PATCH-20d (порядок). no_ref 176357->175530. 85 пар. COWS_ALL_GENERAL 1857->192, HIGH_YIELD 233->79.",
+    "v1.13 (03/04): перепрогон. 03: 359->1093 (+734). 04: 105->170 (+65). avg_conf 0.935/0.808. Входы 01/02 v1.12.",
+    "v1.13 (10): v1.1. Стеммер \"ии\" (351->340). Phrases-фильтр слотов, PH_MAX_DF 150->120. Known-defect: phrases-шум, diff отдельно.",
+    "v1.13 (12/09): 12 v2 (4098->3190, artifacts 203 отдельно, 908 схлопнуто, merged_from>1: 661). 09 v2: пороги MIN_N_BIN=15+TOTAL=30, 68->30 (15 rule + 15 obs).",
+    "v1.14 (2026-11-06): Спринт 1.4-1.5. inherit v1.3 + патч build_deviations.py + пересборка 01-04, 08. no_ref 72.9% -> 15.0%. 02 unique 1110 -> 5375. 03 rows 1093 -> 5372, conf 0.934 -> 0.957.",
+    "v1.15: M5 Preanalytics закрыт полностью. M5-A1 (key-аналит PO4/K для 8 паттернов) — closed. TD-1 (test_module2.py тест 1 под D-041a) — closed. TD-2 (test_engine.py print cp1251) — closed (логика OK, кракозябры только консоль). TD-3 (_run_check.txt UTF-16) — отложен до следующей перезаписи. Регрессия чистая: engine.py 393-Б = 17 строк MATCH, test_engine +0 OK, validate_data [ALL OK].",
+    "v1.16: M6 Analytes закрыт (шаги 1–5, 7). Шаги 6a/6b отложены — в шаблоне Excel нет BHB/NEFA, excel_parser.py читает строки, не заголовки. map_column готов (11/11 tests PASS), parse_by_header — заготовка. TD-3 закрыт по факту: tests/_run_check.txt уже UTF-8 без BOM (first bytes 123,13,10,32), пересохранение не требовалось.",
+    "v1.17: M10 Prognosis закрыт (v1). data/prognosis/prognosis_rules.json (7 рисков) + prognosis_descriptions.json + src/module10_prognosis.py + tests/test_module10.py (6/6 PASS). engine.py интегрирован: animal.prognosis (confirmed ∪ high_risk, min_match из правил). 17 строк SUMMARY не изменились (D-017 gate пройден). 9/20 животных 393-Б получили прогноз. Покрыто 6/10 паттернов эталона v6 (D-010: остальные -> [], не выдумывать). Баг: cfg без prognosis_dir -> KeyError -> prognosis=[] у всех; фикс: paths.prognosis в system_config.json + fallback в _load_rules.",
+    "v1.18: M13 Reports закрыт (v1). src/module13_report.py (25526 bytes) — копия bio-expert 2.0/report_generator_v1.py + build_ctx_from_our_data (наш ctx: 8 полей). Executive_Summary_393B.pdf (89474) + Full_Report_393B.pdf (166232) в data/reports/. Источники: _run_check_new.json + parsed_393b_full.json + reference_matrix.jsonl + groups_mapping.json + patterns_templates_dictionary.json + pathogenesis_graph.json + prognosis_rules.json. Баг: KeyError 'no_ref' в tbl_verification (STATUS_COLOR не знал no_ref); фикс: no_ref -> серый в STATUS_COLOR + 'нет нормы' в STATUS_RU. Gate: validate_data [ALL OK], engine 17 строк with_prognosis 9 (не изменились), test_module10 6/6, test_module6 ALL PASS, test_module2 [ALL OK]. groups: 1 (DRY_2 ×20 — факт).",
+    "M12 Humanizer v1 закрыт (8/8 PASS): template-режим, terms 340 + recommendations 925 + causes.v2 593 + prognosis_rules 7. phrases 100 deferred (df 119-120, boilerplate). templates 14/32 -> fallback на pattern_code (D-010). ctx['text_blocks'] в M13, вёрстка не тронута."
+  ],
+  "next": [
+    "TD-3 закрыт по факту (файл уже UTF-8). Не требует действий.",
+    "М14 AuthRBAC + М16 Audit (Спринт 7)",
+    "М17 Admin + М15 Sync offline (Спринт 8)",
+    "Пилот и валидация (Спринт 9)"
+  ],
+  "last_import": "LB-v1.8 (KONDR1985)",
+  "last_import_date": "2026-11-05 14:09:16",
+  "facts_from_lb": 4749,
+  "previous_version": "v1.18",
+  "preanalytics": {
+    "module": "M5 Preanalytics (иммунная система)",
+    "status": "active",
+    "rules_file": "data/preanalytics/preanalytics_rules.json",
+    "actions_file": "data/preanalytics/quality_actions.json",
+    "ranges_file": "data/preanalytics/reference_ranges_for_quality.json",
+    "impl": "src/module5_quality.py",
+    "tests": "tests/test_module2_preanalytics.py",
+    "tests_count": 7,
+    "tests_status": "ALL PASS",
+    "patterns_with_check": 9,
+    "patterns_with_key_analyte": 8,
+    "key_analytes_map": {
+      "NEPHROPATHY_SUSPECTED": [
+        "PO4"
+      ],
+      "NEPHROPATHY_HEIFERS": [
+        "PO4"
+      ],
+      "NEPHROPATHY_CALVES_ANTENATAL": [
+        "PO4"
+      ],
+      "NEPHROPATHY_ZINC_DEFICIENCY": [
+        "PO4"
+      ],
+      "OSTEODYSTROPHY_ALKALOTIC": [
+        "K"
+      ],
+      "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL": [
+        "PO4"
+      ],
+      "OSTEODYSTROPHY_ACIDOSIS_CLINICAL": [
+        "PO4"
+      ],
+      "RICKETS_ACIDOTIC_CALVES": [
+        "PO4"
+      ]
+    },
+    "logic": "SKIPPED_PREANALYTICS если (hard ⊆ rejected) ИЛИ (key ∩ rejected ≠ ∅). D-010: key-аналит явно из источника.",
+    "m5_a1_status": "closed",
+    "note": "M5-A1 (PO4-центричные) закрыт: key-аналит. 393-Б: 17 строк MATCH, skipped={}. TD-1, TD-2 закрыты в этой сессии."
+  },
+  "analytes": {
+    "module": "M6",
+    "status": "active",
+    "registry_file": "data/analytes/analytes_registry.json",
+    "registry_codes": 202,
+    "active": 103,
+    "no_ref": 99,
+    "with_source_reference": 89,
+    "tests_count": 11,
+    "m6_6a_6b_status": "deferred",
+    "m6_6a_6b_reason": "BHB/NEFA нет в шаблоне Excel (excel_parser.py читает строки, не заголовки). map_column готов, parse_by_header — заготовка, parsed_protocols.jsonl не тронут.",
+    "map_column": "ready",
+    "parse_by_header": "stub",
+    "note": "BHB/NEFA — no_ref (нет норм в reference_matrix). ZNVB — active, source_fact LF-02944. cyrillic_to_latin deferred (D-010)."
+  },
+  "prognosis": {
+    "module": "M10",
+    "status": "active",
+    "rules_count": 7,
+    "covered_patterns": 6,
+    "total_engine_patterns": 32,
+    "uncovered_patterns_et_al": [
+      "EXTERNAL_DEHYDRATION",
+      "EXTERNAL_POLYMORBIDITY",
+      "HEPATODYSTROPHY_INITIAL",
+      "HEPATODYSTROPHY_ADVANCED"
+    ],
+    "tests_count": 6,
+    "integration": "engine.py -> animal.prognosis (список рисков, может быть [])",
+    "source": "bio-expert/data/prognosis_rules_v1.0.json + bio-expert 2.0/prognosis_links_v1.0.json",
+    "note": "D-010: покрыто 6/10 паттернов эталона v6. Непокрытые -> prognosis: [] (честно, не выдумывать). 9/20 животных 393-Б получили прогноз."
+  },
+  "reports": {
+    "module": "M13",
+    "status": "active",
+    "generator": "src/module13_report.py (copy of bio-expert 2.0/report_generator_v1.py + build_ctx_from_our_data)",
+    "outputs": [
+      "data/reports/Executive_Summary_393B.pdf (89474 bytes)",
+      "data/reports/Full_Report_393B.pdf (166232 bytes)"
+    ],
+    "ctx_fields": [
+      "protocol_id",
+      "farm_id",
+      "date_of_test",
+      "dqs",
+      "groups",
+      "top_patterns",
+      "actions",
+      "animals"
+    ],
+    "sources": [
+      "tests/_run_check_new.json",
+      "tests/parsed_393b_full.json",
+      "data/references/reference_matrix.jsonl",
+      "bio-expert 2.0/groups_mapping.json",
+      "bio-expert 2.0/patterns_templates_dictionary.json",
+      "bio-expert 2.0/pathogenesis_graph.json",
+      "data/prognosis/prognosis_rules.json"
+    ],
+    "note": "D-010: вёрстка — копия report_generator_v1.py (styles, tbl_*, build_*_pdf не тронуты). ctx — наш (build_ctx_from_our_data). no_ref добавлен в STATUS_COLOR (серый), не подменён на norm. groups: 1 (DRY_2 ×20 — факт данных 393-Б). top_patterns: 5, animals: 20."
+  },
+  "humanizer": {
+    "status": "active",
+    "module": "src/module12_humanizer.py",
+    "tests": "tests/test_module12.py",
+    "tests_count": 8,
+    "tests_pass": 8,
+    "mode": "template_offline (без LLM)",
+    "sources": [
+      "10_style_profile.json: terms 340, recommendations 925",
+      "06_pattern_causes.v2.jsonl: 593 rows, 49 cause_theme, null cause 0",
+      "prognosis_rules.json: risks 7 (trigger_patterns, timeframe, consequences)",
+      "patterns_templates_dictionary.json: templates 14 (text_short/text_full)"
+    ],
+    "deferred": {
+      "phrases_100": "не использовать v1: все df 119–120, boilerplate (D-010)",
+      "templates_coverage": "14/32 паттернов: для остальных text_short нет -> fallback на pattern_code (честно)"
+    },
+    "integration": "module13_report.py: ctx['text_blocks'] = humanize(run_check, cfg12) в main(); вёрстка build_*_pdf не тронута",
+    "fact_393b": {
+      "summary_len": 608,
+      "full_len": 2126,
+      "ru_short_where_template_exists": true
+    },
+    "note": "D-010: нет шаблона -> код; нет причины -> 'нет данных в LB'; no_ref -> 'нет нормы'."
+  }
+}

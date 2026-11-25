@@ -1,0 +1,362 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "pattern_schema.json",
+  "title": "Pattern Rule",
+  "description": "Один паттерн (правило) в patterns_rules_engine.json — экспертное условие диагноза",
+  "type": "object",
+  "required": [
+    "pattern_code",
+    "target_groups",
+    "conditions",
+    "confidence_level",
+    "graph_role"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pattern_code": {
+      "type": "string",
+      "description": "Уникальный код паттерна (KETOSIS, OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL, ...)",
+      "pattern": "^[A-Z0-9_]+$"
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Человекочитаемое название (рус.)"
+    },
+    "rule_status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Статус правила (EXPERT_ONLY, LITERATURE, MIXED, ...)"
+    },
+    "source_priority": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Приоритет источника (EXPERT, LITERATURE, ...)"
+    },
+    "target_species": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Вид животного (cattle, sheep, calves); null = все виды",
+      "default": "cattle"
+    },
+    "target_groups": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Коды групп; null = не указано в источнике (D-010, D-035) — паттерн пропускается до ручной настройки",
+      "items": {
+        "type": "string"
+      }
+    },
+    "dim_range": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Диапазон DIM (дней до/после отёла), если применимо",
+      "properties": {
+        "min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "logic_operator": {
+      "type": "string",
+      "description": "Логика объединения conditions: AND / OR",
+      "enum": [
+        "AND",
+        "OR"
+      ],
+      "default": "AND"
+    },
+    "conditions": {
+      "type": "array",
+      "description": "Жесткие условия (обязательны для CONFIRMED)",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "analyte",
+          "op",
+          "value"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "analyte": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "<",
+              "<=",
+              ">",
+              ">=",
+              "==",
+              "!=",
+              "normal"
+            ]
+          },
+          "value_type": {
+            "type": "string",
+            "enum": [
+              "absolute",
+              "reference_variable"
+            ],
+            "default": "absolute"
+          },
+          "value": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Число при value_type=absolute; имя переменной (CLINICAL_LOW, REF_HIGH, ...) при reference_variable"
+          }
+        }
+      }
+    },
+    "conditions_soft": {
+      "type": "array",
+      "description": "Мягкие условия (повышают вероятность, не блокируют)",
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": [
+          "analyte",
+          "op",
+          "value"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "analyte": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "<",
+              "<=",
+              ">",
+              ">=",
+              "==",
+              "!=",
+              "normal"
+            ]
+          },
+          "value_type": {
+            "type": "string",
+            "enum": [
+              "absolute",
+              "reference_variable"
+            ],
+            "default": "absolute"
+          },
+          "value": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Происхождение soft-условия (expert_soft_v1, literature_v2, ...) — Explainable AI"
+          }
+        }
+      }
+    },
+    "exclude_if": {
+      "type": "array",
+      "description": "Условия-исключения: если любое выполнено — паттерн блокируется",
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": [
+          "analyte",
+          "op",
+          "value"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "analyte": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "<",
+              "<=",
+              ">",
+              ">=",
+              "==",
+              "!=",
+              "normal"
+            ]
+          },
+          "value_type": {
+            "type": "string",
+            "enum": [
+              "absolute",
+              "reference_variable"
+            ],
+            "default": "absolute"
+          },
+          "value": {
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_type": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "prognosis_codes": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Коды прогнозов по горизонтам",
+      "additionalProperties": true
+    },
+    "min_sample_size": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Минимальный размер выборки для статистической валидности"
+    },
+    "probability": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Базовая вероятность паттерна (0..1)"
+    },
+    "probability_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Откуда взята вероятность (expert_frequency, literature, ...)"
+    },
+    "therapeutic_protocol": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Рекомендации по лечению (supportive_care и т.п.)",
+      "additionalProperties": true
+    },
+    "extraction_notes": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Пометки о происхождении/неоднозначности данных (D-010)"
+    },
+    "confidence_level": {
+      "type": "string",
+      "description": "Уровень уверенности правила",
+      "enum": [
+        "CONFIRMED",
+        "SUSPECTED",
+        "EXPERT_ONLY"
+      ]
+    },
+    "can_be_high_risk": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Может ли паттерн активировать HIGH_RISK в графе"
+    },
+    "graph_role": {
+      "type": "string",
+      "description": "Роль узла в графе патогенеза",
+      "enum": [
+        "root",
+        "intermediate",
+        "leaf",
+        "terminal",
+        "external"
+      ]
+    },
+    "preanalytics_check": {
+      "type": "boolean"
+    },
+    "preanalytics_key_analytes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "M5-A1: key-аналиты. Если хотя бы один отвергнут преаналитикой -> SKIPPED_PREANALYTICS"
+    },
+    "conflict_group": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ca_balance/liver/renal/glucose/pancreas/acid_base/hematology"
+    },
+    "vector": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "low",
+        "high",
+        null
+      ]
+    }
+  }
+}

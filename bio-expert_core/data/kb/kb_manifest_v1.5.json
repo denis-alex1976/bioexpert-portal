@@ -1,0 +1,114 @@
+{
+  "version": "v1.5",
+  "date": "2026-10-31",
+  "layers": {
+    "01_deviations": {
+      "rows": 237791,
+      "no_ref": 212038,
+      "significant": 12113,
+      "note": "no_ref 89.2% — reference неполон по (analyte,group). Ключ: COWS_ALL_GENERAL 53%, FRESH/LACT 33%."
+    },
+    "02_complexes": {
+      "animals": 8207,
+      "single": 5945,
+      "complex": 2262,
+      "unique": 374,
+      "avg_deviations": 1.48,
+      "note": "avg 1.48 — одиночки доминируют (no_ref)."
+    },
+    "03_complex_to_pattern": {
+      "complexes_n2": 2262,
+      "unique": 359,
+      "avg_confidence": 0.934,
+      "note": "PANCREOPATHY_SUSPECTED > OSTEODYSTROPHY_* (0.689 vs 0.645). ANEMIA_IRON_DEFICIENCY attribution-шум (0.56–0.62 во всех). PO4_high везде — reference дыра."
+    },
+    "04_analyte_to_pattern": {
+      "significant_rows": 12113,
+      "unique_rules": 105,
+      "avg_confidence": 0.794,
+      "note": "CAPO4P_low/CA_low -> PANCREOPATHY_SUSPECTED (0.68–0.70) > OSTEODYSTROPHY_* (0.58–0.63). Severity НЕ влияет для CAPO4P (см. 09). ANEMIA_IRON_DEFICIENCY attribution-шум. PO4_high — reference дыра."
+    },
+    "05_pattern_graph": {
+      "status": "deferred",
+      "reason": "pathogenesis_chain даёт короткие шаги; ужесточение (CAUSES + 2+ кода/шаг + conf>=0.1) -> 0 рёбер. Граф — из экспертного источника (М3), не LLM.",
+      "note": "До ужесточения: 299 рёбер, SCC из 31 узла — ко-встречаемость, не патогенез."
+    },
+    "06_pattern_causes": {
+      "patterns": 28,
+      "causes_with_quote": 1956,
+      "rows": 593,
+      "avg_causes_per_pattern": 21.18,
+      "note": "v1 (06_pattern_causes.jsonl) НЕ тронут (D-047b). Нормализация выполнена отдельным файлом 06_pattern_causes.v2.jsonl — см. 06_pattern_causes_v2."
+    },
+    "06_pattern_causes_v2": {
+      "file": "06_pattern_causes.v2.jsonl",
+      "rows": 593,
+      "rows_with_theme": 582,
+      "coverage": 0.981,
+      "null": 11,
+      "themes": 48,
+      "uniq_theme_with_subtype": 61,
+      "hypocalcemia": "187 rows -> 39 themes (49 subtypes)",
+      "anemia": "107 -> 15",
+      "hyperglycemia": "113 -> 26",
+      "pancreopathy": "28 -> 7 (8 subtypes)",
+      "osteodystrophy_sub": "25 -> 15",
+      "note": "Тематический словарь 48 тем, не стемминг. Подтипы не склеиваются. Null 11: 4 новые темы (ALKALOSIS, VITC, IMMUNODEF) не вводили (D-010) + 7 реально непокрытое."
+    },
+    "06_unmapped_causes": {
+      "rows": 10095,
+      "keys": 2706,
+      "note": "Ключи-аналиты, маппинг в Слой 4; сигнал Слоя 12."
+    },
+    "07_pattern_prognosis": {
+      "status": "deferred",
+      "reason": "prognosis в LLM = 0/374."
+    },
+    "08_group_patterns": {
+      "groups": 10,
+      "animals_with_llm": 7200,
+      "cows_all_general": 1857,
+      "dry": 1543,
+      "fresh": 1832,
+      "note": "GROUP_MAP правка (с/с*→DRY, корова→COWS_ALL, теленок→CALVES). Групповая специфика: DRY→OSTEODYSTROPHY 0.714 > FRESH 0.648. ANEMIA attribution-шум."
+    },
+    "09_severity_risk": {
+      "file": "09_severity_risk.jsonl",
+      "size_bytes": 31772,
+      "rows": 68,
+      "rows_monotonic_rule": 24,
+      "rows_nonmonotonic_observation": 44,
+      "min_n_per_bin": 10,
+      "spread_rule_threshold": 0.10,
+      "spread_weak_threshold": 0.05,
+      "skipped_n_lt_10": 229,
+      "not_written_weak": 80,
+      "not_written_noise": 248,
+      "key_rule": "CA/low -> HYPOCALCEMIA_PARESIS_RISK: moderate=0.259(n=282) | severe=0.326(n=135) | critical=0.387(n=93), asc, spread=0.128",
+      "note": "Severity-сигнал неоднороден. CAPO4P/low->PANCREOPATHY — NOISE (0.683/0.703/0.687), в файл не попал (правильно). GLU/high->PANCREOPATHY — observation (severe-пик 0.864), не правило. role=rule только монотонные 24; role=observation — 44 немонотонных. Не обобщать (D-017)."
+    }
+  },
+  "anomalies": [
+    "ANEMIA_IRON_DEFICIENCY attribution-шум (все слои)",
+    "PO4_high — reference дыра",
+    "no_ref 89.2%",
+    "Слой 5: граф из LLM-шагов не патогенез (deferred)",
+    "Слой 7: prognosis в LLM = 0/374 (deferred)",
+    "avg_causes 21.18 — шум формулировок (закрыто нормализацией, v2)",
+    "COWS_ALL_GENERAL 1857 — остаток 'д' + неопознанные",
+    "1956 не воспроизводится: sum_n_protocols=1893, sum_quote_examples=970, источник неизвестен (D-017)",
+    "Severity-сигнал неоднороден: 24/625 монотонных, 68 сигнальных; для CAPO4P/low не влияет (noise), для CA/low, GLU/high, KREA/low, CHOL/low, GOT/high влияет. Не обобщать (D-017)"
+  ],
+  "notes": [
+    "v1.2 зафиксирован снимком kb_manifest_v1.2.json (D-047b). Не перезаписывать.",
+    "v1.3 зафиксирован снимком kb_manifest_v1.3.json (4228 байт, 1:1) перед v1.4.",
+    "v1.4 зафиксирован снимком kb_manifest_v1.4.json (6005 байт, 1:1) перед v1.5.",
+    "v1.5: добавлен слой 09_severity_risk (24 rule + 44 observation). Слои 01–08 без изменений.",
+    "Нормализация: 187 → 39 тем (не 5–7; 5–7 было бы грубой склейкой с потерей смысла, D-017). 5–7 — оценка слепка, не факт.",
+    "F1 (0.008/0.179) — в llm_run_v1.json, не критерий KB (ТЗ п.6).",
+    "Attribution-шум: эксперт даёт паттерны на протокол, не на животное; confidence по протоколам.",
+    "Слой 9: severity — предиктор только для части пар (analyte,direction,pattern); монотонные 24 — правила, немонотонные 44 — наблюдения (role в файле).",
+    "Слои 1–4, 6, 8, 9 закрыты. Слои 5, 7 deferred (см. reason)."
+  ],
+  "next": "Слой 10 (build_style.py, Humanizer по ТЗ) -> Слой 11 (build_anomalies.py) -> Слой 12 (build_candidates.py) -> перепрогон 01/02 с новым GROUP_MAP (перезапишет, предупредить) -> C (reference, no_ref 89.2%) -> group_map.py (единый рефактор)"
+}

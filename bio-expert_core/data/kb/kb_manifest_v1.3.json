@@ -1,0 +1,79 @@
+{
+  "version": "v1.3",
+  "date": "2026-10-31",
+  "layers": {
+    "01_deviations": {
+      "rows": 237791,
+      "no_ref": 212038,
+      "significant": 12113,
+      "note": "no_ref 89.2% — reference неполон по (analyte,group). Ключ: COWS_ALL_GENERAL 53%, FRESH/LACT 33%."
+    },
+    "02_complexes": {
+      "animals": 8207,
+      "single": 5945,
+      "complex": 2262,
+      "unique": 374,
+      "avg_deviations": 1.48,
+      "note": "avg 1.48 — одиночки доминируют (no_ref)."
+    },
+    "03_complex_to_pattern": {
+      "complexes_n2": 2262,
+      "unique": 359,
+      "avg_confidence": 0.934,
+      "note": "PANCREOPATHY_SUSPECTED > OSTEODYSTROPHY_* (0.689 vs 0.645). ANEMIA_IRON_DEFICIENCY attribution-шум (0.56–0.62 во всех). PO4_high везде — reference дыра."
+    },
+    "04_analyte_to_pattern": {
+      "significant_rows": 12113,
+      "unique_rules": 105,
+      "avg_confidence": 0.794,
+      "note": "CAPO4P_low/CA_low -> PANCREOPATHY_SUSPECTED (0.68–0.70) > OSTEODYSTROPHY_* (0.58–0.63). Severity НЕ влияет (0.683/0.687/0.703) — Слой 9 слабый. ANEMIA_IRON_DEFICIENCY attribution-шум. PO4_high — reference дыра."
+    },
+    "05_pattern_graph": {
+      "status": "deferred",
+      "reason": "pathogenesis_chain даёт короткие шаги; ужесточение (CAUSES + 2+ кода/шаг + conf>=0.1) -> 0 рёбер. Граф — из экспертного источника (М3), не LLM.",
+      "note": "До ужесточения: 299 рёбер, SCC из 31 узла — ко-встречаемость, не патогенез."
+    },
+    "06_pattern_causes": {
+      "patterns": 28,
+      "causes_with_quote": 1956,
+      "rows": 593,
+      "avg_causes_per_pattern": 21.18,
+      "note": "causes_with_quote — до агрегации по (pattern, cause); rows — после (строки в 06_pattern_causes.jsonl). Шум формулировок (187 у HYPOCALCEMIA) — нормализация отдельным шагом перед Слоем 11."
+    },
+    "06_unmapped_causes": {
+      "rows": 10095,
+      "keys": 2706,
+      "note": "Ключи-аналиты, маппинг в Слой 4; сигнал Слоя 12."
+    },
+    "07_pattern_prognosis": {
+      "status": "deferred",
+      "reason": "prognosis в LLM = 0/374."
+    },
+    "08_group_patterns": {
+      "groups": 10,
+      "animals_with_llm": 7200,
+      "cows_all_general": 1857,
+      "dry": 1543,
+      "fresh": 1832,
+      "note": "GROUP_MAP правка (с/с*→DRY, корова→COWS_ALL, теленок→CALVES). Групповая специфика: DRY→OSTEODYSTROPHY 0.714 > FRESH 0.648. ANEMIA attribution-шум."
+    }
+  },
+  "anomalies": [
+    "ANEMIA_IRON_DEFICIENCY attribution-шум (все слои)",
+    "PO4_high — reference дыра",
+    "no_ref 89.2%",
+    "Слой 5: граф из LLM-шагов не патогенез (deferred)",
+    "Слой 7: prognosis в LLM = 0/374 (deferred)",
+    "avg_causes 21.18 — шум формулировок (187 у HYPOCALCEMIA)",
+    "COWS_ALL_GENERAL 1857 — остаток 'д' + неопознанные"
+  ],
+  "next": "Нормализация причин (перед Слоем 11) -> Слой 9 -> 10 -> 11 -> 12 -> перепрогон 01/02 с новым GROUP_MAP -> C (reference) -> group_map.py",
+  "notes": [
+    "v1.2 зафиксирован снимком kb_manifest_v1.2.json (D-047b). Не перезаписывать. Обновления — новой версией.",
+    "v1.3: добавлены слои 6/7/8. 05/07 deferred (см. reason).",
+    "F1 (0.008/0.179) — в llm_run_v1.json, не критерий KB (ТЗ п.6).",
+    "Attribution-шум: эксперт даёт паттерны на протокол, не на животное; confidence по протоколам.",
+    "Нормализация причин (187 у HYPOCALCEMIA) — отдельным шагом перед Слоем 11, НЕ внутри Слоя 10 (DECISION).",
+    "Слои 1–6, 8 закрыты. Слои 5, 7 deferred (см. reason)."
+  ]
+}

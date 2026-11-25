@@ -1,0 +1,4140 @@
+{
+  "version": "v4.4",
+  "migrated_from": "v1.7.0 + mapping_v4.4_to_engine.json",
+  "pattern_rules": [
+    {
+      "pattern_code": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+      "name": "Остеодистрофия ацидозная (субклиническая)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.94
+        },
+        {
+          "analyte": "CA",
+          "op": ">=",
+          "value_type": "reference_variable",
+          "value": "CLINICAL_LOW"
+        }
+      ],
+      "conditions_soft": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6,
+          "source": "expert_soft_v1"
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "reference_variable",
+          "value": "REF_HIGH",
+          "source": "expert_soft_v1"
+        },
+        {
+          "analyte": "CA",
+          "op": "<",
+          "value_type": "reference_variable",
+          "value": "CLINICAL_LOW",
+          "source": "expert_soft_v1"
+        }
+      ],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#OST-001",
+          "quote": "Кальциево-фосфорный дисбаланс, характеризующий ацидозную форму остеодистрофии (субклиническое течение)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "коррекция Ca:P рациона",
+          "витамин D3 в/м",
+          "анализ кормов",
+          "контроль кислотно-щелочного состояния"
+        ]
+      },
+      "extraction_notes": "conditions из v4.4 (OST-001): CAPO4P<1.6, PO4>1.94 - absolute (D-011). CA - по D-016 заменено с двух условий на одно CA>=CLINICAL_LOW (reference_variable). Причина: на протоколе 393-Б у коров DRY_2 CA = 2.0-2.45 (ниже REF_LOW группы 2.5), но эксперт гипокальциемию не ставил -> клинический порог эксперта = critical_low = 2.0. В reference_ranges_v6.4.jsonl для CA/DRY_2 добавлено clinical_low=2.0 (D-016/D-017). dim_range null (D-010). prognosis null (D-003). recommendations дословно.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": true,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "OSTEODYSTROPHY_ACIDOSIS_CLINICAL",
+      "name": "Остеодистрофия ацидозная (клиническая)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.4
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 2.0
+        },
+        {
+          "analyte": "CA",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.5
+        }
+      ],
+      "conditions_soft": [
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "reference_variable",
+          "value": "REF_HIGH",
+          "source": "expert_soft_v1"
+        },
+        {
+          "analyte": "CA",
+          "op": "<",
+          "value_type": "reference_variable",
+          "value": "CLINICAL_LOW",
+          "source": "expert_soft_v1"
+        }
+      ],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#OST-002",
+          "quote": "Кальциево-фосфорный дисбаланс, характеризующий ацидозную форму остеодистрофии (клиническое течение)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.95,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "коррекция Ca:P рациона",
+          "витамин D3 в/м",
+          "препараты кальция в/в",
+          "анализ кормов",
+          "контроль кислотно-щелочного состояния"
+        ]
+      },
+      "extraction_notes": "conditions из v4.4 OST-002: CAPO4P<1.4 absolute, PO4>2.0 absolute, CA<2.5 absolute (D-011). dim_range null (D-010). probability 0.95. prognosis null (D-003). recommendations дословно.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": true,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "HEPATOPATHY_FAT_MOBILIZATION_HDL_LDL",
+      "name": "Жировой гепатоз (по HDL/LDL)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "HDL",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.87
+        },
+        {
+          "analyte": "LDL",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.42
+        }
+      ],
+      "conditions_soft": [
+        {
+          "analyte": "GGT",
+          "op": ">",
+          "value_type": "reference_variable",
+          "value": "REF_HIGH",
+          "source": "expert_soft_v1"
+        }
+      ],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#HEP-003",
+          "quote": "Жировой гепатоз (жировая инфильтрация печени)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "гепатопротекторы",
+          "коррекция рациона (жиры, углеводы)",
+          "анализ кормов",
+          "витамин D3 в/м"
+        ]
+      },
+      "extraction_notes": "conditions из v4.4 HEP-003: HDL>1.87 absolute, LDL>1.42 absolute (D-011). dim_range null (D-010). prognosis null (D-003). recommendations дословно. pattern_code с суффиксом _HDL_LDL для отличия от HEP-004.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": true,
+      "graph_role": "intermediate"
+    },
+    {
+      "pattern_code": "HEPATOPATHY_FAT_MOBILIZATION_ACUTE",
+      "name": "Жировой гепатоз (острый)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CHOL",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.1
+        },
+        {
+          "analyte": "GLU",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.2
+        },
+        {
+          "analyte": "GOT",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 160
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#HEP-004",
+          "quote": "Жировой гепатоз (острое течение) с вовлечением в патологический процесс желчевыводящих путей",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "гепатопротекторы (интенсивная терапия)",
+          "глюкоза в/в",
+          "витамин D3 в/м",
+          "анализ кормов на токсины",
+          "клинический осмотр"
+        ]
+      },
+      "extraction_notes": "conditions из v4.4 HEP-004: CHOL<2.1, GLU<2.2, GOT>160 — все absolute (D-011). dim_range null (D-010). prognosis null (D-003). recommendations дословно. Отдельный паттерн от HEP-003 (другие триггеры, острая форма).",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "intermediate"
+    },
+    {
+      "pattern_code": "PANCREOPATHY_SUSPECTED",
+      "name": "Панкреопатия (подозрение)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "AMYL",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 98
+        },
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 72
+        }
+      ],
+      "conditions_soft": [
+        {
+          "analyte": "AMYL",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 98,
+          "source": "expert_soft_v1"
+        },
+        {
+          "analyte": "LIPA",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 8,
+          "source": "expert_soft_v1"
+        }
+      ],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#PAN-001",
+          "quote": "Панкреопатия (подозрение на воспалительное или дистрофическое поражение поджелудочной железы)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.6,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "определение активности амилазы в моче",
+          "клинический осмотр (снижение упитанности, жирный кал)",
+          "УЗИ поджелудочной железы",
+          "контроль амилазы в динамике"
+        ]
+      },
+      "extraction_notes": "conditions из v4.4 PAN-001: AMYL>98, GE<72 — оба absolute (D-011). dim_range null (D-010). prognosis null (D-003). recommendations дословно. pattern_code _SUSPECTED для отличия от PAN-002.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": true,
+      "graph_role": "intermediate"
+    },
+    {
+      "pattern_code": "PANCREOPATHY_PROBABLE",
+      "name": "Панкреопатия (вероятная)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "AMYL",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 98
+        },
+        {
+          "analyte": "LIPA",
+          "op": ">=",
+          "value_type": "reference_variable",
+          "value": "REF_LOW"
+        },
+        {
+          "analyte": "LIPA",
+          "op": "<=",
+          "value_type": "reference_variable",
+          "value": "REF_HIGH"
+        }
+      ],
+      "conditions_soft": [
+        {
+          "analyte": "LIPA",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 8,
+          "source": "expert_soft_v1"
+        }
+      ],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#PAN-002",
+          "quote": "Вероятная панкреопатия (требует подтверждения клинически)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.7,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "клиническое исследование",
+          "определение активности амилазы в моче",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "conditions из v4.4 PAN-002: AMYL>98 absolute; LIPA normal:true → два reference_variable (D-011). dim_range null (D-010). prognosis null (D-003). recommendations дословно. Отличие от PAN-001: AMYL↑ + LIPA в норме (вероятная форма).",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "intermediate"
+    },
+    {
+      "pattern_code": "NEPHROPATHY_SUSPECTED",
+      "name": "Нефропатия (подозрение)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 72
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.94
+        }
+      ],
+      "conditions_soft": [
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "reference_variable",
+          "value": "REF_HIGH",
+          "source": "expert_soft_v1"
+        }
+      ],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#NEP-001",
+          "quote": "Нефропатия (вероятно, наличие нефроза или нефрита с хроническим течением)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.8,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "клиническое исследование",
+          "анализ мочи (белок, креатинин, мочевина)",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "conditions из v4.4 NEP-001: GE<72, PO4>1.94 — оба absolute (D-011). PO4 1.94 совпадает с REF_HIGH, но оставляем absolute. dim_range null (D-010). prognosis null (D-003). recommendations дословно.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": true,
+      "graph_role": "intermediate"
+    },
+    {
+      "pattern_code": "ANEMIA_IRON_DEFICIENCY",
+      "name": "Железодефицитная анемия",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "FE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 15.2
+        }
+      ],
+      "conditions_soft": [
+        {
+          "analyte": "FE",
+          "op": "<",
+          "value_type": "reference_variable",
+          "value": "REF_LOW",
+          "source": "expert_soft_v1"
+        }
+      ],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#ANE-001",
+          "quote": "Железодефицитная анемия",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "препараты железа в/м (или подкожно)",
+          "анализ кормов на Fe",
+          "клиническое исследование (бледность слизистых)",
+          "исследование стабилизированной крови"
+        ]
+      },
+      "extraction_notes": "condition из v4.4 ANE-001: FE<15.2 absolute (D-011). Одиночный триггер (AND с 1 условием). dim_range null (D-010). prognosis null (D-003). recommendations дословно. FE исключается иммунным слоем при гемолизе (D-012).",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": true,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "HYPOCALCEMIA_PARESIS_RISK",
+      "name": "Гипокальциемия (риск пареза)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAI",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 0.95
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#HYP-002",
+          "quote": "Гипокальциемия — риск развития послеродовой гипокальциемии (родильного пареза)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "препараты кальция в/в",
+          "коррекция Ca:P рациона",
+          "контроль уровня ионизированного кальция"
+        ]
+      },
+      "extraction_notes": "condition из v4.4 HYP-002: CAI<0.95 absolute (D-011). CAI — ионизированный кальций (расчетный). target_groups DRY_2+FRESH (D-013: событийный паттерн — отел). dim_range null (D-010). prognosis null (D-003). recommendations дословно.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "intermediate"
+    },
+    {
+      "pattern_code": "KETOSIS_RISK_DAIRY",
+      "name": "Гипогликемия — риск кетоза (дойные)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "HIGH_YIELD",
+        "MID_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLU",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 3.8
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#END-001",
+          "quote": "Гипогликемия — энергодефицитное состояние, развитие кетоза или предрасположенность к нему",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "исследование на кетоз (β-гидроксибутират)",
+          "коррекция рациона (энергия, углеводы)",
+          "глюкоза в/в (при необходимости)",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "condition из v4.4 END-001: GLU<3.8 absolute (D-011). pattern_code переименован по D-014 v2 (conclusion содержит «кетоз»). target_groups: дойные → HIGH_YIELD+MID_YIELD (D-013). dim_range null (D-010). prognosis null (D-003). recommendations дословно.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": true,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "KETOSIS_RISK_DRY",
+      "name": "Гипогликемия — риск кетоза (сухостойные коровы)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLU",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 3.3
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#END-002",
+          "quote": "Гипогликемия — энергодефицитное состояние, развитие кетоза или предрасположенность к нему (у сухостойных коров)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "исследование на кетоз (β-гидроксибутират)",
+          "коррекция рациона (энергия, углеводы)",
+          "глюкоза в/в (при необходимости)",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "[FIX v2 по D-014 v2] pattern_code ENERGY_DEFICIT_DRY → KETOSIS_RISK_DRY; name с маркером «— риск кетоза». condition GLU<3.3 absolute (D-011). target_groups DRY_2 (D-013). dim_range null (D-010). prognosis null (D-003). recommendations дословно.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "KETOSIS_RISK_CRITICAL",
+      "name": "Гипогликемия — высокий риск кетоза (дойные, критическая)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "HIGH_YIELD",
+        "MID_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLU",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 3.8
+        },
+        {
+          "analyte": "KREA",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 73.8
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#END-004",
+          "quote": "Гипогликемия на фоне энергодефицита и снижения упитанности — высокий риск кетоза",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "глюкоза в/в (при GLU < 3.0)",
+          "исследование на кетоз (β-гидроксибутират)",
+          "коррекция рациона (энергия, углеводы)",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "conditions из v4.4 END-004: GLU<3.8, KREA<73.8 — оба absolute (D-011). pattern_code переименован по D-014 v2. target_groups: дойные → HIGH_YIELD+MID_YIELD (D-013). dim_range null (D-010). prognosis null (D-003). recommendations дословно.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "ENERGY_DEFICIT_B12",
+      "name": "Гипогликемия + дефицит B12",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "HIGH_YIELD",
+        "MID_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLU",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 3.8
+        },
+        {
+          "analyte": "VITB12",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 100
+        },
+        {
+          "analyte": "KREA",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 73.8
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#END-005",
+          "quote": "Энергодефицит + дефицит B12 (риск анемии, гипокобальтоз)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "инъекция Vit B12",
+          "введение Co-премиксов",
+          "коррекция рациона",
+          "исследование на кетоз"
+        ]
+      },
+      "extraction_notes": "conditions из v4.4 END-005: GLU<3.8, VITB12<100, KREA<73.8 — все absolute (D-011). pattern_code НЕ переименовывается (в conclusion нет «кетоз»). target_groups: дойные → HIGH_YIELD+MID_YIELD (D-013). dim_range null (D-010). prognosis null (D-003). recommendations дословно.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "intermediate"
+    },
+    {
+      "pattern_code": "ACIDOSIS_CAI",
+      "name": "Ацидоз (по CAI)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD",
+        "MID_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAI",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.31
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [
+        {
+          "analyte": "GLU",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 4.8
+        },
+        {
+          "analyte": "ALBGQ",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.1
+        }
+      ],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "expert_base_v4.4#ACD-001",
+          "quote": "Ацидоз (метаболический или респираторный). При наличии гипергликемии и повышенного ALBGQ — возможен стресс-ацидоз, требующий исключения стресс-факторов",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.8,
+      "probability_source": "expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "контроль кислотно-щелочного состояния",
+          "коррекция рациона",
+          "анализ кормов",
+          "исключение стресс-факторов (при гипергликемии)"
+        ]
+      },
+      "extraction_notes": "condition CAI>1.31 absolute (D-011). exclude_if — НОВОЕ поле: при GLU>4.8 AND ALBGQ>1.1 паттерн не срабатывает (стресс-ацидоз). Логика: conditions AND NOT (exclude_if AND). target_groups: ацидоз во всех группах. dim_range null (D-010). prognosis null (D-003). recommendations дословно. ТРЕБУЕТ Rule Engine v1.3.0.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "root"
+    },
+    {
+      "pattern_code": "HEPATODYSTROPHY_INITIAL",
+      "name": "Гепатодистрофия (начальная)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "ALBGQ",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 0.8
+        },
+        {
+          "analyte": "ALB",
+          "op": ">=",
+          "value_type": "reference_variable",
+          "value": "REF_LOW"
+        },
+        {
+          "analyte": "ALB",
+          "op": "<=",
+          "value_type": "reference_variable",
+          "value": "REF_HIGH"
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#HEP-001",
+          "quote": "Гепатодистрофия (вероятно, жировой гепатоз, начальная стадия)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.8,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "гепатопротекторы",
+          "анализ кормов на токсины (микотоксины)",
+          "витамин D3 в/м",
+          "коррекция рациона"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "HEPATODYSTROPHY_ADVANCED",
+      "name": "Гепатодистрофия (развёрнутая)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "ALBGQ",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 0.8
+        },
+        {
+          "analyte": "HST",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.8
+        },
+        {
+          "analyte": "CHOL",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.1
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#HEP-002",
+          "quote": "Гепатодистрофия со снижением синтетической функции печени (развёрнутая стадия)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.9,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "гепатопротекторы",
+          "витамин D3 в/м",
+          "анализ кормов на токсины (микотоксины)",
+          "коррекция рациона",
+          "контроль уровня альбумина"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "HYPERGLYCEMIA_STRESS_PANCREOPATHY",
+      "name": "Гипергликемия (стресс/панкреопатия)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLU",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 4.4
+        },
+        {
+          "analyte": "AMYL",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 98
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#END-003",
+          "quote": "Гипергликемия, связанная со стрессом или панкреопатией",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.8,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "клиническое исследование",
+          "исключение стресс-факторов",
+          "исследование на кетоз",
+          "анализ кормов (углеводы)"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "HYPERTHYROXINEMIA_OSTEODYSTROPHY",
+      "name": "Гипертироксинемия + остеодистрофия",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "T4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 50
+        },
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        },
+        {
+          "analyte": "CA",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.5
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#END-006",
+          "quote": "Гипертироксинемия, способствующая резорбции кости → остеодистрофия",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.85,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "витамин D3 в/м",
+          "коррекция Ca:P рациона",
+          "контроль тиреоидных гормонов",
+          "анализ кормов на йод"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "HYPERTHYROXINEMIA_OSTEODYSTROPHY_REFINED",
+      "name": "Гипертироксинемия + остеодистрофия (уточнённый)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "T4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 50
+        },
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        },
+        {
+          "analyte": "PTHI",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 16
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#END-007",
+          "quote": "Гипертироксинемия со снижением ПТГ → преобладание резорбции кости → остеодистрофия",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.88,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "витамин D3 в/м",
+          "коррекция Ca:P рациона",
+          "контроль T4 и PTH",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "RENAL_FAILURE_ACUTE",
+      "name": "Почечная недостаточность острая",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "KREA",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 135
+        },
+        {
+          "analyte": "HST",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 8.8
+        },
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 72
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#NEP-002",
+          "quote": "Острая почечная недостаточность",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.9,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "клиническое исследование",
+          "анализ мочи (белок, креатинин, мочевина)",
+          "инфузионная терапия",
+          "контроль электролитов"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "NEPHROPATHY_HEIFERS",
+      "name": "Нефропатия у тёлок",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "heifers",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 72
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.94
+        },
+        {
+          "analyte": "KREA",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 73.8
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#NEP-003",
+          "quote": "Нефропатия у тёлок (вероятно, нефроз или хронический нефрит)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.85,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "анализ мочи (белок, креатинин)",
+          "клиническое исследование",
+          "анализ кормов",
+          "контроль поения"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "NEPHROPATHY_CALVES_ANTENATAL",
+      "name": "Нефропатия у телят (антенатальная)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "calves",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 54
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 2.2
+        },
+        {
+          "analyte": "KREA",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 67
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#NEP-004",
+          "quote": "Нефропатия у телят (антенатального происхождения, хроническое течение)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.85,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "анализ мочи",
+          "клиническое исследование",
+          "контроль выпойки",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "RENAL_FAILURE_SHEEP",
+      "name": "Почечная недостаточность у овец",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "sheep",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "HST",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 7.6
+        },
+        {
+          "analyte": "KREA",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 168
+        },
+        {
+          "analyte": "GE",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 79
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#NEP-005",
+          "quote": "Почечная недостаточность у овец (вероятно, острая)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.85,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "анализ мочи",
+          "инфузионная терапия",
+          "контроль электролитов",
+          "клиническое исследование"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "NEPHROPATHY_ZINC_DEFICIENCY",
+      "name": "Нефропатия + цинкодефицит",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 72
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.94
+        },
+        {
+          "analyte": "ZNVB",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 100
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#NEP-006",
+          "quote": "Нефропатия на фоне цинковой недостаточности",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.85,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "цинковая подкормка",
+          "анализ мочи",
+          "анализ кормов на Zn",
+          "клиническое исследование"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "OSTEODYSTROPHY_ALKALOTIC",
+      "name": "Остеодистрофия алкалозная",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 2.5
+        },
+        {
+          "analyte": "CL",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 92
+        },
+        {
+          "analyte": "K",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 3.8
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#OST-003",
+          "quote": "Кальциево-фосфорный дисбаланс, характеризующий алкалозную форму остеодистрофии",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.9,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "коррекция Ca:P рациона",
+          "коррекция электролитного баланса",
+          "анализ кормов",
+          "контроль кислотно-щелочного состояния"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "OSTEODYSTROPHY_ENZOOTIC_ZINC",
+      "name": "Энзоотическая остеодистрофия (Zn-дефицит)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "ZNVB",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 100
+        },
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#OST-004",
+          "quote": "Энзоотическая остеодистрофия, возникающая на фоне недостатка цинка",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.9,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "цинковая подкормка (органические соли Zn)",
+          "витамин D3 в/м",
+          "анализ кормов на Zn",
+          "коррекция Ca:P рациона"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "RICKETS_ACIDOTIC_CALVES",
+      "name": "Рахит ацидозный (телята)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "calves",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.4
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 2.2
+        },
+        {
+          "analyte": "CA",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.5
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#OST-005",
+          "quote": "Кальциево-фосфорный дисбаланс, характеризующий ацидозную форму рахита",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.9,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "коррекция Ca:P рациона",
+          "витамин D3 в/м",
+          "анализ кормов",
+          "оценка выпойки молозива"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "OSTEODYSTROPHY_VITD_DEFICIENCY",
+      "name": "D-гиповитаминозная остеодистрофия",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        },
+        {
+          "analyte": "VITD",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 40
+        },
+        {
+          "analyte": "CA",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.5
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#OST-006",
+          "quote": "Кальциево-фосфорный дисбаланс, характеризующий D-гиповитаминозную форму остеодистрофии (VIT-011)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.95,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "витамин D3 в/м (высокие дозы)",
+          "коррекция Ca:P рациона",
+          "анализ кормов на витамин D",
+          "контроль уровня VITD в динамике"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "OSTEODYSTROPHY_PHYSIOLOGICAL_FRESH",
+      "name": "Снижение CAPO4P (новотельные, физиологическая адаптация)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "FRESH"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.2
+        },
+        {
+          "analyte": "CAI",
+          "op": ">=",
+          "value_type": "reference_variable",
+          "value": "REF_LOW"
+        },
+        {
+          "analyte": "CAI",
+          "op": "<=",
+          "value_type": "reference_variable",
+          "value": "REF_HIGH"
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#OST-007",
+          "quote": "Снижение CAPO4P у новотельных коров (физиологическая адаптация к лактации) — не требует вмешательства, но требует контроля",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.85,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "контроль Ca:P в динамике",
+          "витамин D3 профилактически",
+          "контроль CAI"
+        ]
+      },
+      "extraction_notes": "target_groups установлены ['FRESH'] по названию паттерна (D-030, _FRESH)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "HYPOPARATHYROIDISM_OSTEODYSTROPHY",
+      "name": "Гипопаратгормонемия + остеодистрофия",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "PTHI",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 16
+        },
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        },
+        {
+          "analyte": "CAI",
+          "op": ">=",
+          "value_type": "reference_variable",
+          "value": "REF_LOW"
+        },
+        {
+          "analyte": "CAI",
+          "op": "<=",
+          "value_type": "reference_variable",
+          "value": "REF_HIGH"
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#OST-008",
+          "quote": "Гипопаратгормонемия на фоне остеодистрофии (функциональная пассивность паращитовидных желёз)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.85,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "витамин D3 в/м",
+          "коррекция Ca:P рациона",
+          "контроль PTH в динамике",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "OSTEODYSTROPHY_SHEEP",
+      "name": "Остеодистрофия у овец",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "sheep",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        },
+        {
+          "analyte": "CA",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.8
+        },
+        {
+          "analyte": "CAI",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.4
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#OST-009",
+          "quote": "Остеодистрофия у овец (ацидозная форма) на фоне дефицита Ca и витамина D",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.9,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "коррекция Ca:P рациона",
+          "витамин D3 в/м",
+          "анализ кормов",
+          "контроль Mg"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "OSTEODYSTROPHY_ZINC_DEFICIENCY",
+      "name": "Цинк-дефицитная остеодистрофия",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": null,
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "ZNVB",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 100
+        },
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        },
+        {
+          "analyte": "ALBGQ",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 0.8
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "patterns_to_expert_conclusions_v4.4.json#VIT-012",
+          "quote": "Цинк-дефицитная остеодистрофия (энзоотическая форма) с вовлечением печени",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": null,
+      "min_sample_size": null,
+      "probability": 0.9,
+      "probability_source": "expert",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "цинковая подкормка (органические соли Zn)",
+          "витамин D3 в/м",
+          "гепатопротекторы",
+          "анализ кормов на Zn"
+        ]
+      },
+      "extraction_notes": "target_groups не указаны в источнике, применены все группы (D-030)",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "external"
+    },
+    {
+      "pattern_code": "CHOLE_STASIS_SUBCLINICAL",
+      "name": "Холестаз субклинический",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GGT",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 39
+        },
+        {
+          "analyte": "BILD",
+          "op": "between",
+          "value_type": "reference_range",
+          "value": "REF"
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CHO-001",
+          "quote": "Субклинический холестаз (застой желчи)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.8,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "клиническое исследование",
+          "определение билирубина в моче",
+          "УЗИ печени и желчевыводящих путей",
+          "гепатопротекторы"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (CHO-001). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "CHOLE_STASIS_CLINICAL",
+      "name": "Холестаз клинический",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GGT",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 60
+        },
+        {
+          "analyte": "BILD",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 2.4
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CHO-002",
+          "quote": "Клинический холестаз (застой желчи) с вовлечением в патологический процесс желчевыводящих путей",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.95,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "клиническое исследование",
+          "УЗИ печени и желчевыводящих путей",
+          "гепатопротекторы",
+          "антибиотики (при холецистите)"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (CHO-002). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "URINARY_TRACT_INFLAMMATION",
+      "name": "Воспаление мочевыводящих путей",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:UTI-001",
+          "quote": "Воспаление мочевыводящих путей (уроцистит, пиелонефрит)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "антимикробная терапия",
+          "анализ мочи повторно",
+          "клиническое исследование",
+          "контроль поения"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (UTI-001). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "REPRO_URINARY_VICIOUS_CIRCLE",
+      "name": "«Порочный круг» половая ↔ мочевая система",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "UTI-001",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        },
+        {
+          "analyte": "ENDOMETRITIS",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:UTI-002",
+          "quote": "«Порочный круг» при болезнях половой и мочевой систем (передача воспаления «по продолжению»)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "комплексная терапия (антимикробная + противовоспалительная)",
+          "клиническое исследование",
+          "контроль после отёла"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (UTI-002). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "ANEMIA_IRON_DEFICIENCY_CRITICAL",
+      "name": "Железодефицитная анемия (критическая)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "CALVES",
+        "FRESH"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "FE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 5.0
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:ANE-002",
+          "quote": "Критическая железодефицитная анемия — требуется немедленное введение препаратов железа!",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.98,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "препараты железа в/в или в/м (немедленно!)",
+          "клиническое исследование",
+          "исследование стабилизированной крови",
+          "гемотрансфузия (при необходимости)"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (ANE-002). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "IMMUNODEFICIENCY_CALVES_SUSPECTED",
+      "name": "Иммунодефицит у телят (подозрение)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "CALVES"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLO",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 29
+        },
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 72
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:IMM-001",
+          "quote": "Иммунодефицит (снижение уровня иммуноглобулинов)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "иммуностимуляторы",
+          "оценка выпойки молозива",
+          "анализ кормов",
+          "клиническое исследование"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (IMM-001). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "IMMUNODEFICIENCY_CALVES_ADVANCED",
+      "name": "Иммунодефицит у телят (развёрнутый)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "CALVES"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLO",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 29
+        },
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 72
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:IMM-002",
+          "quote": "Иммунодефицит у телят в возрасте 5-14 дней (второй возрастной иммунодефицит) — высокий риск инфекций",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.95,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "иммуностимуляторы (интенсивная терапия)",
+          "оценка выпойки молозива",
+          "анализ кормов",
+          "клиническое исследование",
+          "профилактика инфекций"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (IMM-002). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "IMMUNODEFICIENCY_CALVES_AGE2",
+      "name": "Иммунодефицит у телят (второй возрастной)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "CALVES"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLO",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 29
+        },
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 72
+        },
+        {
+          "analyte": "GGT",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 6.7
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:IMM-003",
+          "quote": "Иммунодефицит у телят в возрасте 5-14 дней (второй возрастной иммунодефицит) — высокий риск инфекций",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.95,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "иммуностимуляторы",
+          "оценка выпойки молозива",
+          "профилактика инфекций",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (IMM-003). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "ACIDOSIS_ABVS",
+      "name": "Ацидоз (по ABVS)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "ABVS",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 270
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:ACD-002",
+          "quote": "Метаболический ацидоз (снижение резервной щелочности)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "контроль кислотно-щелочного состояния",
+          "коррекция рациона",
+          "бикарбонат натрия (при необходимости)",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (ACD-002). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "ACIDOSIS_HYPERCHLOREMIA",
+      "name": "Ацидоз с гиперхлоремией",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CL",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 113
+        },
+        {
+          "analyte": "CAI",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.31
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.94
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:ACD-003",
+          "quote": "Ацидоз с гиперхлоремией (постанионный ацидоз при применении анионных добавок)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "контроль КЩС",
+          "коррекция анионных добавок",
+          "контроль pH мочи",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (ACD-003). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "RICKETS_ACIDOTIC_CALVES_V44",
+      "name": "Ацидозная форма рахита у телят",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "CALVES"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.4
+        },
+        {
+          "analyte": "CAI",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.31
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 2.2
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:RAC-001",
+          "quote": "Рахит (ацидозная форма) у телят",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "коррекция Ca:P рациона",
+          "витамин D3 в/м",
+          "анализ кормов",
+          "оценка выпойки молозива"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (RAC-001). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "MYOCARDIODYSTROPHY_SUSPECTED",
+      "name": "Миокардиодистрофия (подозрение)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "KORI",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.9
+        },
+        {
+          "analyte": "GOT",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 160
+        },
+        {
+          "analyte": "GPT",
+          "op": "between",
+          "value_type": "reference_range",
+          "value": "REF"
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAR-001",
+          "quote": "Миокардиодистрофия (подозрение)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.8,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "определение КФК, КФК-МВ, ЛДГ",
+          "клиническое исследование (аускультация сердца)",
+          "антиоксиданты (витамин Е, селен)"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (CAR-001). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "MYOCARDIODYSTROPHY_PROBABLE",
+      "name": "Миокардиодистрофия (вероятная)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "KORI",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.9
+        },
+        {
+          "analyte": "GOT",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 160
+        },
+        {
+          "analyte": "LDH",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1445
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAR-002",
+          "quote": "Миокардиодистрофия (вероятная)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "определение КФК, КФК-МВ",
+          "клиническое исследование (аускультация сердца)",
+          "антиоксиданты (витамин Е, селен)"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (CAR-002). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "MYOCARDIODYSTROPHY_CALIBRATED",
+      "name": "Миокардиодистрофия v2 (калиброванный)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GOT",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 45
+        },
+        {
+          "analyte": "KORI",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 5.0
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAR-003",
+          "quote": "Миокардиодистрофия (изолированное повышение АСТ с высоким KORI)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "определение КФК, КФК-МВ, ЛДГ",
+          "клиническое исследование (аускультация сердца)",
+          "антиоксиданты (витамин Е, селен)"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (CAR-003). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "ABOMASUM_DISPLACEMENT_SUSPECTED",
+      "name": "Смещение сычуга (подозрение)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "K",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 3.8
+        },
+        {
+          "analyte": "CL",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 86
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:ABO-001",
+          "quote": "Смещение сычуга (подозрение)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.75,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "клиническое исследование (перкуссия, аускультация)",
+          "коррекция электролитного баланса",
+          "хирургическая коррекция (при подтверждении)"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (ABO-001). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "ABOMASUM_DISPLACEMENT_CONFIRMED",
+      "name": "Смещение сычуга (подтверждённое)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "K",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 3.8
+        },
+        {
+          "analyte": "CL",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 86
+        },
+        {
+          "analyte": "GLU",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 3.8
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:ABO-002",
+          "quote": "Смещение сычуга (подтверждённое по триаде K↓ + CL↓ + GLU↓)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "клиническое исследование (перкуссия, аускультация)",
+          "коррекция электролитного баланса",
+          "хирургическая коррекция (при подтверждении)"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (ABO-002). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "HYPOMAGNESEMIA_TETANY_RISK",
+      "name": "Гипомагниемия (риск тетании)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "MG",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 0.7
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:HYP-001",
+          "quote": "Гипомагниемия — риск развития гипомагниевой тетании",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "препараты магния в/в или в/м",
+          "анализ кормов на Mg",
+          "контроль электролитного баланса"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (HYP-001). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "HYPOMAGNESEMIA_HYPOCALCEMIA_FRESH",
+      "name": "Гипомагниемия + гипокальциемия у новотельных",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "FRESH"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "MG",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 0.6
+        },
+        {
+          "analyte": "CAI",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 0.95
+        },
+        {
+          "analyte": "GLU",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 3.8
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:HYP-003",
+          "quote": "Гипомагниемия + гипокальциемия у новотельных коров (риск тетании, предрасположенность к послеродовой гипокальциемии)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "препараты Mg в/в или в/м",
+          "препараты Ca в/в",
+          "коррекция Ca:P рациона",
+          "контроль Mg и Ca"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (HYP-003). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "HYPOCALCEMIA_TETANY_SHEEP",
+      "name": "Гипокальциевая тетания у овец",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "sheep",
+      "target_groups": [
+        "SHEEP_ALL"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAI",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.4
+        },
+        {
+          "analyte": "MG",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 0.9
+        },
+        {
+          "analyte": "GLU",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.8
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:HYP-004",
+          "quote": "Гипокальциевая тетания у овец (предрасположенность, вторичного происхождения)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "препараты Ca в/в",
+          "препараты Mg",
+          "коррекция Ca:P рациона",
+          "клиническое исследование"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (HYP-004). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "HYPOMAGNESEMIA_PREDISPOSITION_CAL",
+      "name": "Предрасположенность к гипомагниевой тетании (калиброванный)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "MG",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 0.7
+        },
+        {
+          "analyte": "CA",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.5
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:HYP-005",
+          "quote": "Предрасположенность к гипомагниевой тетании (снижение Mg и Ca, при наличии клинических признаков — дрожь, судороги)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "препараты Mg в/в или в/м",
+          "препараты Ca",
+          "анализ кормов на Mg",
+          "клиническое исследование (тонус мускулатуры)"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (HYP-005). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "DEHYDRATION_CALIBRATED",
+      "name": "Обезвоживание (калиброванный)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "CALVES",
+        "FRESH"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 60
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.94
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:DEH-001",
+          "quote": "Обезвоживание (снижение общего белка + повышение фосфора + анамнез: диарея/недокорм)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "оценка гематокрита",
+          "оценка поения",
+          "инфузионная терапия (при необходимости)",
+          "клинический осмотр (тургор кожи)"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (DEH-001). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "STRESS_HYPERGLYCEMIA",
+      "name": "Стресс-реакция (по гипергликемии)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLU",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 4.4
+        },
+        {
+          "analyte": "ALBGQ",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.1
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:STR-001",
+          "quote": "Стресс-реакция (тепловой стресс, транспортировка, перегруппировка и т.д.)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.8,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "исключение стресс-факторов",
+          "коррекция условий содержания",
+          "анализ кормов",
+          "клиническое исследование"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (STR-001). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "STRESS_HYPERGLYCEMIA_ALBGQ",
+      "name": "Стресс-реакция (по гипергликемии и ALBGQ)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLU",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 4.4
+        },
+        {
+          "analyte": "ALBGQ",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.1
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:STR-002",
+          "quote": "Стресс-реакция (тепловой стресс, транспортировка, перегруппировка, ветеринарные обработки) — подтверждается гипергликемией и повышенным альбумин-глобулиновым соотношением",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "исключение стресс-факторов",
+          "коррекция условий содержания",
+          "анализ кормов",
+          "клиническое исследование"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (STR-002). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "POLYMORBID_ACIDOSIS_PANCREO_HEPATO_OSTEO",
+      "name": "Полиморбидная патология (ацидоз + панкреопатии + гепатодистрофия + остеодистрофия)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "ACD",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        },
+        {
+          "analyte": "PAN",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        },
+        {
+          "analyte": "HEP",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        },
+        {
+          "analyte": "OST",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:COMBO-001",
+          "quote": "Полиморбидная патология: ацидоз + панкреопатии + гепатодистрофия + остеодистрофия. Требуется комплексное лечение.",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.95,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "коррекция Ca:P рациона",
+          "витамин D3 в/м",
+          "препараты железа",
+          "гепатопротекторы",
+          "исследование на кетоз",
+          "анализ кормов",
+          "клинический осмотр всех животных"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (COMBO-001). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "POLYMORBID_ACIDOSIS_HEPATO_ANEMIA",
+      "name": "Полиморбидная патология (ацидоз + гепатодистрофия + анемия)",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "ACD",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        },
+        {
+          "analyte": "HEP",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        },
+        {
+          "analyte": "ANE",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:COMBO-002",
+          "quote": "Полиморбидная патология: ацидоз + гепатодистрофия + анемия. Требуется комплексное лечение.",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "гепатопротекторы",
+          "препараты железа",
+          "витамин D3 в/м",
+          "коррекция Ca:P рациона",
+          "анализ кормов",
+          "клинический осмотр"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (COMBO-002). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "RICKETS_OSTEODYSTROPHY_TRIAD",
+      "name": "Триединая форма рахита/остеодистрофии",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "CALVES"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        },
+        {
+          "analyte": "VITD",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 40
+        },
+        {
+          "analyte": "ZNVB",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 100
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:COMBO-003",
+          "quote": "Триединая форма рахита/остеодистрофии (CAPO4P↓ + VITD↓ + ZNVB↓)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.95,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "цинковая подкормка (органические соли Zn)",
+          "витамин D3 в/м (высокие дозы)",
+          "коррекция Ca:P рациона",
+          "анализ кормов на Zn, витамин D",
+          "препараты железа"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (COMBO-003). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "OSTEODYSTROPHY_VITD_IMMUNODEFICIENCY",
+      "name": "D-гиповитаминозная остеодистрофия + иммунодефицит",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "CALVES"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        },
+        {
+          "analyte": "VITD",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 40
+        },
+        {
+          "analyte": "GLO",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 29
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:COMBO-004",
+          "quote": "D-гиповитаминозная остеодистрофия + иммунодефицит (VIT-011 + IMM)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "витамин D3 в/м (высокие дозы)",
+          "иммуностимуляторы",
+          "коррекция Ca:P рациона",
+          "анализ кормов на витамин D",
+          "клинический осмотр"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (COMBO-004). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "OSTEODYSTROPHY_ZINC_IMMUNODEFICIENCY",
+      "name": "Zn-дефицит + энзоотическая остеодистрофия + иммунодефицит",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "ZNVB",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 100
+        },
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        },
+        {
+          "analyte": "GLO",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 29
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:COMBO-005",
+          "quote": "Энзоотическая остеодистрофия на фоне Zn-дефицита + иммунодефицит (COMBO-014)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "цинковая подкормка (органические соли Zn)",
+          "иммуностимуляторы",
+          "витамин D3 в/м",
+          "коррекция Ca:P рациона",
+          "анализ кормов на Zn"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (COMBO-005). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "POLYMORBID_CASCADE_FULL",
+      "name": "Ацидоз → панкреопатии → гепатодистрофия → остеодистрофия → анемия",
+      "rule_status": "EXPERT_ONLY",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [
+        "DRY_2",
+        "FRESH",
+        "HIGH_YIELD"
+      ],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "ACD",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        },
+        {
+          "analyte": "PAN",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        },
+        {
+          "analyte": "HEP",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        },
+        {
+          "analyte": "OST",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        },
+        {
+          "analyte": "ANE",
+          "op": "flag",
+          "value_type": "boolean",
+          "value": true
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:COMBO-006",
+          "quote": "Полиморбидная патология: ацидоз → панкреопатии → гепатодистрофия → остеодистрофия → анемия (COMBO-013)",
+          "confidence": "high"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.98,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "коррекция Ca:P рациона",
+          "витамин D3 в/м",
+          "препараты железа",
+          "гепатопротекторы",
+          "исследование на кетоз",
+          "анализ кормов",
+          "клинический осмотр всех животных",
+          "интенсивная терапия"
+        ]
+      },
+      "extraction_notes": "NEW из v4.4 (COMBO-006). conditions конвертированы из v4.4 conditions{}.",
+      "confidence_level": "CONFIRMED",
+      "can_be_high_risk": false,
+      "graph_role": "middle"
+    },
+    {
+      "pattern_code": "CAND_CAND_001",
+      "name": "ca_p_dysbalance_acidotic (candidate)",
+      "rule_status": "CANDIDATE",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.6
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.94
+        },
+        {
+          "analyte": "CA",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.5
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAND-001",
+          "quote": "Кальциево-фосфорный дисбаланс (ацидозная форма остеодистрофии) — кандидат, ожидает эксперта",
+          "confidence": "candidate"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "коррекция Ca:P рациона",
+          "витамин D3 в/м",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "CANDIDATE из v4.4 (CAND-001). Карантин.",
+      "confidence_level": "CANDIDATE",
+      "can_be_high_risk": false,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "CAND_CAND_002",
+      "name": "pancreopathy_ggt_amylase (candidate)",
+      "rule_status": "CANDIDATE",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GGT",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 39
+        },
+        {
+          "analyte": "AMYL",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 98
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAND-002",
+          "quote": "Панкреопатия (ГГТ + амилаза) — кандидат, ожидает эксперта",
+          "confidence": "candidate"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.8,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "клиническое исследование",
+          "анализ кормов",
+          "определение амилазы в моче"
+        ]
+      },
+      "extraction_notes": "CANDIDATE из v4.4 (CAND-002). Карантин.",
+      "confidence_level": "CANDIDATE",
+      "can_be_high_risk": false,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "CAND_CAND_003",
+      "name": "hepatodystrophy_albgq_low (candidate)",
+      "rule_status": "CANDIDATE",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "ALBGQ",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 0.8
+        },
+        {
+          "analyte": "GLO",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 49
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAND-003",
+          "quote": "Гепатодистрофия (ALBGQ↓ + GLO↑) — кандидат, ожидает эксперта",
+          "confidence": "candidate"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.8,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "гепатопротекторы",
+          "анализ кормов на микотоксины",
+          "клинический осмотр"
+        ]
+      },
+      "extraction_notes": "CANDIDATE из v4.4 (CAND-003). Карантин.",
+      "confidence_level": "CANDIDATE",
+      "can_be_high_risk": false,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "CAND_CAND_004",
+      "name": "iron_deficiency_anemia (candidate)",
+      "rule_status": "CANDIDATE",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "FE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 15.2
+        },
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 72
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAND-004",
+          "quote": "Железодефицитная анемия (Fe↓ + GE↓) — кандидат, ожидает эксперта",
+          "confidence": "candidate"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "препараты железа",
+          "анализ кормов на Fe",
+          "исследование стабилизированной крови"
+        ]
+      },
+      "extraction_notes": "CANDIDATE из v4.4 (CAND-004). Карантин.",
+      "confidence_level": "CANDIDATE",
+      "can_be_high_risk": false,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "CAND_CAND_005",
+      "name": "energy_deficit_predisposition (candidate)",
+      "rule_status": "CANDIDATE",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLU",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 3.8
+        },
+        {
+          "analyte": "HST",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 2.8
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAND-005",
+          "quote": "Предрасположенность к энергодефициту (GLU↓ + HST↓) — кандидат, ожидает эксперта",
+          "confidence": "candidate"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.8,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "исследование на кетоз",
+          "коррекция рациона",
+          "контроль упитанности"
+        ]
+      },
+      "extraction_notes": "CANDIDATE из v4.4 (CAND-005). Карантин.",
+      "confidence_level": "CANDIDATE",
+      "can_be_high_risk": false,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "CAND_CAND_006",
+      "name": "ca_p_dysbalance_rachitis (candidate)",
+      "rule_status": "CANDIDATE",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAPO4P",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 1.4
+        },
+        {
+          "analyte": "CAI",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.31
+        },
+        {
+          "analyte": "PO4",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 2.2
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAND-006",
+          "quote": "Кальциево-фосфорный дисбаланс (ацидозная форма рахита у телят) — кандидат, ожидает эксперта",
+          "confidence": "candidate"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "коррекция Ca:P рациона",
+          "витамин D3 в/м",
+          "оценка выпойки молозива"
+        ]
+      },
+      "extraction_notes": "CANDIDATE из v4.4 (CAND-006). Карантин.",
+      "confidence_level": "CANDIDATE",
+      "can_be_high_risk": false,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "CAND_CAND_007",
+      "name": "iron_deficiency_anemia_calves (candidate)",
+      "rule_status": "CANDIDATE",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "FE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 15.2
+        },
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 70
+        },
+        {
+          "analyte": "GLO",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 29
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAND-007",
+          "quote": "Железодефицитная анемия у телят (Fe↓ + GE↓ + GLO↓) — кандидат, ожидает эксперта",
+          "confidence": "candidate"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.9,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "препараты железа",
+          "исследование стабилизированной крови",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "CANDIDATE из v4.4 (CAND-007). Карантин.",
+      "confidence_level": "CANDIDATE",
+      "can_be_high_risk": false,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "CAND_CAND_008",
+      "name": "immunodeficiency_predisposition_calves (candidate)",
+      "rule_status": "CANDIDATE",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "GLO",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 29
+        },
+        {
+          "analyte": "GE",
+          "op": "<",
+          "value_type": "absolute",
+          "value": 70
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAND-008",
+          "quote": "Предрасположенность к иммунодефициту у телят — кандидат, ожидает эксперта",
+          "confidence": "candidate"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.8,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "иммуностимуляторы",
+          "оценка выпойки молозива",
+          "профилактика инфекций"
+        ]
+      },
+      "extraction_notes": "CANDIDATE из v4.4 (CAND-008). Карантин.",
+      "confidence_level": "CANDIDATE",
+      "can_be_high_risk": false,
+      "graph_role": "leaf"
+    },
+    {
+      "pattern_code": "CAND_CAND_009",
+      "name": "acidosis_state_ionized_ca (candidate)",
+      "rule_status": "CANDIDATE",
+      "source_priority": "EXPERT",
+      "target_species": "cattle",
+      "target_groups": [],
+      "dim_range": null,
+      "logic_operator": "AND",
+      "conditions": [
+        {
+          "analyte": "CAI",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 1.31
+        },
+        {
+          "analyte": "GLU",
+          "op": ">",
+          "value_type": "absolute",
+          "value": 4.4
+        }
+      ],
+      "conditions_soft": [],
+      "exclude_if": [],
+      "sources": [
+        {
+          "source_type": "EXPERT_BASE",
+          "source_id": "v4.4:CAND-009",
+          "quote": "Ацидотическое состояние (по ионизированному Ca) — кандидат, ожидает эксперта",
+          "confidence": "candidate"
+        }
+      ],
+      "prognosis_codes": {
+        "horizon_1_6_months": null,
+        "horizon_6_12_months": null,
+        "horizon_12_18_months": null
+      },
+      "min_sample_size": 5,
+      "probability": 0.85,
+      "probability_source": "v4.4_expert_frequency",
+      "therapeutic_protocol": {
+        "supportive_care": [
+          "контроль КЩС",
+          "коррекция рациона",
+          "анализ кормов"
+        ]
+      },
+      "extraction_notes": "CANDIDATE из v4.4 (CAND-009). Карантин.",
+      "confidence_level": "CANDIDATE",
+      "can_be_high_risk": false,
+      "graph_role": "leaf"
+    }
+  ]
+}

@@ -1,0 +1,842 @@
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+import pandas as pd
+import streamlit as st
+from biochem_kb_updater import render_kb_lb_updater_ui
+
+_LOCAL_CORE = Path("bio-expert_core")
+_DESKTOP_CORE = Path(r"C:\Users\d.plomodjalov\Desktop\БИОХИМИЯ, Логойка\ШАБЛОНЫ\bio-expert_core")
+BIO_CORE_DIR = _LOCAL_CORE if _LOCAL_CORE.exists() else _DESKTOP_CORE
+
+# Полные названия всех биохимических показателей (код ядра -> полное наименование с единицами)
+ANALYTE_FULL_NAMES: Dict[str, str] = {
+    "GLU": "Глюкоза в сыворотке крови (ммоль/л)",
+    "BHB": "Бета-гидроксимасляная кислота — БГМК / кетоновые тела (ммоль/л)",
+    "NEFA": "Неэстерифицированные жирные кислоты — НЭЖК (ммоль/л)",
+    "TP": "Общий белок сыворотки крови (г/л)",
+    "ALB": "Альбумины сыворотки крови (г/л)",
+    "GLOB": "Глобулины сыворотки крови (г/л)",
+    "UREA": "Мочевина крови (ммоль/л)",
+    "CREA": "Креатинин крови (мкмоль/л)",
+    "AST": "Аспартатаминотрансфераза — АСТ (Ед/л)",
+    "ALT": "Аланинаминотрансфераза — АЛТ (Ед/л)",
+    "GGT": "Гамма-глутамилтрансфераза — ГГТ (Ед/л)",
+    "ALP": "Щелочная фосфатаза — ЩФ (Ед/л)",
+    "BIL_T": "Билирубин общий (мкмоль/л)",
+    "CHOL": "Холестерин общий (ммоль/л)",
+    "TRIG": "Триглицериды (ммоль/л)",
+    "CA": "Кальций общий (ммоль/л)",
+    "P": "Фосфор неорганический (ммоль/л)",
+    "MG": "Магний сывороточный (ммоль/л)",
+    "ALK_RES": "Резервная щёлочность / щелочной резерв (об.% CO₂ или ммоль/л)",
+    "NA": "Натрий сывороточный (ммоль/л)",
+    "K": "Калий сывороточный (ммоль/л)",
+    "CL": "Хлориды сывороточные (ммоль/л)",
+    "FE": "Железо сывороточное (мкмоль/л)",
+    "ZN": "Цинк в сыворотке крови (мкмоль/л)",
+    "CU": "Медь в сыворотке крови (мкмоль/л)",
+    "SE": "Селен в сыворотке крови (мкг/л)",
+    "MN": "Марганец в сыворотке крови (мкмоль/л)",
+    "CAROTENE": "Каротин / провитамин A (мг% или мкмоль/л)",
+    "VIT_E": "Витамин E / альфа-токоферол (мкг/мл)",
+    "VIT_D": "Витамин D₃ / 25-OH-D (нг/мл)",
+}
+
+# Полный каталог проблем по 7 технологическим группам цикла КРС
+TECH_GROUP_SCENARIOS: Dict[str, Dict[str, Any]] = {
+    "1. Телята молочного периода (0–3 мес.)": {
+        "core_group": "Телята",
+        "problems": {
+            "Массовая диарея, обезвоживание и токсикоз в первые 3 недели жизни": {
+                "analytes": ["TP", "ALB", "UREA", "CREA", "GLU", "NA", "K", "CL", "ALK_RES"],
+                "why": "Оценка гнилостного распада непереваренного белка ЗЦМ (мочевина), сгущения крови (креатинин, Na/Cl) и метаболического (D-лактатного) ацидоза.",
+                "non_feed": "При нормальном общем белке, мочевине и электролитах кормовой фактор исключается — требуется ПЦР/ИФА кала на рота-, коронавирус, криптоспоридии и E. coli K99.",
+            },
+            "Вспышки респираторных инфекций (БРК) и слабый иммунитет («иммунная яма» 14–35 дн.)": {
+                "analytes": ["TP", "ALB", "GLOB", "GLU", "SE", "ZN", "VIT_E"],
+                "why": "Проверка уровня пассивного колострального иммунитета (глобулины, общий белок > 58 г/л) и дефицита аминокислот / антиоксидантов.",
+                "non_feed": "При нормальном белковом и микроэлементном статусе причина БРК связана с микроклиматом (аммиак, сквозняки) и циркуляцией Mannheimia, Pasteurella, Mycoplasma, BRSV.",
+            },
+            "Низкие среднесуточные привесы и задержка роста при нормальном аппетите": {
+                "analytes": ["GLU", "TP", "ALB", "UREA", "FE", "CU", "ZN"],
+                "why": "Выявление скрытого дефицита обменной энергии, низкого усвоения протеина ЗЦМ и алиментарной железодефицитной анемии.",
+                "non_feed": "При норме аналитов проверьте хронические субклинические пневмонии (УЗИ лёгких) и кокцидиоз (эймериоз).",
+            },
+            "Внезапная гибель, судороги или мышечная слабость (беломышечная болезнь)": {
+                "analytes": ["SE", "VIT_E", "AST", "MG", "CA", "GLU"],
+                "why": "Диагностика алиментарной мышечной дистрофии (резкий рост АСТ при дефиците Se и витамина E) и гипомагниемической тетании.",
+                "non_feed": "При нормальном уровне Se, витамина E и АСТ исключите клостридиозную энтеротоксемию (Clostridium perfringens) и менингоэнцефалит.",
+            },
+            "Тимпания сычуга / рубца и «послеотъёмная яма» (резкий спад после снятия с молока)": {
+                "analytes": ["GLU", "BHB", "TP", "UREA", "ALK_RES"],
+                "why": "Оценка зрелости кетогенеза стенки рубца (уровень BHB после отъёма) и энергетического провала при переходе на твёрдые корма.",
+                "non_feed": "Если биохимия в норме, причина связана с нарушением режима выпойки (холодная смесь, перекорм за 1 дачу) или отсутствием воды к стартеру.",
+            },
+        },
+    },
+    "2. Ремонтные тёлки (3–12 мес.) и тёлки случного возраста (12–16 мес.)": {
+        "core_group": "Нетели",
+        "problems": {
+            "Задержка полового созревания, отсутствие охоты (анэструс) и низкая оплодотворяемость": {
+                "analytes": ["GLU", "CHOL", "TP", "UREA", "CA", "P", "CAROTENE", "ZN", "CU", "SE"],
+                "why": "Оценка энергообеспеченности фолликулогенеза (глюкоза, холестерин как предшественник прогестерона), баланса Ca:P и дефицита каротина/цинка/селена.",
+                "non_feed": "При нормальном метаболическом профиле проведите УЗИ яичников (гипоплазия, персистентное жёлтое тело) и скрининг на вирусную диарею (BVDV).",
+            },
+            "Искривление конечностей, утолщение суставов и хромота (рахит / остеодистрофия)": {
+                "analytes": ["CA", "P", "MG", "ALP", "VIT_D", "CU", "ZN"],
+                "why": "Прямая оценка фосфорно-кальциевого дисбаланса, активности щелочной фосфатазы и обеспеченности витамином D₃.",
+                "non_feed": "При норме Ca, P и ЩФ исключите инфекционный полиартрит (Mycoplasma bovis) и травматизм полов.",
+            },
+            "Низкие привесы на объёмистых кормах (недобор случной массы к 14–15 мес.)": {
+                "analytes": ["UREA", "TP", "ALB", "GLU", "FE", "CU"],
+                "why": "Контроль синтеза микробного белка в рубце (мочевина и альбумины) при скармливании сенажа/силоса низкого качества.",
+                "non_feed": "При нормальных показателях белкового обмена проверьте гельминтозы (диктиокаулёз, стронгилятозы ЖКТ) и фасциолёз.",
+            },
+        },
+    },
+    "3. Нетели (стельные тёлки на всех сроках стельности)": {
+        "core_group": "Нетели",
+        "problems": {
+            "Волна абортов, мертворождения или рождение слабых нежизнеспособных телят": {
+                "analytes": ["GLU", "BHB", "UREA", "AST", "GGT", "BIL_T", "CA", "P", "SE", "CAROTENE", "VIT_E"],
+                "why": "Исключение глубокой гипогликемии плода, аммиачного/нитратного токсикоза (мочевина), микотоксикоза печени (АСТ, ГГТ, билирубин) и дефицита Se/каротина.",
+                "non_feed": "При норме всех биохимических и микроэлементных показателей алиментарная причина абортов исключена — немедленно проведите ПЦР/ИФА на ИРТ (BHV-1), ВД-БС (BVDV), лептоспироз, хламидиоз, неоспороз и бруцеллёз.",
+            },
+            "Выраженный предродовой отёк вымени и брюшной стенки": {
+                "analytes": ["TP", "ALB", "NA", "K", "CA", "MG", "VIT_E", "SE"],
+                "why": "Проверка гипоальбуминемии (снижение онкотического давления плазмы) и избытка солей Na⁺ и K⁺ в рационе нетелей.",
+                "non_feed": "При норме альбуминов и электролитов отёк связан с избытком концентратов в последние 3 недели до отёла и отсутствием моциона.",
+            },
+            "Тяжёлые отёлы и слабая родовая деятельность у первотёлок": {
+                "analytes": ["CA", "MG", "P", "GLU", "SE", "VIT_E"],
+                "why": "Выявление субклинической гипокальциемии, гипомагниемии и дефицита энергии на пике роста плода.",
+                "non_feed": "При нормальном минерально-энергетическом профиле причина связана с выбором быка-производителя (крупноплодность) или осеменением недоразвитых тёлок.",
+            },
+        },
+    },
+}
+TECH_GROUP_SCENARIOS.update({
+    "4. Сухостой 1 — ранний сухостой (60–22 дня до отёла)": {
+        "core_group": "Сухостой 1",
+        "problems": {
+            "Волна абортов в середине/конце сухостоя и рождение мёртвых плодов": {
+                "analytes": ["GLU", "BHB", "UREA", "AST", "GGT", "BIL_T", "CA", "P", "SE", "CAROTENE", "VIT_E"],
+                "why": "Оценка энергообеспечения плода (глюкоза), аммиачной нагрузки (мочевина), поражения печени микотоксинами (АСТ, ГГТ, билирубин) и дефицита селена/каротина.",
+                "non_feed": "Если биохимический и печёночный профиль в норме — кормовая причина абортов исключена; необходим скрининг ПЦР/ИФА на ИРТ, ВД-БС, лептоспироз, хламидиоз и неоспороз.",
+            },
+            "Ожирение сухостойных коров (упитанность BCS > 3.75) и риск жирной печени": {
+                "analytes": ["NEFA", "BHB", "AST", "GGT", "CHOL", "TRIG", "GLU"],
+                "why": "Выявление ранней мобилизации жира из депо и жировой инфильтрации гепатоцитов ещё до перевода в транзитную группу.",
+                "non_feed": "При норме печёночных ферментов и НЭЖК скорректируйте структуру рациона (замена кукурузного силоса на сено/солому) для снижения ОЭ.",
+            },
+            "Хроническая деминерализация костяка и плохое восстановление после прошлой лактации": {
+                "analytes": ["CA", "P", "MG", "ALP", "VIT_D"],
+                "why": "Оценка восполнения костных депо кальция и фосфора в фазу покоя молочной железы.",
+                "non_feed": "При нормальном балансе Ca:P и активности ЩФ проверьте хромоту и состояние копытного рога.",
+            },
+        },
+    },
+    "5. Сухостой 2 — транзитный период (21–0 дней до отёла)": {
+        "core_group": "Сухостой 2",
+        "problems": {
+            "Дородовое залеживание, родильный парез и субклиническая гипокальциемия": {
+                "analytes": ["CA", "MG", "P", "ALK_RES", "K", "NA", "CL"],
+                "why": "Контроль уровня кальция и магния в крови и эффективности закисления рациона анионными солями (DCAD).",
+                "non_feed": "При норме Ca и Mg исключите травмы таза/конечностей, миокардиодистрофию и сепсис.",
+            },
+            "Массовое задержание последа (> 8–10% отёлов) и послеродовой метрит": {
+                "analytes": ["CA", "MG", "SE", "VIT_E", "CAROTENE", "ZN", "NEFA", "BHB"],
+                "why": "Дефицит Ca/Mg парализует сокращения матки, а нехватка Se, витамина E и энергии блокирует отторжение котиледонов.",
+                "non_feed": "При нормальном минерально-антиоксидантном профиле причина кроется в антисанитарии родильных боксов и грубом родовспоможении.",
+            },
+            "Поздние аборты (8–9 мес. стельности) и рождение слабых телят": {
+                "analytes": ["GLU", "BHB", "NEFA", "UREA", "AST", "GGT", "SE", "CAROTENE"],
+                "why": "Проверка глубокого энергетического дефицита, токсикоза печени и селеновой недостаточности в фазу максимального роста плода.",
+                "non_feed": "При норме биохимии крови исключите инфекционные аборты (ИРТ, ВД-БС, лептоспироз, листериоз, микотические аборты).",
+            },
+        },
+    },
+    "6. Новотельные коровы / раздой (0–60 дней после отёла)": {
+        "core_group": "Новотельные (раздой)",
+        "problems": {
+            "Клинический и субклинический кетоз, резкое падение аппетита и удоя": {
+                "analytes": ["BHB", "NEFA", "GLU", "AST", "GGT", "BIL_T", "CHOL"],
+                "why": "Прямая количественная оценка глубины отрицательного энергетического баланса и жировой дистрофии печени.",
+                "non_feed": "При нормальных значениях BHB (< 1.0 ммоль/л) и НЭЖК исключите смещение сычуга, травматический ретикулоперитонит и острый эндометрит.",
+            },
+            "Смещение сычуга, атония преджелудков и зловонный разжиженный кал": {
+                "analytes": ["CA", "K", "CL", "ALK_RES", "BHB", "GLU", "TP"],
+                "why": "Выявление гипокальциемии и гипокалиемии (снижают моторику сычуга) и метаболического алкалоза/ацидоза.",
+                "non_feed": "При нормальном электролитном профиле проверьте измельчение кормосмеси (сортировку концентратов на кормовом столе).",
+            },
+            "Острый послеродовой эндометрит, субинволюция матки и длительный сервис-период": {
+                "analytes": ["CA", "NEFA", "BHB", "ALB", "UREA", "SE", "ZN", "CAROTENE"],
+                "why": "Оценка метаболической иммуносупрессии, белкового истощения и дефицита микроэлементов репродукции.",
+                "non_feed": "При норме биохимии требуется бактериологический посев из матки с подтитровкой к антибиотикам (модуль EUCAST 2026).",
+            },
+        },
+    },
+    "7. Дойное стадо — пик и спад лактации (61–305 дней)": {
+        "core_group": "Дойные (лактация)",
+        "problems": {
+            "Падение массовой доли жира молока (< 3.4%) и подострый ацидоз рубца (SARA)": {
+                "analytes": ["ALK_RES", "GLU", "BHB", "CA", "P", "AST", "GGT"],
+                "why": "Выявление снижения щелочного резерва крови, ламинита и токсического поражения печени эндотоксинами рубца.",
+                "non_feed": "При нормальной резервной щёлочности проверьте соотношение концентратов и структурной клетчатки в миксере.",
+            },
+            "Снижение белка молока (< 3.05%) и высокая мочевина молока (> 30 мг%)": {
+                "analytes": ["UREA", "TP", "ALB", "GLU", "AST"],
+                "why": "Дисбаланс между расщепляемым в рубце протеином (избыток аммиака) и доступной энергией для микробного синтеза.",
+                "non_feed": "При норме мочевины и альбуминов проверьте генотип стада и сезонную жару (тепловой стресс).",
+            },
+            "Массовая яловость, тихая охота и многократные безрезультатные осеменения": {
+                "analytes": ["UREA", "GLU", "CHOL", "CA", "P", "CAROTENE", "SE", "ZN", "CU"],
+                "why": "Токсическое действие высокой мочевины на эмбрион (> 6.5 ммоль/л), дефицит энергии/холестерина и микроэлементов (Se, Zn, Cu, каротин).",
+                "non_feed": "При нормальном биохимическом статусе проверьте качество спермы, технику ИО, хронические эндометриты и вирусные инфекции (BVDV, IBR).",
+            },
+            "Хромота, ламиниты и хрупкость копытного рога": {
+                "analytes": ["ALK_RES", "CA", "P", "ZN", "CU", "MN", "CAROTENE"],
+                "why": "Связь хронического ацидоза (низкий щелочной резерв) и дефицита Zn/Cu с нарушением кератинизации копытного рога.",
+                "non_feed": "При норме аналитов причина носит инфекционный характер (пальцевый дерматит Мортелларо — требуются копытные ванны).",
+            },
+        },
+    },
+})
+
+PATTERN_TITLES_RU: Dict[str, Dict[str, str]] = {
+    "HEPATODYSTROPHY_INITIAL": {
+        "title": "Гепатодистрофия / жировой гепатоз (снижение белково-синтетической функции печени)",
+        "feed_fix": "Повысить ОЭ рациона до 11.5–12.0 МДж/кг СВ, ввести защищённый холин (60 г/сут) и метионин (15–20 г/сут), исключить заплесневелые корма (микотоксины). При снижении общего Ca на фоне нормального Ca²⁺ корректировать синтез альбумина в печени.",
+    },
+    "CHOLESTASIS_BILIARY": {
+        "title": "Патология желчевыводящих путей (холангит, холецистит, застой желчи)",
+        "feed_fix": "Применить гепатопротекторы с желчегонным действием (сорбитол, бетаин, экстракт расторопши), снизить энергетический перекорм и проверить корма на микотоксины.",
+    },
+    "PANCREOPATHY_PROBABLE": {
+        "title": "Панкреопатия (панкреатит / панкреатоз, нарушение экзокринной и эндокринной функции)",
+        "feed_fix": "Снизить избыток транзитного крахмала и защищённых жиров, купировать общий ацидоз; учесть снижение усвоения жирорастворимых витаминов A, D, E, K в тонком кишечнике.",
+    },
+    "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL": {
+        "title": "Ацидозная форма остеодистрофии (кальциево-фосфорный дисбаланс на фоне ацидоза)",
+        "feed_fix": "Ввести буферную смесь (сода 150–200 г + оксид магния 40–50 г/гол/сут), увеличить структурную клетчатку (НДК ≥ 30–32%), выровнять Ca:P (1.6–1.8 : 1). Учесть: при поражении печени/почек инъекции витамина D малоэффективны без лечения печени.",
+    },
+    "OSTEODYSTROPHY_ALKALOTIC": {
+        "title": "Алкалозная форма остеодистрофии",
+        "feed_fix": "Устранить избыток расщепляемого протеина и аммиака в рубце, сбалансировать легкоферментируемые углеводы и фосфор.",
+    },
+    "KETOSIS_RISK": {
+        "title": "Энергодефицитное состояние / риск кетоза и катаболизма мышечного белка («высыхание»)",
+        "feed_fix": "Увеличить плотность ОЭ рациона, проверить фронт кормления, поедаемость СВ и упитанность; при снижении креатинина — проверить обеспеченность кобальтом (B₁₂) и протеином.",
+    },
+    "HYPOCALCEMIA_PARESIS_RISK": {
+        "title": "Субклиническая гипокальциемия / риск послеродового пареза",
+        "feed_fix": "В Сухостое 2 (за 21 день до отёла) применять анионные соли (DCAD −100…−150 мЭкв/кг СВ) под контролем pH мочи (не ниже 6.0!) и сразу прекращать их дачу после отёла.",
+    },
+    "ANEMIA_IRON_DEFICIENCY": {
+        "title": "Алиментарная железодефицитная анемия",
+        "feed_fix": "Ввести хелатные формы Fe, Cu, Co и витамин B₁₂; для телят — раннее приучение к престартеру.",
+    },
+    "RENAL_FAILURE": {
+        "title": "Нефропатия (нефроз / хронический нефрит, снижение активации витамина D в почках)",
+        "feed_fix": "Снизить белково-солевую нагрузку и избыток хлоридов, обеспечить свободный доступ к чистой воде; учесть риск врождённого рахита у телят в системе «корова — плод — телёнок».",
+    },
+}
+
+EXCEL_COL_TO_ANALYTE: Dict[str, str] = {
+    "глюкоза": "GLU", "glu": "GLU",
+    "белок общий": "TP", "общий белок": "TP", "белок": "TP",
+    "билирубин прямой": "BIL_D", "прямой билирубин": "BIL_D", "билирубин пр": "BIL_D",
+    "билирубин общий": "BIL_T", "общий билирубин": "BIL_T", "билирубин": "BIL_T",
+    "кальций ионизированный": "CA_ION", "ионизированный кальций": "CA_ION", "иониз. кальций": "CA_ION",
+    "кальций общий": "CA", "общий кальций": "CA", "кальций": "CA",
+    "фосфор неорганический": "P", "неорганический фосфор": "P", "фосфор": "P",
+    "общий белок": "TP", "белок общий": "TP", "белок": "TP", "tp": "TP",
+    "альбумин": "ALB", "альбумины": "ALB", "alb": "ALB",
+    "глобулин": "GLOB", "глобулины": "GLOB", "glob": "GLOB",
+    "а/г": "AG_RATIO", "альбумин-глобулин": "AG_RATIO", "альбумин/глобулин": "AG_RATIO",
+    "мочевина": "UREA", "urea": "UREA",
+    "креатинин": "CREA", "crea": "CREA",
+    "аст": "AST", "ast": "AST", "асат": "AST",
+    "алт": "ALT", "alt": "ALT", "алат": "ALT",
+    "де ритиса": "DE_RITIS", "коэффициент де ритиса": "DE_RITIS", "аст/алт": "DE_RITIS",
+    "ггт": "GGT", "ggt": "GGT",
+    "билирубин общий": "BIL_T", "билирубин общ": "BIL_T", "билирубин": "BIL_T", "bil_t": "BIL_T",
+    "билирубин прямой": "BIL_D", "прямой билирубин": "BIL_D", "билирубин пр": "BIL_D", "bil_d": "BIL_D",
+    "холестерин": "CHOL", "chol": "CHOL",
+    "триглицериды": "TRIG", "trig": "TRIG",
+    "кальций общий": "CA", "кальций общ": "CA", "кальций": "CA", "ca": "CA",
+    "кальций ионизированный": "CA_ION", "ионизированный кальций": "CA_ION", "ca++": "CA_ION", "ca2+": "CA_ION",
+    "фосфор неорганический": "P", "фосфор": "P", "p": "P",
+    "кальций/фосфор": "CA_P_RATIO", "ca/p": "CA_P_RATIO", "ca:p": "CA_P_RATIO", "соотношение ca": "CA_P_RATIO",
+    "магний": "MG", "mg": "MG",
+    "резервная щелочность": "ALK_RES", "щелочной резерв": "ALK_RES", "alk_res": "ALK_RES",
+    "натрий": "NA", "na": "NA",
+    "калий": "K", "k": "K",
+    "хлор": "CL", "хлориды": "CL", "cl": "CL",
+    "каротин": "CAROTENE", "carotene": "CAROTENE",
+    "селен": "SE", "se": "SE",
+    "цинк": "ZN", "zn": "ZN",
+    "медь": "CU", "cu": "CU",
+    "железо": "FE", "fe": "FE",
+    "марганец": "MN", "mn": "MN",
+    "бгмк": "BHB", "bhb": "BHB",
+    "нэжк": "NEFA", "nefa": "NEFA",
+    "щф": "ALP", "щелочная фосфатаза": "ALP", "alp": "ALP",
+    "липаза": "LIPASE", "lipase": "LIPASE",
+    "амилаза": "AMYLASE", "альфа-амилаза": "AMYLASE", "amylase": "AMYLASE",
+}
+
+
+def _resolve_core_group_key(raw_grp: str, fallback_grp: str) -> str:
+    """Подбирает точный ключ группы из data/references/mapping_groups.json ядра bio-expert_core."""
+    mg_path = BIO_CORE_DIR / "data" / "references" / "mapping_groups.json"
+    mg_map: Dict[str, str] = {}
+    if mg_path.exists():
+        try:
+            mg_map = json.loads(mg_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+
+    g = str(raw_grp).strip().lower().replace("\\", "/")
+    if not g or g in ("nan", "none", "—", "-"):
+        g = fallback_grp.lower()
+
+    # Прямое совпадение с ключами mapping_groups.json
+    for k_orig in mg_map:
+        if k_orig.strip().lower() == g:
+            return k_orig
+
+    # Определяем целевой код группы (DRY_1, DRY_2, FRESH, LACT, HEIFERS, CALVES)
+    target_code = "LACT"
+    if ("сухостой" in g or "с/с" in g or "сс" in g or "dry" in g) and ("2" in g or "позд" in g or "транз" in g or "пред" in g or "ii" in g):
+        target_code = "DRY_2"
+    elif "сухостой" in g or "с/с" in g or "сс" in g or "dry" in g:
+        target_code = "DRY_1"
+    elif "новотел" in g or "раздой" in g or "fresh" in g:
+        target_code = "FRESH"
+    elif "нетел" in g or "тёлк" in g or "телк" in g or "heifer" in g:
+        target_code = "HEIFERS"
+    elif "телят" in g or "calf" in g or "молоч" in g:
+        target_code = "CALVES"
+
+    for k_orig, v_code in mg_map.items():
+        if str(v_code).upper() == target_code:
+            return k_orig
+
+    return fallback_grp
+
+
+def parse_uploaded_biochem_excel(uploaded_file, default_group: str) -> Dict[str, Any]:
+    """Использует штатный excel_parser ядра bio-expert_core + многолистовой поиск заголовков для реальных протоколов."""
+    import tempfile
+    suffix = Path(uploaded_file.name).suffix or ".xlsx"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(uploaded_file.getvalue())
+        tmp_path = Path(tmp.name)
+
+    try:
+        # 1. Пробуем штатный боевой парсер из bio-expert_core/tools/parsers/excel_parser.py
+        parsers_dir = BIO_CORE_DIR / "tools" / "parsers"
+        if parsers_dir.exists() and str(parsers_dir) not in sys.path:
+            sys.path.insert(0, str(parsers_dir))
+        try:
+            import excel_parser
+            for fn_name in ("parse_excel_file", "parse_protocol", "parse_excel"):
+                fn = getattr(excel_parser, fn_name, None)
+                if callable(fn):
+                    parsed = fn(str(tmp_path))
+                    if isinstance(parsed, dict) and parsed.get("animals"):
+                        for an in parsed["animals"]:
+                            an["group"] = _resolve_core_group_key(an.get("group", ""), default_group)
+                        return parsed
+        except Exception:
+            pass
+
+        # 2. Резервный многолистовой парсер со сканированием шапки документа (первые 35 строк каждого листа)
+        animals_list: List[Dict[str, Any]] = []
+        sheets = {"Sheet1": pd.read_csv(tmp_path, header=None)} if suffix.lower() == ".csv" else pd.read_excel(tmp_path, sheet_name=None, header=None)
+
+        for sh_name, raw_df in sheets.items():
+            hdr_row_idx = None
+            mapped_cols: Dict[int, str] = {}
+            id_col_idx = 0
+            grp_col_idx = None
+
+            for r_i in range(min(45, len(raw_df))):
+                cur_r = [" ".join(str(x).lower().split()) if pd.notna(x) else "" for x in raw_df.iloc[r_i].tolist()]
+                nxt_r = [" ".join(str(x).lower().split()) if pd.notna(x) else "" for x in raw_df.iloc[r_i + 1].tolist()] if (r_i + 1 < len(raw_df)) else []
+                max_c = max(len(cur_r), len(nxt_r))
+                row_vals = [f"{cur_r[c] if c < len(cur_r) else ''} {nxt_r[c] if c < len(nxt_r) else ''}".strip() for c in range(max_c)]
+
+                tmp_map: Dict[int, str] = {}
+                tmp_id = None
+                tmp_grp = None
+                for c_i, cell_txt in enumerate(row_vals):
+                    if not cell_txt:
+                        continue
+                    if any(k in cell_txt for k in ["инв", "номер", "животн", "id", "кличка", "бирка", "№"]):
+                        tmp_id = c_i
+                    if any(k in cell_txt for k in ["групп", "group", "статус", "физиол", "категор", "период"]):
+                        tmp_grp = c_i
+                    for key_ru, code_en in sorted(EXCEL_COL_TO_ANALYTE.items(), key=lambda x: -len(x[0])):
+                        if key_ru in cell_txt:
+                            tmp_map[c_i] = code_en
+                            break
+                if len(tmp_map) >= 2:
+                    hdr_row_idx = r_i
+                    mapped_cols = tmp_map
+                    if tmp_id is not None:
+                        id_col_idx = tmp_id
+                    grp_col_idx = tmp_grp
+                    break
+
+            if hdr_row_idx is None:
+                continue
+
+            sheet_grp = _resolve_core_group_key(sh_name, default_group)
+            for r_i in range(hdr_row_idx + 1, len(raw_df)):
+                row_list = raw_df.iloc[r_i].tolist()
+                vals: Dict[str, float] = {}
+                for c_i, an_code in mapped_cols.items():
+                    raw_v = row_list[c_i] if c_i < len(row_list) else None
+                    if pd.notna(raw_v):
+                        try:
+                            num_v = float(str(raw_v).replace(",", ".").strip())
+                            vals[an_code] = num_v
+                        except ValueError:
+                            pass
+                if len(vals) >= 2:
+                    an_id = str(row_list[id_col_idx]).strip() if (id_col_idx < len(row_list) and pd.notna(row_list[id_col_idx])) else f"Животное_{len(animals_list) + 1}"
+                    raw_g = str(row_list[grp_col_idx]) if (grp_col_idx is not None and grp_col_idx < len(row_list) and pd.notna(row_list[grp_col_idx])) else ""
+                    norm_g = _resolve_core_group_key(raw_g, sheet_grp)
+                    animals_list.append({"animal_id": an_id, "group": norm_g, "values": vals})
+
+        return {
+            "metadata": {"protocol_id": uploaded_file.name, "group": default_group},
+            "animals": animals_list,
+        }
+    finally:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+
+@st.cache_resource(show_spinner=False)
+def init_biochem_core():
+    """Подключает ядро bio-expert_core с корректной рабочей директорией."""
+    src_dir = BIO_CORE_DIR / "src"
+    if not src_dir.exists():
+        return None, f"Папка ядра не найдена: {src_dir}"
+    if str(src_dir) not in sys.path:
+        sys.path.insert(0, str(src_dir))
+    prev_cwd = os.getcwd()
+    try:
+        os.chdir(str(BIO_CORE_DIR))
+        from utils import load_config
+        from engine import run_engine
+        cfg_path = BIO_CORE_DIR / "config" / "system_config.json"
+        cfg = load_config(str(cfg_path)) if cfg_path.exists() else load_config()
+        return cfg, run_engine
+    except Exception as exc:
+        return None, str(exc)
+    finally:
+        os.chdir(prev_cwd)
+
+
+def execute_core_engine_safe(cfg: Any, run_engine_fn: Any, protocol_obj: Dict[str, Any]) -> Dict[str, Any]:
+    """Запускает run_engine внутри рабочей директории bio-expert_core, исключая FileNotFoundError."""
+    prev_cwd = os.getcwd()
+    try:
+        os.chdir(str(BIO_CORE_DIR))
+        return run_engine_fn(cfg, protocol_obj, allow_null_groups=True)
+    finally:
+        os.chdir(prev_cwd)
+
+
+def _render_bio_table(df: pd.DataFrame) -> None:
+    st.markdown(df.to_html(index=False, classes="bio-table", escape=False), unsafe_allow_html=True)
+
+
+def _badge_bio(text: str, status: str) -> str:
+    st_map = {
+        "ok": "background-color:#dcfce7; color:#166534; font-weight:700; padding:3px 8px; border-radius:5px;",
+        "warn": "background-color:#fef9c3; color:#854d0e; font-weight:700; padding:3px 8px; border-radius:5px;",
+        "bad": "background-color:#fee2e2; color:#991b1b; font-weight:700; padding:3px 8px; border-radius:5px;",
+    }
+    return f"<span style='{st_map.get(status, '')}'>{text}</span>"
+
+
+# Нормативные интервалы КРС (справочник РБ / Петровский С.В., Кондрахин И.П.)
+BOVINE_REF_RANGES: Dict[str, tuple] = {
+    "TP": (71.0, 84.0, "Гипопротеинемия", "Гиперпротеинемия"),
+    "ALB": (30.0, 42.0, "Гипоальбуминемия", "Гиперальбуминемия"),
+    "AG_RATIO": (0.80, 1.30, "Снижение альбумин-глобулинового соотношения", "Повышение альбумин-глобулинового соотношения"),
+    "GLU": (3.30, 4.00, "Гипогликемия", "Гипергликемия"),
+    "UREA": (3.30, 6.70, "Гипоуремия (дефицит РП)", "Гиперуремия (избыток РП / аммиачный токсикоз)"),
+    "CREA": (85.0, 180.0, "Гипокреатининемия («высыхание» / катаболизм мышц)", "Гиперкреатининемия (почечная недостаточность)"),
+    "CA": (2.40, 3.10, "Гипокальциемия (общий кальций)", "Гиперкальциемия"),
+    "CA_ION": (1.10, 1.40, "Снижение ионизированного кальция", "Повышение ионизированного кальция"),
+    "P": (1.20, 2.20, "Гипофосфатемия", "Гиперфосфатемия"),
+    "CA_P_RATIO": (1.50, 2.10, "Снижение кальциево-фосфорного соотношения", "Увеличение кальциево-фосфорного соотношения"),
+    "MG": (0.70, 1.20, "Гипомагниемия", "Гипермагниемия"),
+    "CHOL": (1.30, 4.40, "Гипохолестеролемия", "Гиперхолестеролемия"),
+    "GGT": (6.70, 29.0, "Снижение активности ГГТ", "Гиперферментемия (ГГТ)"),
+    "AST": (45.0, 110.0, "Снижение активности АСТ", "Гиперферментемия (АСТ)"),
+    "ALT": (14.0, 38.0, "Снижение активности АЛТ", "Гиперферментемия (АЛТ)"),
+    "DE_RITIS": (1.50, 3.20, "Снижение коэффициента де Ритиса", "Повышение коэффициента де Ритиса"),
+    "BIL_T": (1.50, 8.50, "Гипобилирубинемия (общий билирубин)", "Гипербилирубинемия (общий билирубин)"),
+    "BIL_D": (0.50, 3.50, "Гипобилирубинемия (прямой билирубин)", "Гипербилирубинемия (прямой билирубин)"),
+    "LIPASE": (5.00, 35.0, "Гипоферментемия (липаза)", "Гиперферментемия (липаза)"),
+    "AMYLASE": (30.0, 110.0, "Гипоферментемия (амилаза)", "Гиперферментемия (амилаза)"),
+    "FE": (15.0, 32.0, "Гипоферроемия", "Гиперферроемия"),
+    "CL": (95.0, 110.0, "Гипохлоремия", "Гиперхлоремия"),
+    "BHB": (0.00, 1.00, "Норма БГМК", "Гиперкетонемия (субклинический/клинический кетоз)"),
+    "NEFA": (0.00, 0.40, "Норма НЭЖК", "Повышение НЭЖК (интенсивная мобилизация жира)"),
+    "ALK_RES": (46.0, 62.0, "Снижение резервной щёлочности (ацидоз)", "Повышение резервной щёлочности (алкалоз)"),
+}
+
+
+def build_expert_biochem_report(animals_raw: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Строит сводные таблицы отклонений по группам и индивидуальный клинический разбор по каждой корове."""
+    by_group: Dict[str, List[Dict[str, Any]]] = {}
+    for an in animals_raw:
+        by_group.setdefault(an.get("group", "Группа"), []).append(an)
+
+    group_tables: Dict[str, pd.DataFrame] = {}
+    individual_narratives: Dict[str, List[str]] = {}
+
+    for grp_name, grp_animals in by_group.items():
+        n_grp = len(grp_animals)
+        dev_counts: Dict[str, int] = {}
+        narr_list: List[str] = []
+
+        for an in grp_animals:
+            vals = an.get("values", {})
+            an_id = an.get("animal_id", "—")
+            # Авторасчёт производных коэффициентов, если они не были в таблице
+            if "CA_P_RATIO" not in vals and vals.get("CA") and vals.get("P"):
+                vals["CA_P_RATIO"] = round(vals["CA"] / vals["P"], 2)
+            if "DE_RITIS" not in vals and vals.get("AST") and vals.get("ALT"):
+                vals["DE_RITIS"] = round(vals["AST"] / vals["ALT"], 2)
+            if "AG_RATIO" not in vals and vals.get("ALB") and vals.get("TP") and vals["TP"] > vals["ALB"]:
+                vals["AG_RATIO"] = round(vals["ALB"] / (vals["TP"] - vals["ALB"]), 2)
+
+            an_devs: set[str] = set()
+            for code, (low_b, high_b, lbl_low, lbl_high) in BOVINE_REF_RANGES.items():
+                if code in vals:
+                    v = vals[code]
+                    if v < low_b:
+                        dev_counts[lbl_low] = dev_counts.get(lbl_low, 0) + 1
+                        an_devs.add(lbl_low)
+                    elif v > high_b:
+                        dev_counts[lbl_high] = dev_counts.get(lbl_high, 0) + 1
+                        an_devs.add(lbl_high)
+
+            # Синтез индивидуального клинического заключения по синдромам (методология Петровского С.В.)
+            syndromes_txt: List[str] = []
+            if "Гиперферментемия (липаза)" in an_devs or "Гипоферментемия (амилаза)" in an_devs:
+                s_pan = "панкреопатии (патологии поджелудочной железы воспалительного или дистрофического характера)"
+                if "Гиперферментемия (ГГТ)" in an_devs or "Гипербилирубинемия (прямой билирубин)" in an_devs:
+                    s_pan += " с вовлечением в патологический процесс желчевыводящих путей"
+                syndromes_txt.append(s_pan)
+            elif "Гиперферментемия (ГГТ)" in an_devs or "Гипербилирубинемия (прямой билирубин)" in an_devs:
+                syndromes_txt.append("патологического процесса в желчевыводящих путях / гепатодистрофии")
+
+            if "Снижение кальциево-фосфорного соотношения" in an_devs or "Гиперфосфатемия" in an_devs:
+                syndromes_txt.append("кальциево-фосфорного дисбаланса, характеризующего ацидозную форму остеодистрофии")
+            elif "Увеличение кальциево-фосфорного соотношения" in an_devs or "Гипофосфатемия" in an_devs:
+                syndromes_txt.append("кальциево-фосфорного дисбаланса, характеризующего алкалозную форму остеодистрофии")
+
+            if "Гипогликемия" in an_devs or "Гиперкетонемия (субклинический/клинический кетоз)" in an_devs:
+                syndromes_txt.append("предрасположенности к развитию энергодефицитного состояния (кетоза)")
+
+            if "Гипокреатининемия («высыхание» / катаболизм мышц)" in an_devs:
+                syndromes_txt.append("снижения упитанности («высыхания» / мобилизации мышечного белка)")
+
+            if "Гипопротеинемия" in an_devs and ("Гиперфосфатемия" in an_devs or "Гиперкреатининемия (почечная недостаточность)" in an_devs):
+                syndromes_txt.append("нефроза или хронического нефрита")
+
+            if syndromes_txt:
+                line = f"<b>корова № {an_id}</b> — {', '.join(syndromes_txt)}"
+                if len(syndromes_txt) == 1:
+                    line += ". <i>Рекомендуется повторный отбор крови для оценки динамики!</i>"
+                narr_list.append(line)
+
+        t_rows = [
+            {
+                "Выявленное отклонение показателя": dev_name,
+                "Количество животных": cnt,
+                "% от группы": f"<b>{round((cnt / max(1, n_grp)) * 100.0, 1)}%</b>",
+            }
+            for dev_name, cnt in sorted(dev_counts.items(), key=lambda x: -x[1])
+        ]
+        group_tables[grp_name] = pd.DataFrame(t_rows)
+        individual_narratives[grp_name] = narr_list
+
+    return {"group_tables": group_tables, "individual_narratives": individual_narratives}
+
+
+def render_biochem_module() -> None:
+    """Модуль «Биоэксперт: Биохимия крови, диагностика кормления и дифференциальный анализ» с боковой фильтрацией и многогрупповым анализом."""
+    st.title("Биоэксперт: Биохимия крови и диагностика кормления")
+    st.caption(
+        "Сквозная система: выбор технологической группы и проблемы стада → задание на биохимию крови → "
+        "анализ многогруппового протокола через ядро bio-expert_core → коррекция рациона или направление на ПЦР/ИФА."
+    )
+    render_kb_lb_updater_ui()
+
+    cfg, run_engine_fn = init_biochem_core()
+    if cfg is None or not callable(run_engine_fn):
+        st.error(f"⚠️ Ошибка инициализации ядра `bio-expert_core`: {run_engine_fn}")
+        return
+
+    # --- БОКОВАЯ ПАНЕЛЬ (САЙДБАР): ТЕХНОЛОГИЧЕСКАЯ ГРУППА, КЛИНИЧЕСКАЯ ПРОБЛЕМА И ФИЛЬТРЫ ---
+    with st.sidebar:
+        st.header("1. Технологическая группа и запрос")
+        tech_grp_label = st.selectbox("Этап технологического цикла КРС", list(TECH_GROUP_SCENARIOS.keys()))
+        grp_meta = TECH_GROUP_SCENARIOS[tech_grp_label]
+        core_default_group = grp_meta["core_group"]
+
+        prob_dict = grp_meta["problems"]
+        selected_problems = st.multiselect(
+            "Клинические / производственные проблемы (можно выбрать несколько):",
+            list(prob_dict.keys()),
+            default=[next(iter(prob_dict.keys()))],
+        )
+        if not selected_problems:
+            selected_problems = [next(iter(prob_dict.keys()))]
+
+        st.header("2. Источник протокола крови")
+        in_mode = st.radio(
+            "Режим ввода данных:",
+            [
+                "Загрузить Excel / CSV-протокол (поддержка нескольких групп)",
+                "Ввести средние показатели по группе вручную",
+                "Контрольный протокол 393-Б (20 голов)",
+            ],
+        )
+
+        st.header("3. Фильтрация результатов")
+        status_filter = st.selectbox("Показать паттерны со статусом:", ["Все выявленные (CONFIRMED + SUSPECTED + HIGH_RISK)", "Только подтверждённые (CONFIRMED)", "Подтверждённые и каскадные (CONFIRMED + HIGH_RISK)"])
+
+    # --- ШАГ 1: ОБОСНОВАННОЕ ЗАДАНИЕ В ЛАБОРАТОРИЮ ПОД ВЫБРАННУЮ ГРУППУ И ПРОБЛЕМЫ ---
+    with st.container(border=True):
+        st.markdown(f"<div class='block-banner-blue'>1️⃣ Обоснованное задание на биохимию крови ({tech_grp_label})</div>", unsafe_allow_html=True)
+
+        merged_analytes: List[str] = []
+        why_notes: List[str] = []
+        diff_notes: List[str] = []
+        for p_title in selected_problems:
+            p_info = prob_dict[p_title]
+            for a_code in p_info["analytes"]:
+                if a_code not in merged_analytes:
+                    merged_analytes.append(a_code)
+            why_notes.append(f"• <b>{p_title}:</b> {p_info['why']}")
+            diff_notes.append(f"• <b>При проблеме «{p_title}»:</b> {p_info['non_feed']}")
+
+        if "full_opt_res" in st.session_state and "Телята" in core_default_group:
+            cur_ev = st.session_state["full_opt_res"].get("cur_eval", {})
+            if cur_ev.get("diarrhea_risk_pct", 0) > 20.0:
+                for extra_c in ["TP", "ALB", "UREA", "CREA", "NA", "K", "CL", "FE"]:
+                    if extra_c not in merged_analytes:
+                        merged_analytes.append(extra_c)
+                st.warning(f"🔗 Из модуля ЗЦМ подтянут высокий риск диареи ({cur_ev['diarrhea_risk_pct']}%) — перечень показателей дополнен белково-электролитным профилем.")
+
+        c_t1, c_t2 = st.columns([1.15, 1])
+        with c_t1:
+            task_rows = [
+                {
+                    "№": idx_a + 1,
+                    "Полное наименование биохимического показателя": ANALYTE_FULL_NAMES.get(ac, ac),
+                    "Код ядра": ac,
+                }
+                for idx_a, ac in enumerate(merged_analytes)
+            ]
+            _render_bio_table(pd.DataFrame(task_rows))
+        with c_t2:
+            st.markdown("**Патогенетическое обоснование перечня:**")
+            st.markdown("<div style='font-size:0.88rem; line-height:1.45;'>" + "<br>".join(why_notes) + "</div>", unsafe_allow_html=True)
+            st.markdown(
+                f"<div class='rec-callout' style='margin-top:10px;'><b>🩺 Правило исключения кормового фактора (если показатели в норме):</b><br>{'<br>'.join(diff_notes)}</div>",
+                unsafe_allow_html=True,
+            )
+
+    # --- ШАГ 2: ЗАГРУЗКА МНОГОГРУППОВОГО ПРОТОКОЛА И ЗАПУСК ЯДРА BIO-EXPERT_CORE ---
+    st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown("<div class='block-banner-green'>2️⃣ Загрузка протокола лаборатории и расчёт на ядре bio-expert_core</div>", unsafe_allow_html=True)
+
+        protocol_obj: Optional[Dict[str, Any]] = None
+        if in_mode.startswith("Загрузить Excel"):
+            st.caption("Файл может содержать любое количество животных из разных технологических групп (колонка «Группа» определяется автоматически для каждой строки).")
+            up_bio = st.file_uploader("Загрузите Excel / CSV-протокол биохимии крови", type=["xlsx", "xls", "csv"], key="bio_up_file")
+            if up_bio is not None:
+                protocol_obj = parse_uploaded_biochem_excel(up_bio, core_default_group)
+                grp_counts: Dict[str, int] = {}
+                for an in protocol_obj["animals"]:
+                    g_lbl = an["group"]
+                    grp_counts[g_lbl] = grp_counts.get(g_lbl, 0) + 1
+                grp_summary_str = ", ".join(f"**{k}**: {v} гол." for k, v in grp_counts.items())
+                st.success(f"Распознано **{len(protocol_obj['animals'])} животных** по группам: {grp_summary_str}")
+
+        elif in_mode.startswith("Ввести средние"):
+            st.caption(f"Введите средние значения по группе «{core_default_group}» (оставьте 0, если показатель не определялся):")
+            m1, m2, m3, m4 = st.columns(4)
+            v_glu = m1.number_input("Глюкоза (ммоль/л)", 0.0, 15.0, 2.8, 0.1)
+            v_bhb = m2.number_input("БГМК / BHB (ммоль/л)", 0.0, 10.0, 0.9, 0.1)
+            v_urea = m3.number_input("Мочевина (ммоль/л)", 0.0, 25.0, 5.2, 0.2)
+            v_tp = m4.number_input("Общий белок (г/л)", 0.0, 120.0, 72.0, 1.0)
+
+            m5, m6, m7, m8 = st.columns(4)
+            v_ast = m5.number_input("АСТ (Ед/л)", 0.0, 500.0, 85.0, 5.0)
+            v_ca = m6.number_input("Кальций общий (ммоль/л)", 0.0, 5.0, 2.35, 0.05)
+            v_p = m7.number_input("Фосфор неорг. (ммоль/л)", 0.0, 5.0, 1.75, 0.05)
+            v_car = m8.number_input("Каротин (мг%)", 0.0, 2.0, 0.45, 0.05)
+
+            man_vals = {
+                k: v for k, v in {
+                    "GLU": v_glu, "BHB": v_bhb, "UREA": v_urea, "TP": v_tp,
+                    "AST": v_ast, "CA": v_ca, "P": v_p, "CAROTENE": v_car,
+                }.items() if v > 0
+            }
+            protocol_obj = {
+                "metadata": {"protocol_id": "MANUAL_GROUP_INPUT", "group": core_default_group},
+                "animals": [{"animal_id": f"Среднее ({core_default_group})", "group": core_default_group, "values": man_vals}],
+            }
+        else:
+            p_demo = BIO_CORE_DIR / "tests" / "parsed_393b_full.json"
+            if not p_demo.exists():
+                p_demo = Path(cfg.get("archive_path", "")) / "parsed_393b_full.json"
+            if p_demo.exists():
+                protocol_obj = json.loads(p_demo.read_text(encoding="utf-8"))
+                st.info(f"Загружен контрольный протокол **{protocol_obj.get('metadata', {}).get('protocol_id', '393-Б')}** ({len(protocol_obj.get('animals', []))} животных).")
+            else:
+                st.warning("Контрольный файл `parsed_393b_full.json` не найден — выберите загрузку Excel или ручной ввод.")
+
+        if protocol_obj and protocol_obj.get("animals"):
+            if st.button("🔬 ВЫПОЛНИТЬ КОМПЛЕКСНЫЙ БИОХИМИЧЕСКИЙ И КОРМОВОЙ АНАЛИЗ", type="primary", use_container_width=True):
+                st.session_state["biochem_last_res"] = execute_core_engine_safe(cfg, run_engine_fn, protocol_obj)
+                st.session_state["biochem_last_proto"] = protocol_obj
+
+    # --- ШАГ 3: РЕЗУЛЬТАТЫ, РАЗБИВКА ПО ТЕХНОЛОГИЧЕСКИМ ГРУППАМ И ДИФФЕРЕНЦИАЛЬНЫЙ ВЕРДИКТ ---
+    if "biochem_last_res" in st.session_state:
+        res = st.session_state["biochem_last_res"]
+        animals_res = res.get("animals", [])
+        avail_groups = sorted(list({a.get("group_code", "UNKNOWN") for a in animals_res}))
+
+        st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
+        st.subheader("3️⃣ Экспертное заключение, дифференциальный вердикт и коррекция рациона")
+
+        grp_filter_sel = st.multiselect("Фильтр по распознанным группам животных в протоколе:", avail_groups, default=avail_groups)
+        filt_animals = [a for a in animals_res if a.get("group_code") in grp_filter_sel]
+        tot_an = max(1, len(filt_animals))
+
+        # Пересчёт сводки паттернов с учётом выбранного фильтра групп и статуса
+        pat_counter: Dict[tuple, int] = {}
+        for a_rec in filt_animals:
+            for c_code in a_rec.get("confirmed", []):
+                pat_counter[(c_code, "CONFIRMED")] = pat_counter.get((c_code, "CONFIRMED"), 0) + 1
+            for h_code in a_rec.get("high_risk", []):
+                pat_counter[(h_code, "HIGH_RISK")] = pat_counter.get((h_code, "HIGH_RISK"), 0) + 1
+            for s_code in a_rec.get("suspected", []):
+                pat_counter[(s_code, "SUSPECTED")] = pat_counter.get((s_code, "SUSPECTED"), 0) + 1
+
+        allowed_statuses = {"CONFIRMED", "HIGH_RISK", "SUSPECTED"}
+        if status_filter.startswith("Только подтверждённые"):
+            allowed_statuses = {"CONFIRMED"}
+        elif status_filter.startswith("Подтверждённые и каскадные"):
+            allowed_statuses = {"CONFIRMED", "HIGH_RISK"}
+
+        filtered_pats = {k: v for k, v in pat_counter.items() if k[1] in allowed_statuses}
+
+        proto_raw = st.session_state.get("biochem_last_proto", {})
+        expert_rep = build_expert_biochem_report(proto_raw.get("animals", []))
+
+        if expert_rep["group_tables"]:
+            st.markdown("#### 📊 Сводные таблицы выявленных отклонений по технологическим группам")
+            g_cols = st.columns(min(2, len(expert_rep["group_tables"])))
+            for idx_g, (g_title, g_df) in enumerate(expert_rep["group_tables"].items()):
+                with g_cols[idx_g % len(g_cols)]:
+                    st.markdown(f"**Группа: {g_title}**")
+                    if not g_df.empty:
+                        _render_bio_table(g_df)
+                    else:
+                        st.info("Отклонений от референсных норм не выявлено.")
+
+        if any(expert_rep["individual_narratives"].values()):
+            st.markdown("#### 🐄 Индивидуальное клинико-патогенетическое заключение по животным")
+            for g_title, lines in expert_rep["individual_narratives"].items():
+                if lines:
+                    items_html = "".join(f"<li style='margin-bottom:5px;'>{ln};</li>" for ln in lines)
+                    st.markdown(
+                        f"<div style='background:#ffffff; border:1px solid #cbd5e1; border-left:5px solid #16a34a; border-radius:8px; padding:12px 16px; margin-bottom:10px;'>"
+                        f"<b>У группы «{g_title}» выявленные изменения могут характеризовать развитие:</b>"
+                        f"<ul style='margin-top:6px; margin-bottom:0;'>{items_html}</ul></div>",
+                        unsafe_allow_html=True,
+                    )
+
+        if not filtered_pats:
+            st.success(
+                f"✅ **По выбранным группам ({', '.join(grp_filter_sel) or 'все'}) алиментарные и метаболические синдромы не выявлены.**  \n"
+                f"🩺 **Дифференциальный вывод:** кормовая причина исключается — руководствуйтесь рекомендациями по инфекционной/технологической диагностике (ПЦР, ИФА, микроклимат) в блоке 1."
+            )
+        else:
+            pat_rows = []
+            feed_fixes: List[str] = []
+            for (p_code, st_lbl), cnt in sorted(filtered_pats.items(), key=lambda x: (-x[1], x[0])):
+                pct_herd = round((cnt / tot_an) * 100.0, 1)
+                p_meta = PATTERN_TITLES_RU.get(p_code, {"title": p_code, "feed_fix": "Скорректировать рацион по выявленному отклонению."})
+                badge_cls = "bad" if st_lbl == "CONFIRMED" else ("warn" if st_lbl == "HIGH_RISK" else "ok")
+                pat_rows.append({
+                    "Выявленный метаболический синдром": f"<b>{p_meta['title']}</b><br><span style='font-size:0.8rem; color:#64748b;'>Код: {p_code}</span>",
+                    "Уровень достоверности": _badge_bio(st_lbl, badge_cls),
+                    "Охват поголовья": f"<b>{cnt} из {tot_an} ({pct_herd}%)</b>",
+                    "Рекомендация по коррекции кормления": p_meta["feed_fix"],
+                })
+                if st_lbl in ("CONFIRMED", "HIGH_RISK") and p_meta["feed_fix"] not in feed_fixes:
+                    feed_fixes.append(f"<b>[{p_meta['title']}]</b> {p_meta['feed_fix']}")
+
+            _render_bio_table(pd.DataFrame(pat_rows))
+
+            if feed_fixes:
+                fix_html = "".join(f"<li style='margin-bottom:6px;'>{x}</li>" for x in feed_fixes)
+                st.markdown(
+                    f"<div class='rec-callout'><b>🎯 План адресной коррекции кормления по результатам биохимии крови:</b>"
+                    f"<ul style='margin-top:6px; margin-bottom:0;'>{fix_html}</ul></div>",
+                    unsafe_allow_html=True,
+                )
+
+            # Клинико-патогенетическое резюме системных связей (по методологии к.в.н., доц. С. В. Петровского)
+            st.markdown(
+                """
+                <div style="background:#ffffff; border:1px solid #cbd5e1; border-left:5px solid #2563eb; border-radius:8px; padding:14px 18px; margin-top:12px; line-height:1.45;">
+                    <div style="color:#1e3a8a; font-weight:700; margin-bottom:6px;">🔬 Системные патогенетические связи и план лабораторно-клинического контроля:</div>
+                    <ul style="margin-top:0; margin-bottom:0; color:#1f2937; font-size:0.9rem;">
+                        <li><b>Система «Корова — Плод — Телёнок»:</b> гепатодистрофия, нефропатия или ацидоз у стельной сухостойной коровы напрямую вызывают врождённый рахит, токсическую гепатодистрофию и дистрофию поджелудочной железы у новорождённого телёнка.</li>
+                        <li><b>Вторичный дефицит витамина D:</b> при сочетанном поражении печени, поджелудочной железы и почек нарушается всасывание и гидроксилирование витамина D — традиционные инъекции витаминов и лизунцы не устраняют остеодистрофию без предварительной гепатопротекции и купирования ацидоза.</li>
+                        <li><b>План дообследования (для исключения неалиментарных причин):</b> 1) ОАК (лейкоформула, СОЭ) для разграничения воспаления и дистрофии; 2) анализ мочи (билирубин, уробилиноген, белок, амилаза); 3) оценка упитанности, фронта кормления и поедаемости СВ; 4) для стельных сухостойных коров <b>запрещено</b> зондирование рубца (риск стресс-аборта) — контроль pH рубцового содержимого переносится на послеотёльный период.</li>
+                    </ul>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        with st.expander("📋 Индивидуальный разбор по каждому животному с номерами (Full Report)", expanded=True):
+            an_rows = []
+            for a_item in filt_animals:
+                conf_ru = [PATTERN_TITLES_RU.get(c, {}).get("title", c) for c in a_item.get("confirmed", [])]
+                susp_ru = [PATTERN_TITLES_RU.get(c, {}).get("title", c) for c in a_item.get("suspected", [])]
+                hr_ru = [PATTERN_TITLES_RU.get(c, {}).get("title", c) for c in a_item.get("high_risk", [])]
+                an_rows.append({
+                    "Животное (№)": a_item.get("animal_id"),
+                    "Технологическая группа": a_item.get("group_code"),
+                    "Подтверждённые синдромы (CONFIRMED)": "; ".join(conf_ru) or "Норма",
+                    "Вероятные синдромы (SUSPECTED)": "; ".join(susp_ru) or "—",
+                    "Каскадные риски (HIGH_RISK)": "; ".join(hr_ru) or "—",
+                    "Преаналитика": a_item.get("animal_data_confidence", "VALID"),
+                })
+            _render_bio_table(pd.DataFrame(an_rows))

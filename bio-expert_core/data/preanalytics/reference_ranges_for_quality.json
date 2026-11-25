@@ -1,0 +1,48 @@
+{
+  "_version": "1.0",
+  "_date": "2026-11-06",
+  "_description": "Пороги для preanalytics-правил. Значения из Кондрахина 1985 + proxy (D-010).",
+  "thresholds": {
+    "GLU_GLYCOLYSIS_MAX_MEDIAN": {
+      "value": 1.5,
+      "unit": "mmol/l",
+      "source": "Пакет документов, Док.5, §5.2"
+    },
+    "K_HEMOLYSIS_MIN": {
+      "value": 6.5,
+      "unit": "mmol/l",
+      "source": "proxy D-010 (норма K 3.5-5.5, гемолиз резко повышает)"
+    },
+    "FE_HEMOLYSIS_MIN": {
+      "value": 50.0,
+      "unit": "umol/l",
+      "source": "proxy D-010 (норма FE 15-30, гемолиз повышает)"
+    },
+    "LDH_HEMOLYSIS_MIN": {
+      "value": 1000.0,
+      "unit": "U/l",
+      "source": "deferred: LDH отсутствует в parsed_protocols",
+      "status": "deferred"
+    },
+    "SMALL_SAMPLE_MIN": {
+      "value": 5,
+      "unit": "animals",
+      "source": "Пакет документов, Док.5, §5.1"
+    },
+    "GOT_HEMOLYSIS_MIN": {
+      "value": 160.0,
+      "unit": "U/l",
+      "source": "reference_matrix COWS_ALL (soviet_1985), inherit DRY_2->DRY->COWS_ALL (D-034)"
+    },
+    "GGT_LIVER_MAX": {
+      "value": 39.0,
+      "unit": "U/l",
+      "source": "reference_matrix COWS_ALL (soviet_1985), inherit DRY_2->DRY->COWS_ALL (D-034)"
+    },
+    "BIL_LIVER_MAX": {
+      "value": 8.2,
+      "unit": "umol/l",
+      "source": "reference_matrix COWS_ALL (soviet_1985), inherit DRY_2->DRY->COWS_ALL (D-034)"
+    }
+  }
+}

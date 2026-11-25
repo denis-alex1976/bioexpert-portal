@@ -1,0 +1,35 @@
+{
+  "_version": "1.0",
+  "_date": "2026-11-06",
+  "_description": "Справочник action -> описание. М5 только помечает, фильтрация - в module2.",
+  "actions": {
+    "BLOCK_GLUCOSE": {
+      "description": "Глюкоза не интерпретируется из-за гликолиза",
+      "target_status": "CRITICAL_RED"
+    },
+    "WARNING_YELLOW": {
+      "description": "Малая выборка (n_animals < 5 в группе)",
+      "target_status": "WARNING_YELLOW"
+    },
+    "EXCLUDE_K": {
+      "description": "K исключён из-за возможного гемолиза",
+      "target_status": "PARTIAL_VALID"
+    },
+    "EXCLUDE_LDH": {
+      "description": "LDH исключён из-за возможного гемолиза",
+      "target_status": "PARTIAL_VALID"
+    },
+    "EXCLUDE_FE": {
+      "description": "FE исключён из-за возможного гемолиза",
+      "target_status": "PARTIAL_VALID"
+    },
+    "EXCLUDE_PO4": {
+      "description": "PO4 исключён из-за возможного гемолиза",
+      "target_status": "PARTIAL_VALID"
+    },
+    "EXCLUDE_GLUCOSE_FROM_TREND": {
+      "description": "GLU исключён из тренда (глюкокортикоиды)",
+      "target_status": "PARTIAL_VALID"
+    }
+  }
+}

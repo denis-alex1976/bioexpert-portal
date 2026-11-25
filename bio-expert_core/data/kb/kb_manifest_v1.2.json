@@ -1,0 +1,50 @@
+{
+  "version": "v1.2",
+  "date": "2026-10-30",
+  "layers": {
+    "01_deviations": {
+      "rows": 237791,
+      "no_ref": 212038,
+      "significant": 12113,
+      "note": "no_ref 89.2% — reference неполон по (analyte,group). Ключ: COWS_ALL_GENERAL 53%, FRESH/LACT 33%."
+    },
+    "02_complexes": {
+      "animals": 8207,
+      "single": 5945,
+      "complex": 2262,
+      "unique": 374,
+      "avg_deviations": 1.48,
+      "note": "avg 1.48 — одиночки доминируют (no_ref)."
+    },
+    "03_complex_to_pattern": {
+      "complexes_n2": 2262,
+      "unique": 359,
+      "avg_confidence": 0.934,
+      "note": "PANCREOPATHY_SUSPECTED > OSTEODYSTROPHY_* (0.689 vs 0.645). ANEMIA_IRON_DEFICIENCY attribution-шум (0.56–0.62 во всех). PO4_high везде — reference дыра."
+    },
+    "04_analyte_to_pattern": {
+      "significant_rows": 12113,
+      "unique_rules": 105,
+      "avg_confidence": 0.794,
+      "note": "CAPO4P_low/CA_low -> PANCREOPATHY_SUSPECTED (0.68–0.70) > OSTEODYSTROPHY_* (0.58–0.63). Severity НЕ влияет (0.683/0.687/0.703) — Слой 9 слабый. ANEMIA_IRON_DEFICIENCY attribution-шум. PO4_high — reference дыра."
+    },
+    "05_pattern_graph": {
+      "status": "deferred",
+      "reason": "pathogenesis_chain даёт короткие шаги; ужесточение (CAUSES + 2+ кода/шаг + conf>=0.1) -> 0 рёбер. Граф — из экспертного источника (М3), не LLM.",
+      "note": "До ужесточения: 299 рёбер, SCC из 31 узла — ко-встречаемость, не патогенез."
+    }
+  },
+  "anomalies": [
+    "ANEMIA_IRON_DEFICIENCY attribution-шум",
+    "PO4_high везде — reference дыра",
+    "no_ref 89.2%",
+    "Слой 5: граф из LLM-шагов не патогенез (deferred)"
+  ],
+  "next": "Слой 6: pattern_causes",
+  "notes": [
+    "v1.2 зафиксирован (D-047b). Не перезаписывать. Обновления — новой версией.",
+    "F1 (0.008/0.179) — в llm_run_v1.json, не критерий KB (ТЗ п.6).",
+    "Attribution-шум: эксперт даёт паттерны на протокол, не на животное; confidence по протоколам.",
+    "Слои 1–4 закрыты. Слой 5 deferred (см. reason)."
+  ]
+}

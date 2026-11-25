@@ -1,0 +1,23 @@
+
+РВРК-модель
+streamlit run dashboard.py --server.port 8502
+
+
+ЗЦМ-модель
+streamlit run bioexpert_zcm.py --server.port 8503
+
+
+Единый защищенный портал
+streamlit run bioexpert_portal.py --server.port 8504
+логин - superadmin
+пароль - superadmin123
+
+http://10.22.10.109:8504
+логин - Sarafanova_test
+пароль - 357Y753
+
+
+команда для входа в папку проекта
+cd /d "C:\Users\d.plomodjalov\Desktop\!\!!!-Physiologically Based Pharmacokinetic models\PBPK-база"
+
+cd /d "C:\Users\d.plomodjalov\Desktop\БИОХИМИЯ, Логойка\ШАБЛОНЫ\bio-expert_core

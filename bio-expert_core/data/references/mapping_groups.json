@@ -1,0 +1,54 @@
+{
+  "КРС_телята_3_6_мес": "CALVES_3_6M",
+  "Коровы перед запуском": "DRY_2",
+  "коровы_все": "COWS_ALL",
+  "коровы_все_общая": "COWS_ALL_GENERAL",
+  "коровы_высокопродуктивные": "HIGH_YIELD",
+  "коровы_лактирующие": "LACT",
+  "коровы_лактирующие_высокопрод": "LACT_HIGH_YIELD",
+  "коровы_лактирующие_общая": "LACT_GENERAL",
+  "коровы_новотельные": "FRESH",
+  "коровы_новотельные_1_14_дн": "FRESH_1_14D",
+  "коровы_стандарт": "COWS_STANDARD",
+  "коровы_стельные": "PREGNANT",
+  "коровы_сухостойные": "DRY",
+  "нетели": "HEIFERS",
+  "овцы_все": "SHEEP_ALL",
+  "телята": "CALVES",
+  "телята_1_6_мес": "CALVES_1_6M",
+  "телята_4_6_дн": "CALVES_4_6D",
+  "телята_7_10_дн": "CALVES_7_10D",
+  "телята_до_1_мес": "CALVES_UNDER_1M",
+  "телята_до_3_дн": "CALVES_UNDER_3D",
+  "телята_старше_10_дн": "CALVES_OVER_10D",
+  "Лошади": "HORSES_ALL",
+  "Свиньи": "SWINE_ALL",
+  "Козы": "GOATS_ALL",
+  "Собаки": "DOGS_ALL",
+  "Кошки": "CATS_ALL",
+  "Птица": "POULTRY_ALL",
+  "dogs_all": {
+    "canonical": "dogs_all",
+    "russian": "собаки_все",
+    "species": "canine",
+    "note": "LATIMER2011 species-general group (user-approved)"
+  },
+  "cats_all": {
+    "canonical": "cats_all",
+    "russian": "кошки_все",
+    "species": "feline",
+    "note": "LATIMER2011 species-general group (user-approved)"
+  },
+  "horses_all": {
+    "canonical": "horses_all",
+    "russian": "лошади_все",
+    "species": "equine",
+    "note": "LATIMER2011 species-general group (user-approved)"
+  },
+  "pigs_all": {
+    "canonical": "pigs_all",
+    "russian": "свиньи_все",
+    "species": "porcine",
+    "note": "LATIMER2011 species-general group (user-approved)"
+  }
+}

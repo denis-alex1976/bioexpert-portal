@@ -1,0 +1,140 @@
+{
+  "version": "v1.7",
+  "date": "2026-10-31",
+  "layers": {
+    "01_deviations": {
+      "rows": 237791,
+      "no_ref": 212038,
+      "significant": 12113,
+      "note": "no_ref 89.2% — reference неполон по (analyte,group)."
+    },
+    "02_complexes": {
+      "animals": 8207,
+      "single": 5945,
+      "complex": 2262,
+      "unique": 374,
+      "avg_deviations": 1.48
+    },
+    "03_complex_to_pattern": {
+      "complexes_n2": 2262,
+      "unique": 359,
+      "avg_confidence": 0.934,
+      "note": "ANEMIA attribution-шум; PO4_high — reference дыра."
+    },
+    "04_analyte_to_pattern": {
+      "significant_rows": 12113,
+      "unique_rules": 105,
+      "avg_confidence": 0.794,
+      "note": "Severity не влияет для CAPO4P (см. 09)."
+    },
+    "05_pattern_graph": {
+      "status": "deferred",
+      "reason": "LLM-шаги не патогенез; граф — из экспертного источника (М3)."
+    },
+    "06_pattern_causes": {
+      "patterns": 28,
+      "causes_with_quote": 1956,
+      "rows": 593,
+      "avg_causes_per_pattern": 21.18,
+      "note": "v1 не тронут (D-047b); нормализация в v2."
+    },
+    "06_pattern_causes_v2": {
+      "file": "06_pattern_causes.v2.jsonl",
+      "rows": 593,
+      "rows_with_theme": 582,
+      "coverage": 0.981,
+      "null": 11,
+      "themes": 48,
+      "uniq_theme_with_subtype": 61,
+      "hypocalcemia": "187 -> 39 themes (49 subtypes)",
+      "anemia": "107 -> 15",
+      "hyperglycemia": "113 -> 26",
+      "note": "Словарь 48 тем, не стемминг; подтипы не склеиваются; null 11 (D-010)."
+    },
+    "06_unmapped_causes": {
+      "rows": 10095,
+      "keys": 2706
+    },
+    "07_pattern_prognosis": {
+      "status": "deferred",
+      "reason": "prognosis в LLM = 0/374."
+    },
+    "08_group_patterns": {
+      "groups": 10,
+      "animals_with_llm": 7200,
+      "cows_all_general": 1857,
+      "dry": 1543,
+      "fresh": 1832
+    },
+    "09_severity_risk": {
+      "file": "09_severity_risk.jsonl",
+      "size_bytes": 31772,
+      "rows": 68,
+      "rows_monotonic_rule": 24,
+      "rows_nonmonotonic_observation": 44,
+      "min_n_per_bin": 10,
+      "skipped_n_lt_10": 229,
+      "key_rule": "CA/low -> HYPOCALCEMIA_PARESIS_RISK: 0.259->0.326->0.387, asc",
+      "note": "CAPO4P/low->PANCREOPATHY noise; GLU/high observation (severe-пик). Не обобщать."
+    },
+    "10_style_profile": {
+      "file": "10_style_profile.json",
+      "size_bytes": 538669,
+      "version": "1.0-draft",
+      "status": "draft",
+      "n_terms": 351,
+      "n_recommendations": 925,
+      "n_quotes": 500,
+      "n_phrases": 100,
+      "PH_MIN_DF": 10,
+      "PH_MAX_DF": 150,
+      "structure_ok": true,
+      "defects": [
+        "terms: падежи слились не полностью (гепатодистрофия/гепатодистрофии раздельно) — 351 завышено",
+        "phrases: boilerplate (df<=150 не спас; параметризованный шаблон отчёта) — не обороты"
+      ],
+      "note": "Draft. Главное (terms, recommendations, structure) записано. Починка — отдельная задача."
+    },
+    "11_anomalies": {
+      "file": "11_anomalies.jsonl",
+      "rows": 10,
+      "by_type": {
+        "attribution_noise": 1,
+        "group_residual": 1,
+        "quote_mismatch": 2,
+        "reference_gap": 1,
+        "unmapped": 1,
+        "normalization_null": 1,
+        "severity_heterogeneity": 1,
+        "style_draft_defect": 2
+      },
+      "note": "Плоский jsonl. extraction_notes — в манифесте (D-017: не смешивать). 1857=08(animals), 117096=01(строки) — разные срезы."
+    }
+  },
+  "anomalies": [
+    "ANEMIA_IRON_DEFICIENCY attribution-шум (все слои)",
+    "PO4_high — reference дыра",
+    "no_ref 89.2%",
+    "Слой 5: граф из LLM-шагов не патогенез (deferred)",
+    "Слой 7: prognosis в LLM = 0/374 (deferred)",
+    "avg_causes 21.18 — шум формулировок (закрыто нормализацией v2)",
+    "COWS_ALL_GENERAL 1857 — остаток 'д' + неопознанные",
+    "1956 не воспроизводится: sum_n_protocols=1893, sum_quote_examples=970 (D-017)",
+    "Severity-сигнал неоднороден: 24/625 монотонных, 68 сигнальных; CAPO4P — не влияет, CA/GLU/KREA/CHOL — влияет",
+    "Слой 10 (draft): terms — падежи не полностью слиты; phrases — boilerplate, не обороты",
+    "Attribution noise ANEMIA: confidence 0.006–1.0 (24/106 в 0.55–0.62); слепок 0.55–0.62 — оценка, D-017"
+  ],
+  "notes": [
+    "v1.2/v1.3/v1.4/v1.5 — снимки (D-047b). Не перезаписывать.",
+    "v1.6: добавлен 10_style_profile (draft). Слои 01–09 без изменений.",
+    "Нормализация: 187 -> 39 тем (не 5–7; 5–7 — оценка слепка, D-017).",
+    "F1 (0.008/0.179) — не критерий KB (ТЗ п.6).",
+    "Attribution-шум: эксперт даёт паттерны на протокол, не на животное.",
+    "Слой 9: severity — предиктор для части пар; 24 rule + 44 observation.",
+    "Слой 10: draft, починка стеммера и phrases — отдельная задача (diff между отчётами / шаблонные слоты).",
+    "Слои 1–4, 6, 8, 9 закрыты; 10 — draft. Слои 5, 7 deferred.",
+    "v1.7: добавлен 11_anomalies (10); уточнение 1857 = 08 (animals), 117096 = 01 (строки) — разные срезы.",
+    "11: extraction_notes — в манифесте, не в jsonl (D-017)."
+  ],
+  "next": "Слой 12 (build_candidates.py: 06_unmapped 10095 + _unmapped_key:* -> CANDIDATE, карантин D-047c) -> пауза -> перепрогон 01/02 с новым GROUP_MAP (перезапишет, предупредить) -> C (reference, no_ref 89.2%) -> group_map.py. Отдельно: починка 10 (стеммер, phrases)."
+}

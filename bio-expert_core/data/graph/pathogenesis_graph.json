@@ -1,0 +1,467 @@
+{
+  "version": "1.1.0",
+  "date": "2026-10-24",
+  "description": "Граф патогенеза (итерация 2: 11 цепочек → DAG-проекция, 26 узлов, 30 рёбер)",
+  "source": [
+    "systemic_chains_triggers_v1.0.json",
+    "causes_dictionary_v4.4.json"
+  ],
+  "nodes": [
+    {
+      "pattern_code": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+      "level": "leaf",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "OSTEODYSTROPHY_ACIDOSIS_CLINICAL",
+      "level": "leaf",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "HEPATOPATHY_FAT_MOBILIZATION_HDL_LDL",
+      "level": "middle",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "HEPATOPATHY_FAT_MOBILIZATION_ACUTE",
+      "level": "middle",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "PANCREOPATHY_SUSPECTED",
+      "level": "middle",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "PANCREOPATHY_PROBABLE",
+      "level": "middle",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "NEPHROPATHY_SUSPECTED",
+      "level": "middle",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "ANEMIA_IRON_DEFICIENCY",
+      "level": "leaf",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "HYPOCALCEMIA_PARESIS_RISK",
+      "level": "middle",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "KETOSIS_RISK_DAIRY",
+      "level": "leaf",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "KETOSIS_RISK_DRY",
+      "level": "leaf",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "KETOSIS_RISK_CRITICAL",
+      "level": "leaf",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "ENERGY_DEFICIT_B12",
+      "level": "middle",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "ACIDOSIS_CAI",
+      "level": "root",
+      "has_pattern": true
+    },
+    {
+      "pattern_code": "EXTERNAL_ZINC_DEFICIENCY",
+      "level": "root",
+      "has_pattern": false
+    },
+    {
+      "pattern_code": "EXTERNAL_POLYMORBIDITY",
+      "level": "leaf",
+      "has_pattern": false
+    },
+    {
+      "pattern_code": "EXTERNAL_HYPERTHYROXINEMIA",
+      "level": "root",
+      "has_pattern": false
+    },
+    {
+      "pattern_code": "EXTERNAL_UROCYSTITIS",
+      "level": "middle",
+      "has_pattern": false
+    },
+    {
+      "pattern_code": "EXTERNAL_ENDOMETRITIS",
+      "level": "root",
+      "has_pattern": false
+    },
+    {
+      "pattern_code": "EXTERNAL_DEHYDRATION",
+      "level": "middle",
+      "has_pattern": false
+    },
+    {
+      "pattern_code": "EXTERNAL_MYOCARDIODYSTROPHY",
+      "level": "middle",
+      "has_pattern": false
+    },
+    {
+      "pattern_code": "EXTERNAL_ABOMASAL_DISPLACEMENT",
+      "level": "root",
+      "has_pattern": false
+    },
+    {
+      "pattern_code": "EXTERNAL_IMMUNODEFICIENCY",
+      "level": "middle",
+      "has_pattern": false
+    },
+    {
+      "pattern_code": "EXTERNAL_STRESS",
+      "level": "root",
+      "has_pattern": false
+    },
+    {
+      "pattern_code": "EXTERNAL_INFLAMMATION",
+      "level": "middle",
+      "has_pattern": false
+    },
+    {
+      "pattern_code": "EXTERNAL_INFECTION",
+      "level": "root",
+      "has_pattern": false
+    }
+  ],
+  "edges": [
+    {
+      "source": "ACIDOSIS_CAI",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+      "relation": "CAUSES",
+      "confidence": "HIGH",
+      "evidence": "Ацидоз → деминерализация кости, Ca/P-дисбаланс",
+      "source_ref": "causes_dictionary_v4.4 / acidosis_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "ACIDOSIS_CAI",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_CLINICAL",
+      "relation": "CAUSES",
+      "confidence": "HIGH",
+      "evidence": "Ацидоз → клиническая остеодистрофия",
+      "source_ref": "causes_dictionary_v4.4 / acidosis_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "HEPATOPATHY_FAT_MOBILIZATION_HDL_LDL",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Гепатопатия → нарушение обмена витамина D и Ca",
+      "source_ref": "causes_dictionary_v4.4 / hepatopathy_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "HEPATOPATHY_FAT_MOBILIZATION_HDL_LDL",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_CLINICAL",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Гепатодистрофия → клиническая остеодистрофия",
+      "source_ref": "causes_dictionary_v4.4 / hepatopathy_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "NEPHROPATHY_SUSPECTED",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Нефропатия → снижение синтеза витамина D",
+      "source_ref": "causes_dictionary_v4.4 / nephropathy_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "NEPHROPATHY_SUSPECTED",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_CLINICAL",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Нефропатия → клиническая остеодистрофия",
+      "source_ref": "causes_dictionary_v4.4 / nephropathy_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "PANCREOPATHY_SUSPECTED",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Панкреопатия → нарушение усвоения Ca и витамина D",
+      "source_ref": "causes_dictionary_v4.4 / pancreopathy_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "PANCREOPATHY_SUSPECTED",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_CLINICAL",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Панкреопатия → клиническая остеодистрофия",
+      "source_ref": "causes_dictionary_v4.4 / pancreopathy_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "PANCREOPATHY_SUSPECTED",
+      "target": "HEPATOPATHY_FAT_MOBILIZATION_HDL_LDL",
+      "relation": "CAUSES",
+      "confidence": "HIGH",
+      "evidence": "Панкреопатия → жировая инфильтрация печени",
+      "source_ref": "causes_dictionary_v4.4 / acidosis_to_pancreopathy_to_hepatopathy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "ACIDOSIS_CAI",
+      "target": "PANCREOPATHY_SUSPECTED",
+      "relation": "PREDISPOSES",
+      "confidence": "MEDIUM",
+      "evidence": "Ацидоз → панкреопатия",
+      "source_ref": "causes_dictionary_v4.4 / acidosis_to_pancreopathy_to_hepatopathy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "EXTERNAL_ZINC_DEFICIENCY",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Zn-дефицит → нарушение минерализации кости",
+      "source_ref": "causes_dictionary_v4.4 / zinc_deficiency_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "EXTERNAL_ZINC_DEFICIENCY",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_CLINICAL",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Zn-дефицит → клиническая остеодистрофия",
+      "source_ref": "causes_dictionary_v4.4 / zinc_deficiency_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+      "target": "EXTERNAL_POLYMORBIDITY",
+      "relation": "COMPLICATES",
+      "confidence": "MEDIUM",
+      "evidence": "Множественные отклонения → полиморбидность",
+      "source_ref": "causes_dictionary_v4.4 / polymorbidity",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "OSTEODYSTROPHY_ACIDOSIS_CLINICAL",
+      "target": "EXTERNAL_POLYMORBIDITY",
+      "relation": "COMPLICATES",
+      "confidence": "MEDIUM",
+      "evidence": "Клиническая остеодистрофия → полиморбидность",
+      "source_ref": "causes_dictionary_v4.4 / polymorbidity",
+      "triggers": [],
+      "iteration": 1
+    },
+    {
+      "source": "EXTERNAL_HYPERTHYROXINEMIA",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Гипертироксинемия → преобладание резорбции кости",
+      "source_ref": "causes_dictionary_v4.4 / hyperthyroxinemia_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "EXTERNAL_HYPERTHYROXINEMIA",
+      "target": "OSTEODYSTROPHY_ACIDOSIS_CLINICAL",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Гипертироксинемия → клиническая остеодистрофия",
+      "source_ref": "causes_dictionary_v4.4 / hyperthyroxinemia_to_osteodystrophy",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "EXTERNAL_ENDOMETRITIS",
+      "target": "EXTERNAL_UROCYSTITIS",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Воспаление половой системы → мочевыводящие пути",
+      "source_ref": "causes_dictionary_v4.4 / urogenital_vicious_circle",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "EXTERNAL_UROCYSTITIS",
+      "target": "NEPHROPATHY_SUSPECTED",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Уроцистит → восходящая инфекция → нефропатия",
+      "source_ref": "causes_dictionary_v4.4 / urogenital_vicious_circle",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "ACIDOSIS_CAI",
+      "target": "EXTERNAL_DEHYDRATION",
+      "relation": "PREDISPOSES",
+      "confidence": "MEDIUM",
+      "evidence": "Ацидоз рубца → обезвоживание",
+      "source_ref": "causes_dictionary_v4.4 / dehydration_vicious_circle",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "EXTERNAL_DEHYDRATION",
+      "target": "NEPHROPATHY_SUSPECTED",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Обезвоживание → снижение перфузии почек",
+      "source_ref": "causes_dictionary_v4.4 / dehydration_vicious_circle",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "ACIDOSIS_CAI",
+      "target": "EXTERNAL_MYOCARDIODYSTROPHY",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Ацидоз → миокардиодистрофия",
+      "source_ref": "causes_dictionary_v4.4 / myocardiodystrophy_vicious_circle",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "EXTERNAL_MYOCARDIODYSTROPHY",
+      "target": "ANEMIA_IRON_DEFICIENCY",
+      "relation": "PREDISPOSES",
+      "confidence": "MEDIUM",
+      "evidence": "Миокардиодистрофия → гипоксия → анемия",
+      "source_ref": "causes_dictionary_v4.4 / myocardiodystrophy",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "ACIDOSIS_CAI",
+      "target": "KETOSIS_RISK_DAIRY",
+      "relation": "PREDISPOSES",
+      "confidence": "MEDIUM",
+      "evidence": "Метаболический ацидоз → кетоз (дойные)",
+      "source_ref": "causes_dictionary_v4.4 / metabolic_acidosis",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "ENERGY_DEFICIT_B12",
+      "target": "ANEMIA_IRON_DEFICIENCY",
+      "relation": "PREDISPOSES",
+      "confidence": "MEDIUM",
+      "evidence": "B12-дефицит → анемия",
+      "source_ref": "causes_dictionary_v4.4 / hypovitaminosis_b12",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "EXTERNAL_ABOMASAL_DISPLACEMENT",
+      "target": "KETOSIS_RISK_DAIRY",
+      "relation": "PREDISPOSES",
+      "confidence": "MEDIUM",
+      "evidence": "Смещение сычуга → кетоз",
+      "source_ref": "causes_dictionary_v4.4 / abomasal_displacement",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "EXTERNAL_IMMUNODEFICIENCY",
+      "target": "ANEMIA_IRON_DEFICIENCY",
+      "relation": "PREDISPOSES",
+      "confidence": "MEDIUM",
+      "evidence": "Иммунодефицит → анемия",
+      "source_ref": "causes_dictionary_v4.4 / immunodeficiency_calves",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "EXTERNAL_STRESS",
+      "target": "EXTERNAL_IMMUNODEFICIENCY",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Стресс → иммунодефицит",
+      "source_ref": "causes_dictionary_v4.4 / stress_response",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "EXTERNAL_INFLAMMATION",
+      "target": "HEPATOPATHY_FAT_MOBILIZATION_HDL_LDL",
+      "relation": "PREDISPOSES",
+      "confidence": "MEDIUM",
+      "evidence": "Воспаление → гепатодистрофия",
+      "source_ref": "causes_dictionary_v4.4 / hyperproteinemia",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "EXTERNAL_INFECTION",
+      "target": "EXTERNAL_IMMUNODEFICIENCY",
+      "relation": "CAUSES",
+      "confidence": "MEDIUM",
+      "evidence": "Инфекции → иммунодефицит",
+      "source_ref": "causes_dictionary_v4.4 / immunodeficiency_calves_second",
+      "triggers": [],
+      "iteration": 2
+    },
+    {
+      "source": "NEPHROPATHY_SUSPECTED",
+      "target": "EXTERNAL_DEHYDRATION",
+      "relation": "PREDISPOSES",
+      "confidence": "MEDIUM",
+      "evidence": "Нефропатия → обезвоживание",
+      "source_ref": "causes_dictionary_v4.4 / renal_failure_sheep",
+      "triggers": [],
+      "iteration": 2
+    }
+  ],
+  "covered_patterns": [
+    "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL",
+    "OSTEODYSTROPHY_ACIDOSIS_CLINICAL",
+    "HEPATOPATHY_FAT_MOBILIZATION_HDL_LDL",
+    "HEPATOPATHY_FAT_MOBILIZATION_ACUTE",
+    "PANCREOPATHY_SUSPECTED",
+    "PANCREOPATHY_PROBABLE",
+    "NEPHROPATHY_SUSPECTED",
+    "ANEMIA_IRON_DEFICIENCY",
+    "HYPOCALCEMIA_PARESIS_RISK",
+    "KETOSIS_RISK_DAIRY",
+    "KETOSIS_RISK_DRY",
+    "KETOSIS_RISK_CRITICAL",
+    "ENERGY_DEFICIT_B12",
+    "ACIDOSIS_CAI"
+  ],
+  "uncovered_patterns": [],
+  "notes": [
+    "EXTERNAL_RICKETS отложен до появления паттерна RICKETS.",
+    "hypoparathyroidism → hyperthyroxinemia отложен до итерации 3.",
+    "Порочные круги представлены DAG-проекцией (обратные рёбра опущены).",
+    "prognosis_links — отдельный файл.",
+    "Итерация 2: 26 узлов (14 наших + 12 внешних), 30 рёбер (14 + 16)."
+  ]
+}

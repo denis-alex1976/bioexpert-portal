@@ -1,0 +1,125 @@
+{
+  "_version": "1.0",
+  "_date": "2026-11-06",
+  "_description": "Preanalytics rules (D-010: no hemolysis field -> proxy; D-017: no fitting).",
+  "rules": [
+    {
+      "rule_id": "GLYCOLYSIS",
+      "scope": "protocol",
+      "trigger": {
+        "type": "median",
+        "analyte": "GLU",
+        "op": "<=",
+        "value": 1.5,
+        "unit": "mmol/l"
+      },
+      "action": {
+        "type": "BLOCK_ANALYTE",
+        "analyte": "GLU",
+        "status": "CRITICAL_RED"
+      },
+      "confidence": "high",
+      "status": "active",
+      "source_ref": "Пакет документов, Док.5, §5.2",
+      "extraction_notes": "median по выборке протокола, не по животному"
+    },
+    {
+      "rule_id": "SMALL_SAMPLE",
+      "scope": "protocol",
+      "trigger": {
+        "type": "n_animals_per_group",
+        "op": "<",
+        "value": 5
+      },
+      "action": {
+        "type": "WARNING",
+        "status": "WARNING_YELLOW"
+      },
+      "confidence": "high",
+      "status": "active",
+      "source_ref": "Пакет документов, Док.5, §5.1",
+      "extraction_notes": "по группе внутри протокола (D-009)"
+    },
+    {
+      "rule_id": "HEMOLYSIS_PROXY",
+      "scope": "animal",
+      "trigger": {
+        "type": "AND",
+        "conditions": [
+          {
+            "analyte": "K",
+            "op": ">",
+            "value": 6.5
+          },
+          {
+            "analyte": "FE",
+            "op": ">",
+            "value": 50.0
+          }
+        ]
+      },
+      "action": {
+        "type": "EXCLUDE_ANALYTES",
+        "analytes": [
+          "K",
+          "FE",
+          "PO4"
+        ],
+        "status": "PARTIAL_VALID"
+      },
+      "confidence": "medium",
+      "status": "active",
+      "source_ref": "proxy (D-010) — нет LDH, нет hemolysis в parsed_protocols",
+      "extraction_notes": "K>6.5 AND FE>50 — два независимых признака гемолиза. LDH отсутствует в данных."
+    },
+    {
+      "rule_id": "HEMOLYSIS_LABEL",
+      "scope": "animal",
+      "trigger": {
+        "type": "field_equals",
+        "field": "hemolysis",
+        "value": "severe"
+      },
+      "action": {
+        "type": "EXCLUDE_ANALYTES",
+        "analytes": [
+          "K",
+          "LDH",
+          "FE",
+          "PO4"
+        ],
+        "status": "REJECTED"
+      },
+      "confidence": "high",
+      "status": "deferred",
+      "reason": "нет поля hemolysis в parsed_protocols.jsonl",
+      "source_ref": "Пакет документов, Док.5, §5.3",
+      "extraction_notes": null
+    },
+    {
+      "rule_id": "GLUCOCORTICOIDS_72H",
+      "scope": "animal",
+      "trigger": {
+        "type": "field_equals",
+        "field": "glucocorticoids_last_72h",
+        "value": true
+      },
+      "action": {
+        "type": "EXCLUDE_FROM_TREND",
+        "analyte": "GLU"
+      },
+      "confidence": "high",
+      "status": "deferred",
+      "reason": "нет поля glucocorticoids_last_72h в parsed_protocols.jsonl",
+      "source_ref": "Пакет документов, Док.5, §5.4",
+      "extraction_notes": null
+    },
+    {
+      "rule_id": "UNIT_GUARD",
+      "status": "active",
+      "description": "D-010: если значение >= critical_high * 3 — UNIT_SUSPECTED (вероятно ошибка единиц), показатель исключается из L2, флаг в отчёт.",
+      "threshold": 3.0,
+      "source": "critical_high из reference_matrix.jsonl"
+    }
+  ]
+}
