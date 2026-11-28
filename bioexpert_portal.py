@@ -73,15 +73,15 @@ st.markdown(
     .rec-callout { background-color: #f0fdf4; border: 1px solid #86efac; border-left: 5px solid #16a34a; color: #14532d; padding: 10px 14px; border-radius: 6px; margin-top: 8px; font-size: 0.92rem; }
     h1, h2, h3, [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color: #8b0000 !important; }
     [data-testid="stSidebar"] .stRadio label p, [data-testid="stCheckbox"] label p, [data-testid="stExpander"] summary p { color: #8b0000 !important; font-weight: 600 !important; }
-    /* Эффектное выделение вкладок (Tabs) во всех модулях: заглавные буквы + фиолетовые плашки */
-    div[data-testid="stTabs"] [data-baseweb="tab-list"], [data-baseweb="tab-list"] {
+    /* Эффектное выделение вкладок (Tabs) через стандартный WAI-ARIA role="tablist" / role="tab" */
+    [role="tablist"] {
         gap: 10px !important;
         background-color: #f3e8ff !important;
         padding: 8px 10px !important;
         border-radius: 10px !important;
         border: 1.5px solid #c084fc !important;
     }
-    div[data-testid="stTabs"] button[data-baseweb="tab"], button[data-baseweb="tab"] {
+    [role="tab"] {
         background-color: #e9d5ff !important;
         color: #581c87 !important;
         border-radius: 8px !important;
@@ -90,19 +90,19 @@ st.markdown(
         text-transform: uppercase !important;
         font-weight: 800 !important;
     }
-    div[data-testid="stTabs"] button[data-baseweb="tab"] *, button[data-baseweb="tab"] * {
+    [role="tab"] * {
         color: #581c87 !important;
         font-weight: 800 !important;
         font-size: 0.95rem !important;
         text-transform: uppercase !important;
         letter-spacing: 0.4px !important;
     }
-    div[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"], button[data-baseweb="tab"][aria-selected="true"] {
+    [role="tab"][aria-selected="true"] {
         background: linear-gradient(90deg, #7e22ce 0%, #581c87 100%) !important;
         border-color: #3b0764 !important;
         box-shadow: 0 3px 8px rgba(88, 28, 135, 0.35) !important;
     }
-    div[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] *, button[data-baseweb="tab"][aria-selected="true"] * {
+    [role="tab"][aria-selected="true"] * {
         color: #ffffff !important;
     }
     </style>
