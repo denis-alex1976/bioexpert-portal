@@ -69,6 +69,8 @@ st.markdown(
     .block-banner-amber { background: linear-gradient(90deg, #fffbeb 0%, #fefce8 100%); border-left: 5px solid #d97706; padding: 8px 14px; border-radius: 6px; font-weight: 700; color: #78350f; margin-bottom: 10px; }
     .block-sep { border: 0; border-top: 2px solid #cbd5e1; margin: 22px 0 22px 0; }
     .rec-callout { background-color: #f0fdf4; border: 1px solid #86efac; border-left: 5px solid #16a34a; color: #14532d; padding: 10px 14px; border-radius: 6px; margin-top: 8px; font-size: 0.92rem; }
+    h1, h2, h3, [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color: #8b0000 !important; }
+    [data-testid="stSidebar"] .stRadio label p, [data-testid="stCheckbox"] label p, [data-testid="stExpander"] summary p { color: #8b0000 !important; font-weight: 600 !important; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -713,6 +715,9 @@ def page_zcm():
         ]
         if has_access("zcm_block_osmolality"):
             rows_c.insert(3, {"Показатель": f"Осмоляльность смеси (лимит ≤ {r1['max_safe_osm']:.0f} мОсм/кг)", zcm1_cfg["name"]: color_badge(f"{r1['osmolality']} мОсм/кг", status_osm(r1["osmolality"], r1["max_safe_osm"], r1["crit_osm"]))})
+        if has_access("zcm_block_dmi_weaning"):
+            rows_c.append({"Показатель": f"Общее сухое вещество ПСВ (выпойка {r1['dmi_liquid_kg']} + стартер {r1['dmi_starter_kg']} кг) / Норма", zcm1_cfg["name"]: color_badge(f"{r1['dmi_total_kg']} / {r1['dmi_req_kg']} кг СВ ({r1['dmi_pct_bw_fact']}% ЖМ)", "ok" if r1["dmi_total_kg"] >= r1["dmi_req_kg"] * 0.92 else "warn")})
+            rows_c.append({"Показатель": f"Доля стартера в общем СВ ({r1['starter_share_dmi_pct']}%) и готовность к отъёму", zcm1_cfg["name"]: color_badge(r1["weaning_status"], r1["weaning_code"])})
 
         if r2:
             vals2 = [
@@ -1046,6 +1051,77 @@ def page_zcm():
                             f"<div class='rec-callout'><b>✅ Выбранный состав компонентов уже оптимален ({f_opt['cur_index']}%):</b> замена сырья не требуется.</div>",
                             unsafe_allow_html=True,
                         )
+
+        # --- ОТКЛЮЧАЕМЫЙ БЛОК: ПАМЯТКА-КАЛЬКУЛЯТОР ДЛЯ КОРМОКУХНИ И ТЕЛЯТНИЦЫ ---
+        if has_access("zcm_block_feedroom_memo"):
+            st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
+            with st.container(border=True):
+                st.markdown("<div class='block-banner-green'>🧑‍🍳 Памятка-калькулятор для кормокухни и телятницы (на 1 кормление)</div>", unsafe_allow_html=True)
+                st.caption(f"Расчёт точной загрузки на всю группу ({n_calves} гол., кратность выпойки: {feedings_day} раз/сут, объём на 1 голову: {vol_meal_L:.2f} л).")
+                fk1, fk2, fk3, fk4 = st.columns(4)
+                fk1.metric("1. Основа (молоко/вода) на 1 дачу", f"{r1['meal_milk_group_L']} л", f"По {vol_meal_L:.2f} л/гол")
+                fk2.metric("2. Навеска сухого ЗЦМ на 1 дачу", f"{r1['meal_zcm_group_kg']} кг", f"Из расчёта {dose1_g} г/л")
+                fk3.metric("3. Температура подогрева основы", f"+{r1['prep_temp_c']} °C", "Выход смеси: +39.5 °C")
+                fk4.metric("4. Готовая смесь на группу", f"{r1['meal_mix_group_L']} л", f"За сутки: {round(r1['meal_mix_group_L']*feedings_day, 1)} л")
+                st.markdown(
+                    f"<div class='rec-callout'><b>Инструкция телятнице:</b> подогреть <b>{r1['meal_milk_group_L']} л</b> основы до <b>+{r1['prep_temp_c']} °C</b>, "
+                    f"всыпать при перемешивании <b>{r1['meal_zcm_group_kg']} кг</b> сухого ЗЦМ «{zcm1_cfg['name']}» (получится <b>{r1['meal_mix_group_L']} л</b> смеси с СВ {r1['mix_dm_pct']}% / {r1['mix_brix']}% Brix) "
+                    f"и выпоить при температуре <b>+38…+40 °C</b> (не ниже +37 °C).</div>",
+                    unsafe_allow_html=True,
+                )
+
+        # --- ОТКЛЮЧАЕМЫЙ БЛОК: ПЕЧАТНЫЙ ПРОТОКОЛ КОНСУЛЬТАНТА С ЗАГРУЗКОЙ ЛОГОТИПА ---
+        if has_access("zcm_func_print_report"):
+            st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
+            with st.container(border=True):
+                st.markdown("<div class='block-banner-blue'>📄 Официальный протокол / рецепт консультанта для печати (с логотипом)</div>", unsafe_allow_html=True)
+                rp1, rp2 = st.columns([1.4, 1])
+                farm_title = rp1.text_input("Наименование хозяйства / фермы для протокола:", value="СПК / МТФ (аудит кормления телят)", key="zcm_rep_farm")
+                custom_logo_up = rp2.file_uploader("Загрузить логотип для шапки отчёта (PNG/JPG, необязательно)", type=["png", "jpg", "jpeg"], key="zcm_rep_logo")
+
+                logo_b64 = ""
+                if custom_logo_up is not None:
+                    logo_b64 = base64.b64encode(custom_logo_up.getvalue()).decode("utf-8")
+                else:
+                    def_logo_p = Path(CURRENT_USER.get("sidebar_logo", "ЛогоДП.png"))
+                    if def_logo_p.exists():
+                        logo_b64 = base64.b64encode(def_logo_p.read_bytes()).decode("utf-8")
+
+                logo_img_tag = f"<img src='data:image/png;base64,{logo_b64}' style='max-height:70px; margin-right:16px;'/>" if logo_b64 else ""
+                report_html = (
+                    "<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'>"
+                    f"<title>Протокол кормления телят — {farm_title}</title>"
+                    "<style>body{font-family:Arial,sans-serif;color:#1f2937;margin:28px;line-height:1.45;}"
+                    ".hdr{display:flex;align-items:center;border-bottom:3px solid #8b0000;padding-bottom:12px;margin-bottom:18px;}"
+                    "h1{color:#8b0000;font-size:20px;margin:0;}h2{color:#8b0000;font-size:15px;margin-top:18px;border-bottom:1px solid #cbd5e1;padding-bottom:4px;}"
+                    "table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px;}th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:left;}th{background:#f1f5f9;}"
+                    ".box{background:#f8fafc;border-left:4px solid #16a34a;padding:10px 14px;margin-top:10px;font-size:13px;}@media print{.no-print{display:none;}}</style></head><body>"
+                    "<div class='no-print' style='margin-bottom:14px;'><button onclick='window.print()' style='padding:8px 16px;background:#8b0000;color:#fff;border:none;border-radius:5px;cursor:pointer;font-weight:bold;'>🖨️ Распечатать или сохранить в PDF</button></div>"
+                    f"<div class='hdr'>{logo_img_tag}<div><h1>ПРОТОКОЛ АУДИТА И РЕЦЕПТУРА ВЫПОЙКИ ТЕЛЯТ</h1><div>Хозяйство: <b>{farm_title}</b> | Специалист: <b>{CURRENT_USER.get('full_name', CURRENT_USER['username'])}</b></div></div></div>"
+                    "<h2>1. Исходные параметры группы и режим выпойки</h2><table>"
+                    f"<tr><td>Возраст / Живая масса</td><td>{age_days} дн. / {bw_kg:.1f} кг</td><td>Температура в телятнике</td><td>{temp_c} °C</td></tr>"
+                    f"<tr><td>Поголовье / Период</td><td>{n_calves} гол. / {period_days} дн.</td><td>Режим выпойки</td><td>{feedings_day} раз/сут × {vol_meal_L:.2f} л</td></tr>"
+                    f"<tr><td>Основа выпойки</td><td>{milk_grade_name} (СВ {milk_dm}%)</td><td>Продукт ЗЦМ и норма</td><td>{zcm1_cfg['name']} — <b>{dose1_g} г/л</b></td></tr>"
+                    f"<tr><td>Стартерный комбикорм</td><td>{starter_kg_day:.2f} кг/сут ({starter_cfg['cp_pct']}% СП)</td><td>Электролит</td><td>{el_def.get('name', 'По настройке')} ({elec_g_L} г/л)</td></tr></table>"
+                    "<h2>2. Питательность, общее сухое вещество (ПСВ) и безопасность</h2><table><tr><th>Показатель</th><th>Факт</th><th>Норма / Ориентир</th></tr>"
+                    f"<tr><td>Концентрация СВ в смеси / Brix</td><td><b>{r1['mix_dm_pct']}% СВ</b> ({r1['mix_brix']}% Brix)</td><td>13.5 – {r1['max_safe_dm_pct']}% СВ</td></tr>"
+                    f"<tr><td>Осмоляльность смеси</td><td><b>{r1['osmolality']} мОсм/кг</b></td><td>280 – {r1['max_safe_osm']:.0f} мОсм/кг</td></tr>"
+                    f"<tr><td>Общее сухое вещество ПСВ (выпойка + стартер)</td><td><b>{r1['dmi_total_kg']} кг/сут</b> ({r1['dmi_pct_bw_fact']}% ЖМ)</td><td>{r1['dmi_req_kg']} кг/сут</td></tr>"
+                    f"<tr><td>Обеспеченность энергией / протеином</td><td>{r1['me_pct']}% ОЭ / {r1['cp_pct']}% ПП</td><td>≥ 98% от потребности NASEM (2021)</td></tr>"
+                    f"<tr><td>Прогноз с/с привеса / Риск диареи</td><td><b>{r1['pred_adg_g']:.0f} г/сут</b> / {r1['diarrhea_risk_pct']}%</td><td>Цель: {target_adg} г/сут / Риск ≤ 15%</td></tr>"
+                    f"<tr><td>Готовность к отъёму</td><td colspan='2'>{r1['weaning_status']}</td></tr></table>"
+                    f"<h2>3. Памятка для кормокухни (на 1 кормление на группу {n_calves} гол.) и экономика</h2><div class='box'>"
+                    f"• Подогреть <b>{r1['meal_milk_group_L']} л</b> основы до <b>+{r1['prep_temp_c']} °C</b>, растворить <b>{r1['meal_zcm_group_kg']} кг</b> сухого ЗЦМ → выпоить <b>{r1['meal_mix_group_L']} л</b> смеси при +38…+40 °C.<br/>"
+                    f"• Стоимость кормодня: <b>{r1['total_cost_day']:.2f} BYN/гол/сут</b> | Себестоимость 1 кг привеса: <b>{r1['cost_per_kg_gain']:.2f} BYN/кг</b> | Потребность в ЗЦМ на период: <b>{r1['zcm_kg_group_period']:.1f} кг</b>.</div></body></html>"
+                )
+                st.download_button(
+                    "📥 Скачать официальный отчёт для печати / PDF (HTML с логотипом)",
+                    data=report_html.encode("utf-8"),
+                    file_name=f"Protokol_ZCM_{age_days}d.html",
+                    mime="text/html",
+                    type="primary",
+                    use_container_width=True,
+                )
 
     if has_access("zcm_tab_economy"):
         t_idx += 1

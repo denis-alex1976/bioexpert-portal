@@ -139,6 +139,80 @@ def render_ration_builder_module() -> None:
                         st.session_state["rb_toast"] = f"✅ Файл {t_file} обновлён!"
                         st.rerun()
 
+        if has_access("rb_func_lab_import"):
+            st.header("6. Импорт анализов кормов")
+            with st.expander("📄 Загрузить протокол кормов (.xlsx / .docx)"):
+                import io
+                tpl_df = pd.DataFrame([{
+                    "Название корма": "Сенаж люцерновый траншея 1",
+                    "Тип (roughage/concentrate/mineral)": "roughage",
+                    "СВ %": 46.5, "ОЭ МДж/кг": 9.4, "СБ г/кг": 162.0, "НДК г/кг": 455.0,
+                    "Крахмал г/кг": 18.0, "Сахар г/кг": 22.0, "Ca г/кг": 15.5, "P г/кг": 2.3, "Цена BYN/т": 95.0,
+                }])
+                buf_xl = io.BytesIO()
+                tpl_df.to_excel(buf_xl, index=False)
+                st.download_button("📥 Скачать Excel-шаблон анализа кормов", buf_xl.getvalue(), file_name="Shablon_analiza_kormov.xlsx", use_container_width=True)
+
+                up_lab = st.file_uploader("Загрузить Excel (.xlsx) или Word (.docx) протокол анализа", type=["xlsx", "docx"], key="rb_lab_file")
+                if up_lab is not None and st.button("✅ Распознать и добавить в базу кормов", key="rb_lab_parse_btn", use_container_width=True):
+                    added_cnt = 0
+                    if up_lab.name.lower().endswith(".xlsx"):
+                        df_in = pd.read_excel(up_lab)
+                        for idx_r, rw in df_in.iterrows():
+                            vals_r = rw.tolist()
+                            fn = str(vals_r[0]).strip() if len(vals_r) > 0 else ""
+                            if not fn or fn.lower() == "nan":
+                                continue
+                            ft = str(vals_r[1]).strip() if len(vals_r) > 1 else "roughage"
+                            if ft not in ("roughage", "concentrate", "mineral"):
+                                ft = "roughage"
+                            def _num_c(i: int, d: float) -> float:
+                                return float(vals_r[i]) if len(vals_r) > i and pd.notna(vals_r[i]) else d
+                            dm_v, me_v, cp_v = _num_c(2, 45.0), _num_c(3, 9.5), _num_c(4, 140.0)
+                            ndf_v, st_v, sg_v = _num_c(5, 480.0), _num_c(6, 20.0), _num_c(7, 30.0)
+                            ca_v, p_v, pr_v = _num_c(8, 8.0), _num_c(9, 2.5), _num_c(10, 90.0)
+                            append_feed_to_jsonl({
+                                "id": f"lab_{abs(hash(fn)) % 100000}_{idx_r}",
+                                "name": fn, "type": ft, "dm_pct": dm_v, "me_mj": me_v, "nel_mj": round(me_v * 0.63, 2),
+                                "cp_g": cp_v, "rup_pct_cp": 28.0, "rup_dig": 0.70, "ndf_g": ndf_v, "adf_g": round(ndf_v * 0.62, 1),
+                                "ee_g": 30.0, "ash_g": 75.0, "nfc_g": max(0.0, round(1000.0 - cp_v - ndf_v - 105.0, 1)),
+                                "starch_g": st_v, "sugar_g": sg_v, "ca_g": ca_v, "ca_bio": 0.35 if ft == "roughage" else 0.65,
+                                "p_g": p_v, "p_bio": 0.65, "mg_g": 2.2, "k_g": 18.0, "na_g": 0.5, "cl_g": 4.0, "s_g": 2.0,
+                                "eaa_rup_pct": {"His": 1.8, "Ile": 3.5, "Leu": 6.5, "Lys": 3.8, "Met": 1.4, "Phe": 4.1, "Thr": 3.7, "Trp": 1.1, "Val": 4.7},
+                                "price_byn_t": pr_v,
+                            })
+                            added_cnt += 1
+                    elif up_lab.name.lower().endswith(".docx"):
+                        import docx, re
+                        doc_f = docx.Document(up_lab)
+                        full_t = "\n".join(p.text for p in doc_f.paragraphs)
+                        for tbl in doc_f.tables:
+                            for row_t in tbl.rows:
+                                full_t += "\n" + " | ".join(c.text.strip() for c in row_t.cells)
+                        def _grab(pat: str, default_v: float) -> float:
+                            m = re.search(pat, full_t, flags=re.IGNORECASE)
+                            return float(m.group(1).replace(",", ".")) if m else default_v
+                        dm_v = _grab(r"(?:сухое вещество|св)[^\d]{0,15}(\d+(?:[.,]\d+)?)", 45.0)
+                        me_v = _grab(r"(?:обменная энергия|оэ)[^\d]{0,15}(\d+(?:[.,]\d+)?)", 9.5)
+                        cp_v = _grab(r"(?:сырой протеин|сырой белок|сп)[^\d]{0,15}(\d+(?:[.,]\d+)?)", 145.0)
+                        ndf_v = _grab(r"(?:ндк|ndf)[^\d]{0,15}(\d+(?:[.,]\d+)?)", 480.0)
+                        ca_v = _grab(r"(?:кальций|ca)[^\d]{0,15}(\d+(?:[.,]\d+)?)", 8.5)
+                        p_v = _grab(r"(?:фосфор|\bp\b)[^\d]{0,15}(\d+(?:[.,]\d+)?)", 2.8)
+                        append_feed_to_jsonl({
+                            "id": f"docx_{abs(hash(up_lab.name)) % 100000}",
+                            "name": f"{up_lab.name.rsplit('.', 1)} (протокол Word)", "type": "roughage",
+                            "dm_pct": dm_v, "me_mj": me_v, "nel_mj": round(me_v * 0.63, 2),
+                            "cp_g": cp_v, "rup_pct_cp": 28.0, "rup_dig": 0.70, "ndf_g": ndf_v, "adf_g": round(ndf_v * 0.62, 1),
+                            "ee_g": 30.0, "ash_g": 75.0, "nfc_g": max(0.0, round(1000.0 - cp_v - ndf_v - 105.0, 1)),
+                            "starch_g": 20.0, "sugar_g": 30.0, "ca_g": ca_v, "ca_bio": 0.35, "p_g": p_v, "p_bio": 0.65,
+                            "mg_g": 2.2, "k_g": 18.0, "na_g": 0.5, "cl_g": 4.0, "s_g": 2.0,
+                            "eaa_rup_pct": {"His": 1.8, "Ile": 3.5, "Leu": 6.5, "Lys": 3.8, "Met": 1.4, "Phe": 4.1, "Thr": 3.7, "Trp": 1.1, "Val": 4.7},
+                            "price_byn_t": 90.0,
+                        })
+                        added_cnt = 1
+                    st.session_state["rb_toast"] = f"✅ Импортировано кормов из протокола: {added_cnt}!"
+                    st.rerun()
+
     # =========================================================================
     # ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ (ЧИСТАЯ, БЕЗ ПЕРЕГРУЗКИ НАСТРОЙКАМИ)
     # =========================================================================

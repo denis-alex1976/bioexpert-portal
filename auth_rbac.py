@@ -315,7 +315,7 @@ def render_superadmin_cabinet() -> None:
                 by_cat.setdefault(f_meta["cat"], []).append(f_key)
 
             for cat_title, keys_in_cat in by_cat.items():
-                st.markdown(f"**{cat_title}**")
+                st.markdown(f"<div style='color:#8b0000; font-weight:700; font-size:1.02rem; margin-top:10px; margin-bottom:4px;'>{cat_title}</div>", unsafe_allow_html=True)
                 for f_key in keys_in_cat:
                     if st.checkbox(FEATURE_CATALOG[f_key]["label"], value=(f_key in current_feats), key=f"chk_{target_uname}_{f_key}"):
                         updated_feats.append(f_key)
