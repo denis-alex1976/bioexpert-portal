@@ -40,6 +40,12 @@ FEATURE_CATALOG: Dict[str, Dict[str, str]] = {
     "zcm_block_full_optimizer": {"cat": "3. Модуль ЗЦМ", "label": "Блок: Авто-оптимизатор всего рациона (идеальные нормы, индекс % и замена сырья)"},
     "zcm_tab_economy": {"cat": "3. Модуль ЗЦМ", "label": "Вкладка: Экономика (BYN/кг привеса, товарность молока, группа)"},
     "zcm_tab_growth_phys": {"cat": "3. Модуль ЗЦМ", "label": "Вкладка: Прогноз роста до 90 дн. и физиология сычуга"},
+    "zcm_block_dmi_weaning": {"cat": "3. Модуль ЗЦМ", "label": "Блок: Потребность в общем сухом веществе (кг/сут) и готовность к отъёму"},
+    "zcm_block_feedroom_memo": {"cat": "3. Модуль ЗЦМ", "label": "Блок: Памятка для кормокухни (навески на группу и расчёт температуры разведения)"},
+    "zcm_func_print_report": {"cat": "3. Модуль ЗЦМ", "label": "Функция: Печатный отчёт / протокол консультанта с загрузкой логотипа"},
+    "zcm_block_colostrum": {"cat": "3. Модуль ЗЦМ", "label": "Блок: Контроль молозивного периода (% Brix молозива и защита от «иммунной ямы»)"},
+    "zcm_block_weaning_schedule": {"cat": "3. Модуль ЗЦМ", "label": "Блок: Пошаговая схема выпойки и плавного отъёма по неделям с экономикой и логотипом"},
+    "zcm_block_farm_history": {"cat": "3. Модуль ЗЦМ", "label": "Блок: Журнал аудитов хозяйств («Было → Стало») со сравнением визитов и экономики"},
 
     # 4. Модуль PBPK
     "pbpk_opt_complex_drug": {"cat": "4. Модуль PBPK", "label": "Опция: Комплексные препараты (выбор 2–4 АДВ одновременно)"},
@@ -98,7 +104,8 @@ ROLE_PRESETS: Dict[str, Dict[str, Any]] = {
             "zcm_opt_zcm2_compare", "zcm_func_upload_label", "zcm_block_raw_sources",
             "zcm_block_starter", "zcm_func_starter_builder", "zcm_func_auto_optimize", "zcm_block_osmolality",
             "zcm_block_syndromes_matrix", "zcm_block_expert_conclusion", "zcm_block_full_optimizer",
-            "zcm_tab_economy", "zcm_tab_growth_phys",
+            "zcm_tab_economy", "zcm_tab_growth_phys", "zcm_block_dmi_weaning", "zcm_block_feedroom_memo", "zcm_func_print_report",
+            "zcm_block_colostrum", "zcm_block_weaning_schedule", "zcm_block_farm_history",
             "fb_block_herd_structure", "fb_block_forage_balance", "fb_tab_economy_12m",
             "bio_func_photo_ocr", "bio_block_syndrome_diag", "bio_func_ration_bridge",
             "rb_opt_dual_standard", "rb_func_upload_photo", "rb_lvl_protein_aa",

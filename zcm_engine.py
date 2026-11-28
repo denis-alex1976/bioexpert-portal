@@ -321,6 +321,30 @@ def evaluate_zcm_ration(
         dyn_cost_total += day_cost
         dyn_bw += (pred_adg_g / 1000.0)
 
+    # --- ПОТРЕБНОСТЬ В ОБЩЕМ СУХОМ ВЕЩЕСТВЕ (ПСВ, кг/сут), ГОТОВНОСТЬ К ОТЪЁМУ И КОРМОКУХНЯ ---
+    dmi_liquid_kg = round((base_milk_L_used * m_dm_g + zcm_kg_day * 1000.0 * (zcm_cfg["dm_pct"] / 100.0) + elec_in_milk_g * base_milk_L_used * 0.96) / 1000.0, 3)
+    dmi_starter_kg = round(starter_kg_day * (starter_cfg.get("dm_pct", 88.0) / 100.0), 3)
+    dmi_total_kg = round(dmi_liquid_kg + dmi_starter_kg, 3)
+    dmi_target_pct_bw = min(3.0, 1.95 + max(0, age_days - 7) * 0.018)
+    dmi_req_kg = round(bw_kg * (dmi_target_pct_bw / 100.0), 2)
+    dmi_pct_bw_fact = round((dmi_total_kg / max(15.0, bw_kg)) * 100.0, 2)
+    starter_share_dmi_pct = round((dmi_starter_kg / max(0.05, dmi_total_kg)) * 100.0, 1)
+
+    if starter_kg_day >= 1.5 and age_days >= 49:
+        weaning_status = "Готов к плавному отъёму (стартер ≥ 1.5 кг/сут, рубец сформирован)"
+        weaning_code = "ok"
+    elif starter_kg_day >= 0.8 and age_days >= 35:
+        weaning_status = "Переходная фаза к отъёму (наращивайте стартер до 1.5 кг/сут 3 дня подряд)"
+        weaning_code = "warn"
+    else:
+        weaning_status = "Рано для отъёма (основу энергии и белка обеспечивает жидкая выпойка)"
+        weaning_code = "bad"
+
+    meal_milk_group_L = round(vol_per_feeding_L * n_calves, 1)
+    meal_zcm_group_kg = round((vol_per_feeding_L * zcm_g_per_L * n_calves) / 1000.0, 2)
+    meal_mix_group_L = round(meal_milk_group_L * vol_factor, 1)
+    prep_temp_c = round(39.5 + (zcm_g_per_L / 1030.0) * (39.5 - 20.0) * 0.45 + 2.5, 1)
+
     # --- ПОЛНАЯ КЛИНИКО-ПАТОГЕНЕТИЧЕСКАЯ МОДЕЛЬ (12 СИНДРОМОВ И ПЕРСПЕКТИВА ПОСЛЕДСТВИЙ) ---
     max_safe_dm_pct = 15.0 if ("диарея" in health_state.lower() or "адаптации" in health_state.lower() or age_days <= 14) else 15.5
     undig_cp_g_day = round(base_milk_L_used * z_cp_g * max(0.0, 1.0 - dig_cp_zcm), 1)
@@ -358,9 +382,16 @@ def evaluate_zcm_ration(
     cold_gap = max(0.0, lct - temp_c)
     s_cold_deficit = round(min(92.0, max(1.0, cold_gap * 2.8 + max(0.0, (0.96 - me_ratio) * 110.0) if cold_gap > 0 else 1.5)), 1)
 
-    imm_window = 14.0 if 14 <= age_days <= 35 else 4.0
+    colostrum_brix = float(econ_cfg.get("colostrum_brix", 24.0))
+    colostrum_vol = float(econ_cfg.get("colostrum_vol_L", 3.5))
+    colostrum_pen = 0.0
+    if colostrum_brix < 22.0:
+        colostrum_pen += (22.0 - colostrum_brix) * 4.5
+    if colostrum_vol < 3.0:
+        colostrum_pen += (3.0 - colostrum_vol) * 6.0
+    imm_window = (14.0 if 14 <= age_days <= 35 else 4.0) + colostrum_pen
     nutr_def_pen = max(0.0, (0.96 - me_ratio) * 120.0) + max(0.0, (0.96 - cp_ratio) * 120.0)
-    s_immunosupp = round(min(92.0, max(3.0, imm_window + nutr_def_pen + s_putrefactive * 0.25)), 1)
+    s_immunosupp = round(min(94.0, max(3.0, imm_window + nutr_def_pen + s_putrefactive * 0.25)), 1)
 
     no_starter_pen = max(0.0, (age_days - 7) * 1.4) if starter_kg_day < 0.05 else max(0.0, (0.25 - starter_kg_day) * 45.0) if age_days > 14 else 0.0
     high_milk_supp = max(0.0, (daily_mix_L - 8.5) * 8.0) + max(0.0, (mix_dm_pct - 15.5) * 10.0)
@@ -418,6 +449,18 @@ def evaluate_zcm_ration(
 
     return {
         "mix_dm_pct": round(mix_dm_pct, 2),
+        "dmi_liquid_kg": dmi_liquid_kg,
+        "dmi_starter_kg": dmi_starter_kg,
+        "dmi_total_kg": dmi_total_kg,
+        "dmi_req_kg": dmi_req_kg,
+        "dmi_pct_bw_fact": dmi_pct_bw_fact,
+        "starter_share_dmi_pct": starter_share_dmi_pct,
+        "weaning_status": weaning_status,
+        "weaning_code": weaning_code,
+        "meal_milk_group_L": meal_milk_group_L,
+        "meal_zcm_group_kg": meal_zcm_group_kg,
+        "meal_mix_group_L": meal_mix_group_L,
+        "prep_temp_c": prep_temp_c,
         "expected_sick_calves": expected_sick_calves,
         "vet_cost_group_byn": vet_cost_group_byn,
         "max_safe_dm_pct": max_safe_dm_pct,
@@ -697,4 +740,92 @@ def optimize_full_ration_portfolio(
         "gain_from_dosing_pct": round(max(0.0, best_opt_index - cur_index), 1),
         "gain_from_replacement_pct": round(max(0.0, best_ideal_index - cur_index), 1),
         "replacements": replacements,
+    }
+
+
+def build_weekly_weaning_schedule(
+    wean_age_days: int,
+    bw_birth_kg: float,
+    target_adg_g: float,
+    milk_cfg: Dict[str, float],
+    zcm_cfg: Dict[str, Any],
+    base_zcm_g_L: float,
+    starter_cfg: Dict[str, float],
+    econ_cfg: Dict[str, float],
+) -> Dict[str, Any]:
+    """Формирует пошаговый регламент выпойки и плавного отъёма по неделям (1–10 нед.) с экономикой."""
+    n_weeks = max(6, min(11, math.ceil((wean_age_days + 7) / 7)))
+    is_mkt = econ_cfg["is_market_milk"]
+    p_milk = econ_cfg["price_market_milk"] if is_mkt else econ_cfg["price_lowgrade_milk"]
+    p_zcm = float(zcm_cfg["price_byn_kg"])
+    p_st = float(econ_cfg["price_starter_kg"])
+    n_calves = int(econ_cfg["n_calves"])
+
+    rows = []
+    cur_bw = float(bw_birth_kg)
+    tot_milk_head = tot_zcm_head = tot_st_head = tot_cost_head = 0.0
+
+    for w in range(1, n_weeks + 1):
+        d_start = (w - 1) * 7 + 1
+        d_end = w * 7
+        mid_day = (d_start + d_end) // 2
+
+        if mid_day <= 7:
+            feedings, vol_meal, zcm_dose, st_kg = 3, 2.0, min(base_zcm_g_L, 35.0), 0.05
+            phase_note = "Адаптация сычуга, ввод воды и престартера с 4-го дня"
+        elif mid_day <= wean_age_days - 14:
+            feedings = 3 if mid_day <= 28 else 2
+            daily_target_L = min(round(cur_bw * 0.14, 1), 7.5)
+            vol_meal = round(daily_target_L / feedings, 2)
+            zcm_dose = float(base_zcm_g_L)
+            st_kg = round(max(0.10, (mid_day - 7) * 0.024), 2)
+            phase_note = "Интенсивный молочный рост, развитие ворсинок рубца"
+        elif mid_day <= wean_age_days - 7:
+            feedings, vol_meal, zcm_dose = 2, 2.25, round(base_zcm_g_L * 0.85, 0)
+            st_kg = round(max(0.85, (mid_day - 7) * 0.028), 2)
+            phase_note = "Шаг 1 плавного отъёма: сокращение порции выпойки на 25–30%"
+        elif mid_day <= wean_age_days:
+            feedings, vol_meal, zcm_dose = 1, 2.5, round(base_zcm_g_L * 0.70, 0)
+            st_kg = round(max(1.35, (mid_day - 7) * 0.032), 2)
+            phase_note = "Шаг 2 отъёма: 1 выпойка утром, контроль поедания стартера ≥ 1.5 кг/сут"
+        else:
+            feedings, vol_meal, zcm_dose = 0, 0.0, 0.0
+            st_kg = round(max(1.85, (mid_day - 7) * 0.035), 2)
+            phase_note = "Послеотъёмный период: 100% стартер + чистая вода + качественное сено"
+
+        day_milk_L = round(feedings * vol_meal, 2)
+        day_zcm_kg = round((day_milk_L * zcm_dose) / 1000.0, 3)
+        day_cost = round(day_milk_L * p_milk + day_zcm_kg * p_zcm + st_kg * p_st, 2)
+
+        tot_milk_head += day_milk_L * 7
+        tot_zcm_head += day_zcm_kg * 7
+        tot_st_head += st_kg * 7
+        tot_cost_head += day_cost * 7
+
+        rows.append({
+            "Неделя (дни)": f"Нед. {w} ({d_start}–{d_end} дн.)",
+            "Живая масса (кг)": round(cur_bw, 1),
+            "Режим выпойки": f"{feedings} × {vol_meal:.2f} л ({day_milk_L:.1f} л/сут)" if feedings > 0 else "Снят с выпойки (0 л)",
+            "Доза ЗЦМ (г/л | г/сут)": f"{zcm_dose:.0f} г/л ({day_zcm_kg*1000:.0f} г)" if feedings > 0 else "0 г",
+            "Стартер (кг/сут)": f"{st_kg:.2f} кг",
+            "Стоимость дня (BYN/гол)": f"{day_cost:.2f} BYN",
+            "Регламент и контроль": phase_note,
+        })
+        cur_bw += (target_adg_g / 1000.0) * 7
+
+    total_gain_head = round(cur_bw - bw_birth_kg, 1)
+    cost_per_kg_period = round(tot_cost_head / max(1.0, total_gain_head), 2)
+
+    return {
+        "rows": rows,
+        "end_bw_kg": round(cur_bw, 1),
+        "total_gain_head_kg": total_gain_head,
+        "tot_milk_head_L": round(tot_milk_head, 1),
+        "tot_zcm_head_kg": round(tot_zcm_head, 1),
+        "tot_st_head_kg": round(tot_st_head, 1),
+        "tot_cost_head_byn": round(tot_cost_head, 2),
+        "cost_per_kg_period": cost_per_kg_period,
+        "tot_zcm_group_kg": round(tot_zcm_head * n_calves, 1),
+        "tot_st_group_kg": round(tot_st_head * n_calves, 1),
+        "tot_cost_group_byn": round(tot_cost_head * n_calves, 2),
     }
