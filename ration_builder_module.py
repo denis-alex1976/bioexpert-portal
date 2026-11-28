@@ -10,6 +10,8 @@ from ration_engine import (
     RYAD_JSONL,
     load_feeds_from_jsonl,
     append_feed_to_jsonl,
+    delete_custom_feed_from_jsonl,
+    publish_feed_in_jsonl,
     load_biochem_feed_rules,
     calculate_requirements_dual,
     evaluate_ration_full,
@@ -121,6 +123,31 @@ def render_ration_builder_module() -> None:
                         st.rerun()
                     else:
                         st.warning("Введите название корма.")
+
+            cur_u = st.session_state.get("auth_user") or {}
+            u_name, u_role = cur_u.get("username", ""), cur_u.get("role", "user")
+            custom_feeds = {
+                k: v for k, v in feeds_db.items()
+                if "created_by" in v and (u_role == "superadmin" or v.get("created_by") == u_name)
+            }
+            if custom_feeds:
+                with st.expander("🗑️ Управление добавленными кормами"):
+                    sel_cf = st.selectbox(
+                        "Выберите корм:",
+                        list(custom_feeds.keys()),
+                        format_func=lambda x: f"{x} [автор: {custom_feeds[x].get('created_by')}]",
+                        key="rb_del_cf_sel",
+                    )
+                    c_d1, c_d2 = st.columns(2)
+                    if c_d1.button("🗑️ Удалить", key="rb_del_cf_btn", use_container_width=True):
+                        if delete_custom_feed_from_jsonl(sel_cf):
+                            st.session_state["rb_toast"] = f"🗑️ Корм «{sel_cf}» удалён!"
+                            st.rerun()
+                    if u_role == "superadmin" and not custom_feeds[sel_cf].get("is_global", False):
+                        if c_d2.button("⭐ Для всех", key="rb_pub_cf_btn", use_container_width=True):
+                            if publish_feed_in_jsonl(sel_cf):
+                                st.session_state["rb_toast"] = f"⭐ Корм «{sel_cf}» опубликован для всех!"
+                                st.rerun()
 
         if has_access("rb_func_jsonl_io"):
             st.header("5. База норм (.jsonl)")

@@ -124,15 +124,75 @@ def _read_jsonl(path: Path) -> List[Dict[str, Any]]:
     return out
 
 
+def _rb_cur_auth() -> Tuple[str, str]:
+    try:
+        import streamlit as st
+        u = st.session_state.get("auth_user") or {}
+        return str(u.get("username") or "superadmin"), str(u.get("role") or "user")
+    except Exception:
+        return "superadmin", "superadmin"
+
+
 def load_feeds_from_jsonl() -> Dict[str, Dict[str, Any]]:
+    uname, role = _rb_cur_auth()
     rows = _read_jsonl(FEEDS_JSONL)
-    return {r["name"]: r for r in rows if "name" in r}
+    out: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        if "name" not in r:
+            continue
+        owner = r.get("created_by") or "superadmin"
+        is_glob = bool(r.get("is_global", True)) if "created_by" not in r else bool(r.get("is_global", False))
+        rec = {**r, "created_by": owner, "is_global": is_glob}
+        if role == "superadmin" or is_glob or owner == uname:
+            out[r["name"]] = rec
+    return out
 
 
 def append_feed_to_jsonl(record: Dict[str, Any]) -> None:
+    uname, role = _rb_cur_auth()
+    rec = dict(record)
+    rec["created_by"] = uname
+    rec["is_global"] = role in ("superadmin", "admin")
     DB_DIR.mkdir(exist_ok=True)
     with FEEDS_JSONL.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def delete_custom_feed_from_jsonl(feed_name: str) -> bool:
+    uname, role = _rb_cur_auth()
+    rows = _read_jsonl(FEEDS_JSONL)
+    new_rows: List[Dict[str, Any]] = []
+    deleted = False
+    for r in rows:
+        if r.get("name") == feed_name:
+            owner = r.get("created_by") or "superadmin"
+            is_builtin = "created_by" not in r
+            if not is_builtin and (role == "superadmin" or owner == uname):
+                deleted = True
+                continue
+        new_rows.append(r)
+    if deleted:
+        with FEEDS_JSONL.open("w", encoding="utf-8") as f:
+            for r in new_rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return deleted
+
+
+def publish_feed_in_jsonl(feed_name: str) -> bool:
+    _, role = _rb_cur_auth()
+    if role != "superadmin":
+        return False
+    rows = _read_jsonl(FEEDS_JSONL)
+    updated = False
+    for r in rows:
+        if r.get("name") == feed_name:
+            r["is_global"] = True
+            updated = True
+    if updated:
+        with FEEDS_JSONL.open("w", encoding="utf-8") as f:
+            for r in rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return updated
 
 
 def load_standard_norms(standard: str, stage_code: str) -> Dict[str, Any]:

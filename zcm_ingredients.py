@@ -1,9 +1,48 @@
 import json
 from pathlib import Path
+import streamlit as st
 from typing import Any, Dict, List, Optional
 
 INGREDIENTS_DB_PATH = Path("zcm_ingredients_db.json")
 RECIPES_DB_PATH = Path("zcm_recipes_db.json")
+
+
+def _cur_auth() -> tuple[str, str]:
+    u = st.session_state.get("auth_user") or {}
+    return str(u.get("username") or "superadmin"), str(u.get("role") or "user")
+
+
+def _stamp_owner(rec: Dict[str, Any]) -> Dict[str, Any]:
+    uname, role = _cur_auth()
+    out = dict(rec)
+    out["created_by"] = uname
+    out["is_global"] = role in ("superadmin", "admin")
+    return out
+
+
+def _filter_visible(raw_dict: Dict[str, Dict[str, Any]], builtin_keys: set[str] | None = None) -> Dict[str, Dict[str, Any]]:
+    uname, role = _cur_auth()
+    b_keys = builtin_keys or set()
+    out: Dict[str, Dict[str, Any]] = {}
+    for k, v in raw_dict.items():
+        if not isinstance(v, dict):
+            continue
+        owner = v.get("created_by") or "superadmin"
+        is_glob = bool(v.get("is_global", True)) if (k in b_keys or "created_by" not in v) else bool(v.get("is_global", False))
+        item = {**v, "created_by": owner, "is_global": is_glob}
+        if role == "superadmin" or is_glob or owner == uname:
+            out[k] = item
+    return out
+
+
+def can_delete_record(rec: Dict[str, Any], is_builtin: bool = False) -> bool:
+    if is_builtin:
+        return False
+    uname, role = _cur_auth()
+    if role == "superadmin":
+        return True
+    owner = rec.get("created_by") or "superadmin"
+    return owner == uname
 
 DEFAULT_INGREDIENTS: Dict[str, Dict[str, Any]] = {
     "Молоко сухое обезжиренное (СОМ)": {
@@ -95,26 +134,40 @@ RAW_MATERIAL_CLASSES: Dict[str, Dict[str, Any]] = {
     },
 }
 
-def load_ingredients_db() -> Dict[str, Dict[str, Any]]:
+def _load_all_ing_raw() -> Dict[str, Dict[str, Any]]:
     if not INGREDIENTS_DB_PATH.exists():
         INGREDIENTS_DB_PATH.write_text(json.dumps(DEFAULT_INGREDIENTS, ensure_ascii=False, indent=2), encoding="utf-8")
         return dict(DEFAULT_INGREDIENTS)
     return json.loads(INGREDIENTS_DB_PATH.read_text(encoding="utf-8"))
 
+def load_ingredients_db() -> Dict[str, Dict[str, Any]]:
+    return _filter_visible(_load_all_ing_raw(), set(DEFAULT_INGREDIENTS.keys()))
+
 def save_ingredient_item(name: str, item: Dict[str, Any]) -> None:
-    db = load_ingredients_db()
-    db[name] = item
+    db = _load_all_ing_raw()
+    db[name] = _stamp_owner(item)
     INGREDIENTS_DB_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
 
-def load_saved_recipes() -> Dict[str, Dict[str, Any]]:
+def _load_all_rec_raw() -> Dict[str, Dict[str, Any]]:
     if not RECIPES_DB_PATH.exists():
         return {}
     return json.loads(RECIPES_DB_PATH.read_text(encoding="utf-8"))
 
+def load_saved_recipes() -> Dict[str, Dict[str, Any]]:
+    return _filter_visible(_load_all_rec_raw())
+
 def save_zcm_recipe(recipe_name: str, recipe_data: Dict[str, Any]) -> None:
-    db = load_saved_recipes()
-    db[recipe_name] = recipe_data
+    db = _load_all_rec_raw()
+    db[recipe_name] = _stamp_owner(recipe_data)
     RECIPES_DB_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
+
+def publish_zcm_recipe(recipe_name: str) -> bool:
+    db = _load_all_rec_raw()
+    if recipe_name in db:
+        db[recipe_name]["is_global"] = True
+        RECIPES_DB_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
+        return True
+    return False
 
 def auto_build_ingredient_profile(
     name: str,
@@ -214,9 +267,8 @@ def compute_recipe_composition(components: List[Dict[str, Any]], ing_db: Dict[st
     }
 
 def delete_zcm_recipe(recipe_name: str) -> bool:
-    """Удаляет пользовательскую рецептуру ЗЦМ из базы."""
-    db = load_saved_recipes()
-    if recipe_name in db:
+    db = _load_all_rec_raw()
+    if recipe_name in db and can_delete_record(db[recipe_name], is_builtin=False):
         del db[recipe_name]
         RECIPES_DB_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
         return True
@@ -224,15 +276,15 @@ def delete_zcm_recipe(recipe_name: str) -> bool:
 
 
 def delete_ingredient_item(ing_name: str) -> bool:
-    """Удаляет пользовательский сырьевой компонент из базы (базовые 10 эталонных защищены)."""
     if ing_name in DEFAULT_INGREDIENTS:
         return False
-    db = load_ingredients_db()
-    if ing_name in db:
+    db = _load_all_ing_raw()
+    if ing_name in db and can_delete_record(db[ing_name], is_builtin=False):
         del db[ing_name]
         INGREDIENTS_DB_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
         return True
     return False
+
 
 STARTER_ING_DB_PATH = Path("starter_ingredients_db.json")
 STARTER_REC_DB_PATH = Path("starter_recipes_db.json")
@@ -248,43 +300,51 @@ DEFAULT_STARTER_INGREDIENTS: Dict[str, Dict[str, Any]] = {
 }
 
 
-def load_starter_ingredients() -> Dict[str, Dict[str, Any]]:
+def _load_all_st_ing_raw() -> Dict[str, Dict[str, Any]]:
     if not STARTER_ING_DB_PATH.exists():
         STARTER_ING_DB_PATH.write_text(json.dumps(DEFAULT_STARTER_INGREDIENTS, ensure_ascii=False, indent=2), encoding="utf-8")
         return dict(DEFAULT_STARTER_INGREDIENTS)
     return json.loads(STARTER_ING_DB_PATH.read_text(encoding="utf-8"))
 
 
+def load_starter_ingredients() -> Dict[str, Dict[str, Any]]:
+    return _filter_visible(_load_all_st_ing_raw(), set(DEFAULT_STARTER_INGREDIENTS.keys()))
+
+
 def save_starter_ingredient(name: str, item: Dict[str, Any]) -> None:
-    db = load_starter_ingredients()
-    db[name] = item
+    db = _load_all_st_ing_raw()
+    db[name] = _stamp_owner(item)
     STARTER_ING_DB_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def delete_starter_ingredient(name: str) -> bool:
     if name in DEFAULT_STARTER_INGREDIENTS:
         return False
-    db = load_starter_ingredients()
-    if name in db:
+    db = _load_all_st_ing_raw()
+    if name in db and can_delete_record(db[name], is_builtin=False):
         del db[name]
         STARTER_ING_DB_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
         return True
     return False
 
 
-def load_saved_starters() -> Dict[str, Dict[str, Any]]:
+def _load_all_st_rec_raw() -> Dict[str, Dict[str, Any]]:
     return json.loads(STARTER_REC_DB_PATH.read_text(encoding="utf-8")) if STARTER_REC_DB_PATH.exists() else {}
 
 
+def load_saved_starters() -> Dict[str, Dict[str, Any]]:
+    return _filter_visible(_load_all_st_rec_raw())
+
+
 def save_starter_recipe(name: str, data: Dict[str, Any]) -> None:
-    db = load_saved_starters()
-    db[name] = data
+    db = _load_all_st_rec_raw()
+    db[name] = _stamp_owner(data)
     STARTER_REC_DB_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def delete_starter_recipe(name: str) -> bool:
-    db = load_saved_starters()
-    if name in db:
+    db = _load_all_st_rec_raw()
+    if name in db and can_delete_record(db[name], is_builtin=False):
         del db[name]
         STARTER_REC_DB_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
         return True
@@ -316,19 +376,23 @@ def compute_starter_composition(components: List[Dict[str, Any]], st_db: Dict[st
     }
 
 
-def load_saved_electrolytes() -> Dict[str, Dict[str, Any]]:
+def _load_all_el_raw() -> Dict[str, Dict[str, Any]]:
     return json.loads(ELEC_REC_DB_PATH.read_text(encoding="utf-8")) if ELEC_REC_DB_PATH.exists() else {}
 
 
+def load_saved_electrolytes() -> Dict[str, Dict[str, Any]]:
+    return _filter_visible(_load_all_el_raw())
+
+
 def save_electrolyte_recipe(name: str, data: Dict[str, Any]) -> None:
-    db = load_saved_electrolytes()
-    db[name] = data
+    db = _load_all_el_raw()
+    db[name] = _stamp_owner(data)
     ELEC_REC_DB_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def delete_electrolyte_recipe(name: str) -> bool:
-    db = load_saved_electrolytes()
-    if name in db:
+    db = _load_all_el_raw()
+    if name in db and can_delete_record(db[name], is_builtin=False):
         del db[name]
         ELEC_REC_DB_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
         return True

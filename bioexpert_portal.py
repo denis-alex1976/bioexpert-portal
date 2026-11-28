@@ -40,10 +40,12 @@ from zcm_ingredients import (
     compute_starter_composition,
     delete_electrolyte_recipe,
     delete_ingredient_item,
+    can_delete_record,
     delete_starter_ingredient,
     delete_starter_recipe,
     delete_zcm_recipe,
     load_ingredients_db,
+    publish_zcm_recipe,
     load_saved_electrolytes,
     load_saved_recipes,
     load_saved_starters,
@@ -71,6 +73,12 @@ st.markdown(
     .rec-callout { background-color: #f0fdf4; border: 1px solid #86efac; border-left: 5px solid #16a34a; color: #14532d; padding: 10px 14px; border-radius: 6px; margin-top: 8px; font-size: 0.92rem; }
     h1, h2, h3, [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color: #8b0000 !important; }
     [data-testid="stSidebar"] .stRadio label p, [data-testid="stCheckbox"] label p, [data-testid="stExpander"] summary p { color: #8b0000 !important; font-weight: 600 !important; }
+    /* Эффектное выделение вкладок (Tabs) во всех модулях */
+    [data-baseweb="tab-list"] { gap: 8px; background-color: #f5f3ff; padding: 6px 8px; border-radius: 10px; border: 1px solid #ddd6fe; }
+    [data-baseweb="tab"] { background-color: #ede9fe !important; border-radius: 7px !important; padding: 8px 16px !important; border: 1px solid #c4b5fd !important; transition: all 0.2s ease; }
+    [data-baseweb="tab"] p { color: #4c1d95 !important; font-weight: 700 !important; font-size: 0.96rem !important; letter-spacing: 0.2px; }
+    [data-baseweb="tab"][aria-selected="true"] { background: linear-gradient(90deg, #6d28d9 0%, #5b21b6 100%) !important; border-color: #4c1d95 !important; box-shadow: 0 2px 6px rgba(91, 33, 182, 0.28); }
+    [data-baseweb="tab"][aria-selected="true"] p { color: #ffffff !important; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -206,10 +214,15 @@ def render_raw_recipe_builder(prefix: str) -> dict | None:
                     st.session_state["last_save_msg"] = f"✅ Сырьевой компонент «{new_ing_name.strip()}» успешно сохранён в базу данных!"
                     st.rerun()
 
-        custom_ings_list = [k for k in all_ings if k not in DEFAULT_INGREDIENTS]
+        custom_ings_list = [k for k in all_ings if k not in DEFAULT_INGREDIENTS and can_delete_record(ing_db[k], is_builtin=False)]
         if custom_ings_list:
-            with st.expander("🗑️ Удалить добавленный ранее сырьевой компонент из базы"):
-                del_ing_sel = st.selectbox("Выберите пользовательское сырьё", custom_ings_list, key=f"{prefix}_del_ing_s")
+            with st.expander("🗑️ Удалить добавленный сырьевой компонент (доступны только ваши или права Админа)"):
+                del_ing_sel = st.selectbox(
+                    "Выберите сырьё для удаления",
+                    custom_ings_list,
+                    format_func=lambda x: f"{x} [автор: {ing_db[x].get('created_by', 'superadmin')}]",
+                    key=f"{prefix}_del_ing_s",
+                )
                 if st.button("Удалить выбранное сырьё", key=f"{prefix}_del_ing_btn"):
                     if delete_ingredient_item(del_ing_sel):
                         st.session_state["last_save_msg"] = f"🗑️ Сырьевой компонент «{del_ing_sel}» удалён из базы."
@@ -268,16 +281,32 @@ def render_zcm_editor_rbac(prefix: str, title: str, default_idx: int) -> dict:
         selected_zcm_clean = p_sel.lstrip("⭐ ").strip()
 
         if "raw_recipe_key" in p_def:
+            rec_meta_full = saved_recs.get(p_def["raw_recipe_key"], {})
+            rec_owner = rec_meta_full.get("created_by", "superadmin")
+            rec_glob = rec_meta_full.get("is_global", True)
+            scope_lbl = "Общий эталон" if rec_glob else "Личный рецепт автора"
+            st.caption(f"👤 Автор: **{rec_owner}** • Статус: **{scope_lbl}**")
             if p_def.get("protein_breakdown_str"):
                 st.markdown(f"**Сырьевая основа белка (из базы):** {p_def['protein_breakdown_str']}")
             if p_def.get("fat_breakdown_str"):
                 st.markdown(f"**Сырьевая основа жира (из базы):** {p_def['fat_breakdown_str']}")
             if p_def.get("summary_notes"):
                 st.markdown(f"<div style='font-size:0.84rem; color:#1f2937; background:#f0fdf4; border-left:4px solid #16a34a; padding:8px; border-radius:6px; margin-bottom:8px;'>{p_def['summary_notes']}</div>", unsafe_allow_html=True)
-            if st.button(f"🗑️ Удалить рецептуру «{selected_zcm_clean}» из базы", key=f"{prefix}_del_rec_btn"):
-                if delete_zcm_recipe(p_def["raw_recipe_key"]):
-                    st.session_state["last_save_msg"] = f"🗑️ Рецептура ЗЦМ «{selected_zcm_clean}» удалена из базы."
-                    st.rerun()
+
+            act_c1, act_c2 = st.columns(2)
+            if can_delete_record(rec_meta_full, is_builtin=False):
+                if act_c1.button(f"🗑️ Удалить «{selected_zcm_clean}»", key=f"{prefix}_del_rec_btn", use_container_width=True):
+                    if delete_zcm_recipe(p_def["raw_recipe_key"]):
+                        st.session_state["last_save_msg"] = f"🗑️ Рецептура ЗЦМ «{selected_zcm_clean}» удалена из базы."
+                        st.rerun()
+            else:
+                act_c1.caption("🔒 Эталонный рецепт защищён от удаления")
+
+            if CURRENT_USER.get("role") == "superadmin" and not rec_glob:
+                if act_c2.button("⭐ Опубликовать для всех", key=f"{prefix}_pub_rec_btn", use_container_width=True):
+                    if publish_zcm_recipe(p_def["raw_recipe_key"]):
+                        st.session_state["last_save_msg"] = f"⭐ Рецепт «{selected_zcm_clean}» опубликован для всех пользователей!"
+                        st.rerun()
         is_manual = (p_sel == "Ручной ввод питательности ЗЦМ")
 
         if has_access("zcm_func_upload_label"):
