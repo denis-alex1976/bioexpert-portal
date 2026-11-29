@@ -148,21 +148,21 @@ st.markdown(
         font-weight: 700 !important;
     }
     [data-testid="stAppViewContainer"] [data-testid="stExpander"] summary {
-        background: linear-gradient(90deg, #ecfdf5 0%, #d1fae5 100%) !important;
-        border: 1px solid #6ee7b7 !important;
-        border-left: 5px solid #059669 !important;
+        background: linear-gradient(90deg, #f1f5f9 0%, #e2e8f0 100%) !important;
+        border: 1px solid #94a3b8 !important;
+        border-left: 5px solid #334155 !important;
         border-radius: 8px !important;
         padding: 10px 14px !important;
     }
     [data-testid="stAppViewContainer"] [data-testid="stExpander"] summary p {
-        color: #064e3b !important;
+        color: #1e293b !important;
         font-weight: 700 !important;
         font-size: 0.96rem !important;
     }
     /* Фиксированный заголовок активного модуля по центру верхней шапки в одну строку */
     .top-sticky-module-title {
         position: fixed;
-        top: 8px;
+        top: 14px;
         left: calc(50% + 140px);
         transform: translateX(-50%);
         z-index: 999991;
@@ -181,6 +181,31 @@ st.markdown(
         box-shadow: 0 3px 10px rgba(139, 0, 0, 0.16);
         pointer-events: none;
     }
+    /* Ровная сетка из 5 одинаковых светофорных KPI-плиток */
+    .kpi-grid-5 {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+        align-items: stretch;
+        margin: 10px 0 14px 0;
+    }
+    .kpi-card {
+        border-radius: 10px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 104px;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+        border: 1.5px solid #cbd5e1;
+        border-left-width: 6px;
+    }
+    .kpi-ok { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-color: #86efac; border-left-color: #16a34a; color: #14532d; }
+    .kpi-warn { background: linear-gradient(135deg, #fefce8 0%, #fef9c3 100%); border-color: #fde047; border-left-color: #ca8a04; color: #713f12; }
+    .kpi-bad { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); border-color: #fca5a5; border-left-color: #dc2626; color: #7f1d1d; }
+    .kpi-title { font-size: 0.80rem; font-weight: 700; opacity: 0.92; margin-bottom: 4px; min-height: 2.2em; line-height: 1.15; }
+    .kpi-val { font-size: 1.42rem; font-weight: 900; line-height: 1.15; margin-bottom: 5px; }
+    .kpi-sub { font-size: 0.77rem; font-weight: 600; opacity: 0.92; }
     .block-container {
         padding-top: 2.2rem !important;
     }
@@ -230,9 +255,59 @@ def _format_thousands_html(html_str: str) -> str:
         )
     return "".join(parts)
 
+ZCM_ABBREVIATIONS = {
+    "ЗЦМ": "заменитель цельного молока",
+    "СВ": "сухое вещество",
+    "ПСВ": "потребление сухого вещества (выпойка + стартер)",
+    "СП": "сырой протеин",
+    "ПП": "переваримый (усвояемый) протеин",
+    "ОЭ": "обменная энергия",
+    "с/с": "среднесуточный",
+    "ЖМ": "живая масса",
+    "НКТ": "нижняя критическая температура среды",
+    "СОМ": "сухое обезжиренное молоко",
+    "WPC": "концентрат сывороточных белков (Whey Protein Concentrate)",
+    "SPC": "концентрат соевого белка (Soy Protein Concentrate)",
+    "БРК": "болезни респираторного комплекса телят",
+    "ЖКТ": "желудочно-кишечный тракт",
+    "ЛЖК": "летучие жирные кислоты",
+    "НЭЖК": "неэстерифицированные жирные кислоты",
+    "ОЦК": "объём циркулирующей крови",
+    "Ht": "гематокрит",
+    "IgG": "иммуноглобулины класса G (колостральные антитела)",
+    "КМАФАнМ": "количество мезофильных аэробных и факультативно-анаэробных микроорганизмов",
+}
+
+_ABBR_PATTERN = _re_fmt.compile(
+    r"(?<![А-Яа-яЁёA-Za-z0-9_/*])(" + "|".join(_re_fmt.escape(k) for k in sorted(ZCM_ABBREVIATIONS.keys(), key=len, reverse=True)) + r")(?![А-Яа-яЁёA-Za-z0-9_*])"
+)
+
+def mark_abbreviations_html(html_str: str) -> str:
+    """Добавляет звёздочку (*) и всплывающую подсказку ко всем сокращениям в текстовых узлах HTML."""
+    parts = _re_fmt.split(r"(<[^>]+>)", html_str)
+    for idx_p in range(0, len(parts), 2):
+        parts[idx_p] = _ABBR_PATTERN.sub(
+            lambda m: f"<span title='{m.group(1)} — {ZCM_ABBREVIATIONS[m.group(1)]}' style='cursor:help;'>{m.group(1)}*</span>",
+            parts[idx_p],
+        )
+    return "".join(parts)
+
+def render_zcm_abbreviations_footer() -> None:
+    """Выводит внизу страницы полупрозрачным чёрным курсивом базу всех используемых сокращений."""
+    items_str = "; ".join(f"<b>{k}*</b> — {v}" for k, v in ZCM_ABBREVIATIONS.items())
+    st.markdown(
+        f"""
+        <div style="margin-top:26px; padding-top:12px; border-top:1px solid rgba(15, 23, 42, 0.16);
+                    color:rgba(15, 23, 42, 0.56); font-style:italic; font-size:0.81rem; line-height:1.45;">
+            <b>База сокращений, используемых в расчётах и таблицах:</b> {items_str}.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
 def render_centered_table(df: pd.DataFrame) -> None:
     raw_html = df.to_html(index=False, classes="bio-table", escape=False)
-    st.markdown(_format_thousands_html(raw_html), unsafe_allow_html=True)
+    st.markdown(mark_abbreviations_html(_format_thousands_html(raw_html)), unsafe_allow_html=True)
 
 def color_badge(text: str, status: str) -> str:
     styles = {
@@ -562,7 +637,7 @@ def render_starter_block(age_days: int) -> tuple[float, dict]:
             st.markdown(f"<div style='font-size:0.8rem; background:#f8fafc; padding:6px; border-radius:5px;'>{built_st['summary_notes']}</div>", unsafe_allow_html=True)
 
     src_st = built_st if built_st else st_def
-    starter_kg_day = st.number_input("Поедаемость стартера (кг/сут)", 0.0, 3.5, 0.20 if age_days > 10 else 0.0, 0.05)
+    starter_kg_day = st.number_input("Поедаемость стартера (кг/сут)", 0.0, 3.5, float(st.session_state.get("zcm_st_kg", 0.20 if age_days > 10 else 0.0)), 0.05, key="zcm_st_kg")
     rec_st = "0.05–0.15 кг" if age_days <= 14 else ("0.25–0.70 кг/сут" if age_days <= 35 else "1.0–2.5 кг/сут")
     hint_green(f"Норма поедаемости в {age_days} дн.: <b>{rec_st}</b> <i>(NASEM, 2021)</i>")
     st_cp = st.number_input("Протеин стартера (%)", 12.0, 30.0, float(src_st["cp_pct"]), 0.5)
@@ -681,26 +756,94 @@ def page_zcm():
         _sb_step[0] += 1
         return f"{_sb_step[0]}. {title}"
 
+    def _apply_zcm_scenario(sc_title: str, sc_desc: str, params: dict) -> None:
+        st.session_state.update(params)
+        st.session_state["_last_zcm_age"] = params["zcm_age"]
+        st.session_state["zcm_active_sc_title"] = sc_title
+        st.session_state["zcm_active_sc_desc"] = sc_desc
+        st.session_state.pop("zcm_opt_done", None)
+        st.session_state.pop("reason2", None)
+        st.rerun()
+
+    _h_keys = list(CALF_HEALTH_STATES.keys())
+    _h_diar = next((k for k in _h_keys if "диарея" in k.lower()), _h_keys[-1])
+    _h_adapt = next((k for k in _h_keys if "адаптац" in k.lower() or "реконвал" in k.lower()), _h_keys[min(1, len(_h_keys) - 1)])
+    _m_keys = list(MILK_GRADES.keys())
+    _m_low = next((k for k in _m_keys if "Несортовое" in k), _m_keys)
+
     with st.sidebar:
-        with st.expander(st.session_state.get("zcm_dom_salt", "") + "⚡ Быстрые сценарии в 1 клик", expanded=False):
-            sc1, sc2 = st.columns(2)
-            if sc1.button("🍼 Старт 7 дн.", use_container_width=True, key="pr_sc_7"):
-                st.session_state.update({"zcm_age": 7, "zcm_temp": 14, "zcm_adg": 700, "zcm_fday": 3, "zcm_vmeal": 2.0})
-            if sc2.button("🚨 Диарея", use_container_width=True, key="pr_sc_diar"):
-                st.session_state.update({"zcm_age": 12, "zcm_temp": 12, "zcm_adg": 550, "zcm_fday": 3, "zcm_vmeal": 1.75})
-            sc3, sc4 = st.columns(2)
-            if sc3.button("❄️ Мороз −10°C", use_container_width=True, key="pr_sc_cold"):
-                st.session_state.update({"zcm_age": 15, "zcm_temp": -10, "zcm_adg": 750, "zcm_fday": 3, "zcm_vmeal": 2.5})
-            if sc4.button("🌾 Отъём 50д", use_container_width=True, key="pr_sc_wean"):
-                st.session_state.update({"zcm_age": 50, "zcm_temp": 10, "zcm_adg": 900, "zcm_fday": 2, "zcm_vmeal": 2.25})
+        if has_access("zcm_block_quick_scenarios"):
+            with st.expander(st.session_state.get("zcm_dom_salt", "") + "⚡ Быстрые сценарии в 1 клик", expanded=False):
+                sc1, sc2 = st.columns(2)
+                if sc1.button("🟢 Старт 7 дн.", use_container_width=True, key="pr_sc_7"):
+                    _apply_zcm_scenario(
+                        "🟢 Старт 7 дн. (2 × 2.5 л)",
+                        "7 дн., ЖМ* 45.0 кг, +14 °C, 2-кратная выпойка по 2.5 л (5.0 л/сут), престартер 0.05 кг/сут.",
+                        {"zcm_age": 7, "zcm_bw_val": 45.0, "zcm_temp": 14, "zcm_adg": 700, "zcm_fday": 2, "zcm_vmeal": 2.5, "zcm_st_kg": 0.05, "zcm_hstate": _h_keys, "zcm_mgrade": _m_keys, "zcm_col_brix": 24.5, "zcm_col_vol": 3.5},
+                    )
+                if sc2.button("🟢 Отъём 50 дн.", use_container_width=True, key="pr_sc_wean"):
+                    _apply_zcm_scenario(
+                        "🟢 Подготовка к отъёму (50 дн.)",
+                        "50 дн., ЖМ* 73.0 кг, 2-кратная выпойка по 2.25 л, стартер 1.35 кг/сут — проверка готовности рубца.",
+                        {"zcm_age": 50, "zcm_bw_val": 73.0, "zcm_temp": 10, "zcm_adg": 900, "zcm_fday": 2, "zcm_vmeal": 2.25, "zcm_st_kg": 1.35, "zcm_hstate": _h_keys, "zcm_mgrade": _m_keys, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
+                    )
+                sc3, sc4 = st.columns(2)
+                if sc3.button("🔴 Диарея 12 дн.", use_container_width=True, key="pr_sc_diar"):
+                    _apply_zcm_scenario(
+                        "🔴 Острая диарея (12 дн.)",
+                        "12 дн., ЖМ* 46.5 кг, щадящая выпойка 3 × 1.75 л, стартер 0.0 кг, режим «Диарея».",
+                        {"zcm_age": 12, "zcm_bw_val": 46.5, "zcm_temp": 12, "zcm_adg": 550, "zcm_fday": 3, "zcm_vmeal": 1.75, "zcm_st_kg": 0.0, "zcm_hstate": _h_diar, "zcm_mgrade": _m_keys, "zcm_col_brix": 21.0, "zcm_col_vol": 3.0},
+                    )
+                if sc4.button("🟡 Мороз −10°C", use_container_width=True, key="pr_sc_cold"):
+                    _apply_zcm_scenario(
+                        "🟡 Холодовой стресс (−10 °C)",
+                        "15 дн., ЖМ* 49.5 кг, −10 °C в телятнике (ниже НКТ* +15 °C), 3 × 2.5 л, стартер 0.25 кг.",
+                        {"zcm_age": 15, "zcm_bw_val": 49.5, "zcm_temp": -10, "zcm_adg": 750, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.25, "zcm_hstate": _h_keys, "zcm_mgrade": _m_keys, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
+                    )
+                sc5, sc6 = st.columns(2)
+                if sc5.button("🟡 Иммун. яма", use_container_width=True, key="pr_sc_imm"):
+                    _apply_zcm_scenario(
+                        "🟡 Иммунная яма (21 дн., слаб. молозиво)",
+                        "21 дн. (фаза распада IgG*), молозиво 19.5% Brix / 2.5 л, 3 × 2.5 л, стартер 0.35 кг.",
+                        {"zcm_age": 21, "zcm_bw_val": 53.0, "zcm_temp": 10, "zcm_adg": 750, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.35, "zcm_hstate": _h_adapt, "zcm_mgrade": _m_keys, "zcm_col_brix": 19.5, "zcm_col_vol": 2.5},
+                    )
+                if sc6.button("🔴 Перепой 2×4.5л", use_container_width=True, key="pr_sc_over"):
+                    _apply_zcm_scenario(
+                        "🔴 Аудит ошибки: перепой 2 × 4.5 л",
+                        "18 дн., ЖМ* 51.0 кг, 2 выпойки по 4.5 л (превышение лимита сычуга 8.5% ЖМ* → риск заброса в рубец).",
+                        {"zcm_age": 18, "zcm_bw_val": 51.0, "zcm_temp": 12, "zcm_adg": 800, "zcm_fday": 2, "zcm_vmeal": 4.5, "zcm_st_kg": 0.15, "zcm_hstate": _h_keys, "zcm_mgrade": _m_low, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
+                    )
+                if st.button("🔄 Сбросить сценарий (эталон 14 дн.)", use_container_width=True, key="pr_sc_reset"):
+                    st.session_state.update({"zcm_age": 14, "_last_zcm_age": 14, "zcm_bw_val": 49.2, "zcm_temp": 12, "zcm_adg": 800, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.20, "zcm_hstate": _h_keys, "zcm_mgrade": _m_keys, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5})
+                    st.session_state.pop("zcm_active_sc_title", None)
+                    st.session_state.pop("zcm_active_sc_desc", None)
+                    st.session_state.pop("zcm_opt_done", None)
+                    st.rerun()
+
+                if "zcm_active_sc_title" in st.session_state:
+                    st.markdown(
+                        f"<div style='color:#1b7e34; font-style:italic; font-size:0.81rem; margin-top:6px; line-height:1.35;'>"
+                        f"✔ <b>Активен сценарий «{st.session_state['zcm_active_sc_title']}»:</b> {st.session_state['zcm_active_sc_desc']}<br/>"
+                        f"🟢 <i>Физиологические этапы;</i> 🟡🔴 <i>полевые риски и аудит ошибок. Любые поля ниже можно менять вручную.</i></div>",
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    st.markdown(
+                        "<div style='color:#1b7e34; font-style:italic; font-size:0.81rem; margin-top:6px; line-height:1.35;'>"
+                        "✔ <i>🟢 Физиологические этапы; 🟡🔴 полевые риски и аудит ошибок. Нажмите кнопку для автонастройки телёнка и подбора кормов из базы.</i></div>",
+                        unsafe_allow_html=True,
+                    )
 
         with st.expander(st.session_state.get("zcm_dom_salt", "") + next_sb("Телёнок и состояние"), expanded=False):
             age_days = st.slider("Возраст телёнка (дней)", 1, 90, st.session_state.get("zcm_age", 14), key="zcm_age")
             ref_bw = round(lin2020_ref_bw(age_days), 1)
-            bw_kg = st.number_input("Живая масса (кг)", 25.0, 180.0, ref_bw, 0.5)
+            if st.session_state.get("_last_zcm_age") != age_days:
+                st.session_state["_last_zcm_age"] = age_days
+                st.session_state["zcm_bw_val"] = ref_bw
+            bw_kg = st.number_input("Живая масса (кг)", 25.0, 180.0, float(st.session_state.get("zcm_bw_val", ref_bw)), 0.5, key="zcm_bw_val")
             hint_green(f"Эталон в {age_days} дн.: <b>{ref_bw} кг</b> <i>(Lin et al., 2020 — s006)</i>")
 
-            health_state = st.selectbox("Физиологическое состояние телёнка", list(CALF_HEALTH_STATES.keys()))
+            health_state = st.selectbox("Физиологическое состояние телёнка", _h_keys, key="zcm_hstate")
             h_meta = CALF_HEALTH_STATES[health_state]
             hint_green(f"Лимит осмоляльности: <b>≤ {h_meta['max_osm']:.0f} мОсм/кг</b>. {h_meta['note']}")
 
@@ -720,7 +863,7 @@ def page_zcm():
         if has_access("zcm_block_milk_base"):
           with st.expander(st.session_state.get("zcm_dom_salt", "") + next_sb("Основа выпойки (Молоко)"), expanded=False):
             if has_access("zcm_func_milk_grade"):
-                milk_grade_name = st.selectbox("Сорт / категория молока", list(MILK_GRADES.keys()))
+                milk_grade_name = st.selectbox("Сорт / категория молока", _m_keys, key="zcm_mgrade")
                 m_grade = MILK_GRADES[milk_grade_name]
                 milk_fat, milk_prot, milk_lact = float(m_grade["fat_pct"]), float(m_grade["protein_pct"]), float(m_grade["lactose_pct"])
                 milk_dm = round(milk_fat + milk_prot + milk_lact + m_grade["ash_pct"], 2)
@@ -850,11 +993,102 @@ def page_zcm():
     r1 = evaluate_zcm_ration(age_days, bw_kg, temp_c, target_adg, milk_cfg, zcm1_cfg, float(dose1_g), starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state)
     r2 = evaluate_zcm_ration(age_days, bw_kg, temp_c, target_adg, milk_cfg, zcm2_cfg, float(dose2_g), starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state) if (has_compare and zcm2_cfg) else None
 
-    kpi1, kpi2, kpi3, kpi4 = st.columns(4)
-    kpi1.metric("🎯 Прогноз с/с привеса", f"{fmt_num(r1['pred_adg_g'], 0)} г/сут", f"Цель: {fmt_num(target_adg, 0)} г/сут")
-    kpi2.metric("🛡️ Риск диареи", f"{fmt_num(r1['diarrhea_risk_pct'], 1)}%", f"Сохранность: {fmt_num(r1['expected_herd_survival_pct'], 1)}%")
-    kpi3.metric("🧪 СВ и осмоляльность", f"{fmt_num(r1['mix_dm_pct'], 2)}% СВ", f"{fmt_num(r1['osmolality'], 1)} мОсм/кг")
-    kpi4.metric("💰 Себестоимость привеса", f"{fmt_num(r1['cost_per_kg_gain'], 2)} BYN/кг", f"Кормодень: {fmt_num(r1['total_cost_day'], 2)} BYN")
+    adg_ratio = r1["pred_adg_g"] / max(1.0, float(target_adg))
+    c_adg = "kpi-ok" if adg_ratio >= 0.97 else ("kpi-warn" if adg_ratio >= 0.85 else "kpi-bad")
+    c_diar = "kpi-ok" if r1["diarrhea_risk_pct"] <= 15.0 else ("kpi-warn" if r1["diarrhea_risk_pct"] <= 30.0 else "kpi-bad")
+    c_osm = "kpi-ok" if (13.5 <= r1["mix_dm_pct"] <= r1["max_safe_dm_pct"] and 280.0 <= r1["osmolality"] <= r1["max_safe_osm"]) else ("kpi-bad" if (r1["mix_dm_pct"] > r1["max_safe_dm_pct"] + 0.4 or r1["osmolality"] > r1["crit_osm"] or r1["osmolality"] < 280.0) else "kpi-warn")
+    c_cost = "kpi-ok" if r1["cost_per_kg_gain"] <= r1["ctrl_cost_per_kg_gain"] else ("kpi-warn" if r1["cost_per_kg_gain"] <= r1["ctrl_cost_per_kg_gain"] * 1.12 else "kpi-bad")
+    eff_byn = r1["total_combined_effect_byn"]
+    c_eff = "kpi-ok" if eff_byn >= 0 else ("kpi-warn" if eff_byn >= -250 else "kpi-bad")
+
+    st.markdown(
+        f"""
+        <div class="kpi-grid-5">
+            <div class="kpi-card {c_adg}">
+                <div class="kpi-title">🎯 Прогноз с/с* привеса<br/>&nbsp;</div>
+                <div class="kpi-val">{fmt_num(r1['pred_adg_g'], 0)} г/сут</div>
+                <div class="kpi-sub">Цель: {fmt_num(target_adg, 0)} г/сут ({adg_ratio*100:.0f}%)</div>
+            </div>
+            <div class="kpi-card {c_diar}">
+                <div class="kpi-title">🛡️ Риск диареи<br/>и энтерита</div>
+                <div class="kpi-val">{fmt_num(r1['diarrhea_risk_pct'], 1)}%</div>
+                <div class="kpi-sub">Сохранность: {fmt_num(r1['expected_herd_survival_pct'], 1)}%</div>
+            </div>
+            <div class="kpi-card {c_osm}">
+                <div class="kpi-title">🧪 СВ* и осмоляльность<br/>смеси</div>
+                <div class="kpi-val">{fmt_num(r1['mix_dm_pct'], 2)}% СВ*</div>
+                <div class="kpi-sub">{fmt_num(r1['osmolality'], 1)} мОсм/кг (до {r1['max_safe_osm']:.0f})</div>
+            </div>
+            <div class="kpi-card {c_cost}">
+                <div class="kpi-title">💰 Себестоимость<br/>1 кг привеса</div>
+                <div class="kpi-val">{fmt_num(r1['cost_per_kg_gain'], 2)} BYN/кг</div>
+                <div class="kpi-sub">Кормодень: {fmt_num(r1['total_cost_day'], 2)} BYN/гол</div>
+            </div>
+            <div class="kpi-card {c_eff}">
+                <div class="kpi-title">📈 Эффект группы<br/>({fmt_num(n_calves, 0)} гол.)</div>
+                <div class="kpi-val">{fmt_num(eff_byn, 0)} BYN</div>
+                <div class="kpi-sub">За период {period_days} дн.</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if "zcm_active_sc_title" in st.session_state:
+        _all_zcm_pool = {k: v for k, v in ZCM_BASE_PRESETS.items() if k != "Ручной ввод питательности ЗЦМ"}
+        for _rk, _rv in load_saved_recipes().items():
+            _all_zcm_pool[f"⭐ {_rk.lstrip('⭐ ').strip()}"] = {**_rv, "price_byn_kg": _rv.get("price", 6.4), "custom_dig_1_14": _rv["dig_1_14"], "custom_dig_15_30": _rv["dig_15_30"], "custom_dig_31_plus": _rv["dig_31_plus"], "custom_osm_factor": _rv["osm_factor"]}
+        _best_z_name, _best_z_dose, _best_z_score, _best_z_eval = None, 0, -1e9, None
+        for _zn, _zc in _all_zcm_pool.items():
+            _z_in = {**_zc, "name": _zn, "price_byn_kg": _zc.get("price_byn_kg", _zc.get("price", 6.5))}
+            _og, _, _ = optimize_zcm_addition(age_days, bw_kg, temp_c, target_adg, milk_cfg, _z_in, starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state)
+            _ev = evaluate_zcm_ration(age_days, bw_kg, temp_c, target_adg, milk_cfg, _z_in, float(_og), starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state)
+            _sc_val = (_ev["pred_adg_g"] / max(1.0, target_adg)) * 100.0 - _ev["diarrhea_risk_pct"] * 2.2 - max(0.0, 90.0 - _ev["dig_cp_pct"]) * 2.5
+            if _sc_val > _best_z_score:
+                _best_z_score, _best_z_name, _best_z_dose, _best_z_eval = _sc_val, _zn, _og, _ev
+
+        _all_st_pool = {**STARTER_PRESETS, **{f"⭐ {k.lstrip('⭐ ').strip()}": v for k, v in load_saved_starters().items()}}
+        _best_st_name = max(_all_st_pool.keys(), key=lambda k: _all_st_pool[k]["cp_pct"] + _all_st_pool[k]["me_mj_kg"] - (_all_st_pool[k].get("dig_age_shift", 3) if age_days <= 21 else 0))
+        _rec_st_dose = 0.0 if "диарея" in health_state.lower() else (0.10 if age_days <= 14 else (0.45 if age_days <= 30 else 1.45))
+
+        _all_el_pool = {k: v for k, v in {**ELECTROLYTE_PRESETS, **load_saved_electrolytes()}.items() if k != "Не добавлять электролит"}
+        _best_el_name = next(iter(_all_el_pool.keys()), "Изотонический электролит")
+        _eq_b = elec_grams_to_mmol_100g(_all_el_pool[_best_el_name]) if _all_el_pool else {"total_mosm_100g": 1500.0}
+        _best_el_g = round((340.0 / max(1.0, _eq_b["total_mosm_100g"])) * 100.0, 1)
+
+        _has_valid_zcm = (_best_z_eval is not None and _best_z_eval["diarrhea_risk_pct"] <= 22.0 and _best_z_eval["dig_cp_pct"] >= 86.0)
+        _zcm_rec_line = (
+            f"<b>🥛 ЗЦМ* из базы:</b> «{_best_z_name}» — норма ввода <b>{_best_z_dose} г/л</b> (прогноз привеса {fmt_num(_best_z_eval['pred_adg_g'], 0)} г/сут, риск диареи {_best_z_eval['diarrhea_risk_pct']}%, СВ* {_best_z_eval['mix_dm_pct']}%)."
+            if _has_valid_zcm else
+            f"<b>⚠️ ЗЦМ* в базе не найден для безопасного покрытия:</b> текущий лучший «{_best_z_name}» даёт риск {_best_z_eval['diarrhea_risk_pct']}% / переваримость {_best_z_eval['dig_cp_pct']}%. "
+            f"<b>Требуется ввести/закупить:</b> ЗЦМ* 100% молочный (СОМ* + WPC*), СП* 23–25%, жир 18–20% (кокосовое/молочное масло), клетчатка ≤ 0.5%, ввод 45–55 г/л."
+        )
+        _milk_rec_line = (
+            "<b>🍶 Молоко-основа:</b> только Сорт Экстра / Высший (или пастеризованное при 60 °C 60 мин), кратность <b>"
+            f"{3 if age_days <= 21 or 'диарея' in health_state.lower() else 2} раз/сут × {min(round(bw_kg * 0.08, 2), 2.5)} л</b>."
+        )
+        _st_rec_line = (
+            f"<b>🌾 Стартер из базы:</b> «{_best_st_name}» ({_all_st_pool[_best_st_name]['cp_pct']}% СП*, {_all_st_pool[_best_st_name]['me_mj_kg']} МДж/кг) — <b>{_rec_st_dose:.2f} кг/сут</b>"
+            + (" (на период острой диареи исключить до стабилизации стула)." if _rec_st_dose == 0 else " + постоянный доступ к чистой воде.")
+        )
+        _el_rec_line = (
+            f"<b>💧 Электролит из базы:</b> «{_best_el_name}» — <b>{_best_el_g} г/л</b> в <b>1.5–2.0 л отдельной тёплой воды (+38 °C)</b> через 2 ч после молока"
+            + (" (обязательно при диарее / стрессе)." if ("диарея" in health_state.lower() or temp_c < 0 or age_days <= 25) else " (профилактически при смене корма / жаре).")
+        )
+        st.markdown(
+            f"""
+            <div class="rec-callout" style="margin-bottom:12px;">
+                <b>📋 Рекомендации по подбору кормов из базы под сценарий «{st.session_state['zcm_active_sc_title']}»:</b>
+                <ul style="margin-top:6px; margin-bottom:0;">
+                    <li>{_zcm_rec_line}</li>
+                    <li>{_milk_rec_line}</li>
+                    <li>{_st_rec_line}</li>
+                    <li>{_el_rec_line}</li>
+                </ul>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     def status_pct(pct: float, is_protein: bool = False, dig_cp: float = 95.0) -> str:
         if pct < 95.0:
@@ -1544,6 +1778,8 @@ def page_zcm():
                 {"Орган / Система (Источник)": "10. Иммунный статус («иммунная яма»)", "Расчётный показатель": f"Возраст {age_days} дн. ({'фаза спада IgG' if 14 <= age_days <= 35 else 'стабильная фаза'})", "Практический вывод для принятия решений": "С 14-го по 35-й день материнские колостральные антитела истощаются, а собственный иммунитет ещё формируется — критически важны стабильность рецептуры ЗЦМ и гигиена выпойки."},
             ])
             render_centered_table(phys_passport)
+
+    render_zcm_abbreviations_footer()
 
 REGULATORS_PBPK = {"ЕАЭС (ТР ТС 021/2011)": "EAEU", "Евросоюз (EU 37/2010)": "EU", "Codex Alimentarius": "CODEX", "США (FDA 21 CFR 556)": "USA", "Консервативный порог 0.01 ppm": "DEFAULT"}
 ROUTES_PBPK = {"в/м (внутримышечно)": "IM", "п/к (подкожно)": "SC", "внутрь (п/о)": "PO", "в/в (внутривенно)": "IV"}
