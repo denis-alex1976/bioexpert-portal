@@ -147,6 +147,34 @@ st.markdown(
         color: #1e3a8a !important;
         font-weight: 700 !important;
     }
+    /* Кнопка сброса сценария (вне колонок) — строго по центру (только stBaseButton-secondary, не затрагивая selectbox!) */
+    [data-testid="stSidebar"] [data-testid="stExpander"] button[data-testid="baseButton-secondary"],
+    [data-testid="stSidebar"] [data-testid="stExpander"] button[data-testid="stBaseButton-secondary"] {
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        text-align: center !important;
+        width: 100% !important;
+    }
+    /* Все 12 кнопок сценариев внутри 2-колоночной сетки — строго по левому краю */
+    [data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stHorizontalBlock"] button[data-testid="baseButton-secondary"],
+    [data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stHorizontalBlock"] button[data-testid="stBaseButton-secondary"] {
+        justify-content: flex-start !important;
+        text-align: left !important;
+        padding-left: 10px !important;
+        padding-right: 8px !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stHorizontalBlock"] button[data-testid="baseButton-secondary"] > div,
+    [data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stHorizontalBlock"] button[data-testid="stBaseButton-secondary"] > div,
+    [data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stHorizontalBlock"] button[data-testid="baseButton-secondary"] p,
+    [data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stHorizontalBlock"] button[data-testid="stBaseButton-secondary"] p {
+        display: flex !important;
+        justify-content: flex-start !important;
+        text-align: left !important;
+        width: 100% !important;
+        margin: 0 !important;
+        white-space: nowrap !important;
+    }
     [data-testid="stAppViewContainer"] [data-testid="stExpander"] summary {
         background: linear-gradient(90deg, #f1f5f9 0%, #e2e8f0 100%) !important;
         border: 1px solid #94a3b8 !important;
@@ -317,9 +345,26 @@ def color_badge(text: str, status: str) -> str:
     }
     return f"<span style='{styles.get(status, '')}'>{text}</span>"
 
+def nbsp_units(text: str) -> str:
+    """Адаптивно группирует текст по смысловым фразам (до запятой/точки/скобок) с учётом реальной ширины контейнера."""
+    clean = text.replace("<br/>", " ").replace("<br>", " ")
+    clean = clean.replace(" × ", "\u00a0×\u00a0").replace(" / ", "\u00a0/\u00a0")
+    clean = clean.replace("≤ ", "≤\u00a0").replace("≥ ", "≥\u00a0")
+    clean = _re_fmt.sub(
+        r"([≤≥]?\s*\d+(?:[.,–-]\d+)?)\s*(л/сут|кг/сут|г/сут|г/л|л|г|кг|мл|мг|дн\.|сут|ч|мес\.|гол\.|°C|мОсм/кг|мОсм|BYN|%|Brix|ЖМ\*?|СВ\*?|ОЭ\*?|СП\*?)",
+        lambda m: "<span style='white-space:nowrap;'>" + m.group(1).replace(" ", "\u00a0") + "\u00a0" + m.group(2) + "</span>",
+        clean,
+    )
+    clean = _re_fmt.sub(
+        r"\(([^()]{1,42})\)",
+        lambda m: "<span style='white-space:nowrap;'>(" + m.group(1).replace(" ", "\u00a0") + ")</span>",
+        clean,
+    )
+    return clean
+
 def hint_green(text: str) -> None:
     st.markdown(
-        f"<div style='color:#1b7e34; font-size:0.84rem; margin-top:-0.45rem; margin-bottom:0.6rem; line-height:1.35;'>✔ {text}</div>",
+        f"<div style='color:#1b7e34; font-size:0.84rem; margin-top:-0.45rem; margin-bottom:0.6rem; line-height:1.35;'>✔ {nbsp_units(text)}</div>",
         unsafe_allow_html=True,
     )
 
@@ -761,76 +806,131 @@ def page_zcm():
         st.session_state["_last_zcm_age"] = params["zcm_age"]
         st.session_state["zcm_active_sc_title"] = sc_title
         st.session_state["zcm_active_sc_desc"] = sc_desc
-        st.session_state.pop("zcm_opt_done", None)
+        if "zcm_opt_done" not in params:
+            st.session_state.pop("zcm_opt_done", None)
         st.session_state.pop("reason2", None)
         st.rerun()
 
-    _h_keys = list(CALF_HEALTH_STATES.keys())
+    _h_keys = [k for k in CALF_HEALTH_STATES.keys() if str(k).strip()]
+    _h_norm = next(iter(_h_keys))
     _h_diar = next((k for k in _h_keys if "диарея" in k.lower()), _h_keys[-1])
     _h_adapt = next((k for k in _h_keys if "адаптац" in k.lower() or "реконвал" in k.lower()), _h_keys[min(1, len(_h_keys) - 1)])
     _m_keys = list(MILK_GRADES.keys())
-    _m_low = next((k for k in _m_keys if "Несортовое" in k), _m_keys)
+    _m_norm = next(iter(_m_keys))
+    _m_low = next((k for k in _m_keys if "Несортовое" in k), _m_keys[-2])
+    if not isinstance(st.session_state.get("zcm_hstate"), str) or st.session_state.get("zcm_hstate") not in _h_keys:
+        st.session_state["zcm_hstate"] = _h_norm
+    if not isinstance(st.session_state.get("zcm_mgrade"), str) or st.session_state.get("zcm_mgrade") not in _m_keys:
+        st.session_state["zcm_mgrade"] = _m_norm
 
     with st.sidebar:
         if has_access("zcm_block_quick_scenarios"):
+            _m_mast = next((k for k in _m_keys if "мастит" in k.lower()), _m_low)
             with st.expander(st.session_state.get("zcm_dom_salt", "") + "⚡ Быстрые сценарии в 1 клик", expanded=False):
                 sc1, sc2 = st.columns(2)
                 if sc1.button("🟢 Старт 7 дн.", use_container_width=True, key="pr_sc_7"):
                     _apply_zcm_scenario(
                         "🟢 Старт 7 дн. (2 × 2.5 л)",
                         "7 дн., ЖМ* 45.0 кг, +14 °C, 2-кратная выпойка по 2.5 л (5.0 л/сут), престартер 0.05 кг/сут.",
-                        {"zcm_age": 7, "zcm_bw_val": 45.0, "zcm_temp": 14, "zcm_adg": 700, "zcm_fday": 2, "zcm_vmeal": 2.5, "zcm_st_kg": 0.05, "zcm_hstate": _h_keys, "zcm_mgrade": _m_keys, "zcm_col_brix": 24.5, "zcm_col_vol": 3.5},
+                        {"zcm_age": 7, "zcm_bw_val": 45.0, "zcm_temp": 14, "zcm_adg": 700, "zcm_fday": 2, "zcm_vmeal": 2.5, "zcm_st_kg": 0.05, "zcm_hstate": _h_norm, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.5, "zcm_col_vol": 3.5},
                     )
-                if sc2.button("🟢 Отъём 50 дн.", use_container_width=True, key="pr_sc_wean"):
+                if sc2.button("🟢 Рост 28 дн.", use_container_width=True, key="pr_sc_28"):
                     _apply_zcm_scenario(
-                        "🟢 Подготовка к отъёму (50 дн.)",
-                        "50 дн., ЖМ* 73.0 кг, 2-кратная выпойка по 2.25 л, стартер 1.35 кг/сут — проверка готовности рубца.",
-                        {"zcm_age": 50, "zcm_bw_val": 73.0, "zcm_temp": 10, "zcm_adg": 900, "zcm_fday": 2, "zcm_vmeal": 2.25, "zcm_st_kg": 1.35, "zcm_hstate": _h_keys, "zcm_mgrade": _m_keys, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
+                        "🟢 Интенсивный рост (28 дн.)",
+                        "28 дн., ЖМ* 58.0 кг, +12 °C, 3-кратная выпойка по 2.5 л (7.5 л/сут), стартер 0.45 кг/сут, цель 900 г/сут.",
+                        {"zcm_age": 28, "zcm_bw_val": 58.0, "zcm_temp": 12, "zcm_adg": 900, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.45, "zcm_hstate": _h_norm, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
                     )
                 sc3, sc4 = st.columns(2)
-                if sc3.button("🔴 Диарея 12 дн.", use_container_width=True, key="pr_sc_diar"):
+                if sc3.button("🟢 Отъём 50 дн.", use_container_width=True, key="pr_sc_wean"):
                     _apply_zcm_scenario(
-                        "🔴 Острая диарея (12 дн.)",
-                        "12 дн., ЖМ* 46.5 кг, щадящая выпойка 3 × 1.75 л, стартер 0.0 кг, режим «Диарея».",
-                        {"zcm_age": 12, "zcm_bw_val": 46.5, "zcm_temp": 12, "zcm_adg": 550, "zcm_fday": 3, "zcm_vmeal": 1.75, "zcm_st_kg": 0.0, "zcm_hstate": _h_diar, "zcm_mgrade": _m_keys, "zcm_col_brix": 21.0, "zcm_col_vol": 3.0},
+                        "🟢 Подготовка к отъёму (50 дн.)",
+                        "50 дн., ЖМ* 73.0 кг, +10 °C, 2-кратная выпойка по 2.25 л, стартер 1.35 кг/сут — проверка готовности рубца.",
+                        {"zcm_age": 50, "zcm_bw_val": 73.0, "zcm_temp": 10, "zcm_adg": 900, "zcm_fday": 2, "zcm_vmeal": 2.25, "zcm_st_kg": 1.35, "zcm_hstate": _h_norm, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
                     )
                 if sc4.button("🟡 Мороз −10°C", use_container_width=True, key="pr_sc_cold"):
                     _apply_zcm_scenario(
                         "🟡 Холодовой стресс (−10 °C)",
-                        "15 дн., ЖМ* 49.5 кг, −10 °C в телятнике (ниже НКТ* +15 °C), 3 × 2.5 л, стартер 0.25 кг.",
-                        {"zcm_age": 15, "zcm_bw_val": 49.5, "zcm_temp": -10, "zcm_adg": 750, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.25, "zcm_hstate": _h_keys, "zcm_mgrade": _m_keys, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
+                        "15 дн., ЖМ* 49.5 кг, −10 °C в телятнике (ниже НКТ* +15 °C), 3 × 2.5 л, стартер 0.25 кг/сут.",
+                        {"zcm_age": 15, "zcm_bw_val": 49.5, "zcm_temp": -10, "zcm_adg": 750, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.25, "zcm_hstate": _h_norm, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
                     )
                 sc5, sc6 = st.columns(2)
-                if sc5.button("🟡 Иммун. яма", use_container_width=True, key="pr_sc_imm"):
+                if sc5.button("🟡 Жара +28°C", use_container_width=True, key="pr_sc_heat"):
+                    _apply_zcm_scenario(
+                        "🟡 Летний тепловой стресс (+28 °C)",
+                        "22 дн., ЖМ* 54.0 кг, +28 °C в телятнике, 3 × 2.5 л, стартер 0.35 кг/сут — потеря влаги и потребность в воде.",
+                        {"zcm_age": 22, "zcm_bw_val": 54.0, "zcm_temp": 28, "zcm_adg": 800, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.35, "zcm_hstate": _h_norm, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
+                    )
+                if sc6.button("🟡 Иммун. яма", use_container_width=True, key="pr_sc_imm"):
                     _apply_zcm_scenario(
                         "🟡 Иммунная яма (21 дн., слаб. молозиво)",
-                        "21 дн. (фаза распада IgG*), молозиво 19.5% Brix / 2.5 л, 3 × 2.5 л, стартер 0.35 кг.",
-                        {"zcm_age": 21, "zcm_bw_val": 53.0, "zcm_temp": 10, "zcm_adg": 750, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.35, "zcm_hstate": _h_adapt, "zcm_mgrade": _m_keys, "zcm_col_brix": 19.5, "zcm_col_vol": 2.5},
+                        "21 дн. (фаза распада IgG*), молозиво 19.5% Brix / 2.5 л, 3 × 2.5 л, стартер 0.35 кг/сут — защита от БРК*.",
+                        {"zcm_age": 21, "zcm_bw_val": 53.0, "zcm_temp": 10, "zcm_adg": 750, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.35, "zcm_hstate": _h_adapt, "zcm_mgrade": _m_norm, "zcm_col_brix": 19.5, "zcm_col_vol": 2.5},
                     )
-                if sc6.button("🔴 Перепой 2×4.5л", use_container_width=True, key="pr_sc_over"):
+                sc7, sc8 = st.columns(2)
+                if sc7.button("🔴 Недокорм 2×2л", use_container_width=True, key="pr_sc_under"):
+                    _apply_zcm_scenario(
+                        "🔴 Недокорм (2-кратная выпойка по 2.0 л)",
+                        "14 дн., ЖМ* 49.0 кг, 2 × 2.0 л (4.0 л/сут), острый дефицит ОЭ* и протеина, падение привесов (< 350 г/сут).",
+                        {"zcm_age": 14, "zcm_bw_val": 49.0, "zcm_temp": 12, "zcm_adg": 800, "zcm_fday": 2, "zcm_vmeal": 2.0, "zcm_st_kg": 0.10, "zcm_hstate": _h_norm, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5, "opt1_g": 0, "zcm_opt_done": True},
+                    )
+                if sc8.button("🔴 Перепой 2×4.5л", use_container_width=True, key="pr_sc_over"):
                     _apply_zcm_scenario(
                         "🔴 Аудит ошибки: перепой 2 × 4.5 л",
-                        "18 дн., ЖМ* 51.0 кг, 2 выпойки по 4.5 л (превышение лимита сычуга 8.5% ЖМ* → риск заброса в рубец).",
-                        {"zcm_age": 18, "zcm_bw_val": 51.0, "zcm_temp": 12, "zcm_adg": 800, "zcm_fday": 2, "zcm_vmeal": 4.5, "zcm_st_kg": 0.15, "zcm_hstate": _h_keys, "zcm_mgrade": _m_low, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
+                        "18 дн., ЖМ* 51.0 кг, 2 выпойки по 4.5 л (превышение лимита сычуга 8.5% ЖМ*) → заброс молока в рубец.",
+                        {"zcm_age": 18, "zcm_bw_val": 51.0, "zcm_temp": 12, "zcm_adg": 800, "zcm_fday": 2, "zcm_vmeal": 4.5, "zcm_st_kg": 0.15, "zcm_hstate": _h_norm, "zcm_mgrade": _m_low, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
+                    )
+                sc9, sc10 = st.columns(2)
+                if sc9.button("🔴 Диарея 12 дн.", use_container_width=True, key="pr_sc_diar"):
+                    _apply_zcm_scenario(
+                        "🔴 Острая диарея (12 дн.)",
+                        "12 дн., ЖМ* 46.5 кг, щадящая выпойка 3 × 1.75 л, стартер 0.0 кг/сут, режим «Диарея».",
+                        {"zcm_age": 12, "zcm_bw_val": 46.5, "zcm_temp": 12, "zcm_adg": 550, "zcm_fday": 3, "zcm_vmeal": 1.75, "zcm_st_kg": 0.0, "zcm_hstate": _h_diar, "zcm_mgrade": _m_norm, "zcm_col_brix": 21.0, "zcm_col_vol": 3.0},
+                    )
+                if sc10.button("🔴 Мастит. молоко", use_container_width=True, key="pr_sc_mast"):
+                    _apply_zcm_scenario(
+                        "🔴 Выпойка маститным молоком (16 дн.)",
+                        "16 дн., ЖМ* 50.0 кг, выпойка молоком маститных коров (3 × 2.5 л) — высокий риск энтеротоксикоза и остатков АДВ.",
+                        {"zcm_age": 16, "zcm_bw_val": 50.0, "zcm_temp": 12, "zcm_adg": 750, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.20, "zcm_hstate": _h_adapt, "zcm_mgrade": _m_mast, "zcm_col_brix": 23.0, "zcm_col_vol": 3.5},
+                    )
+                sc11, sc12 = st.columns(2)
+                if sc11.button("🔴 Ранний отъём 35д", use_container_width=True, key="pr_sc_earl"):
+                    _apply_zcm_scenario(
+                        "🔴 Аудит ошибки: ранний отъём в 35 дн.",
+                        "35 дн., ЖМ* 61.0 кг, резкое сокращение выпойки (2 × 1.5 л) при поедании стартера всего 0.40 кг/сут (< 1.5 кг).",
+                        {"zcm_age": 35, "zcm_bw_val": 61.0, "zcm_temp": 12, "zcm_adg": 850, "zcm_fday": 2, "zcm_vmeal": 1.5, "zcm_st_kg": 0.40, "zcm_hstate": _h_norm, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5},
+                    )
+                if sc12.button("🔴 Дефицит воды", use_container_width=True, key="pr_sc_wat"):
+                    _apply_zcm_scenario(
+                        "🔴 Дефицит воды и осмоляльность (> 480 мОсм/кг)",
+                        "14 дн., ЖМ* 49.0 кг, густая смесь (3 × 2.5 л, 85 г/л ЗЦМ*) без свободной воды — риск гипертонической диареи и нужда в водном электролите.",
+                        {"zcm_age": 14, "zcm_bw_val": 49.0, "zcm_temp": 15, "zcm_adg": 800, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.20, "zcm_hstate": _h_adapt, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5, "opt1_g": 85, "zcm_opt_done": True},
                     )
                 if st.button("🔄 Сбросить сценарий (эталон 14 дн.)", use_container_width=True, key="pr_sc_reset"):
-                    st.session_state.update({"zcm_age": 14, "_last_zcm_age": 14, "zcm_bw_val": 49.2, "zcm_temp": 12, "zcm_adg": 800, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.20, "zcm_hstate": _h_keys, "zcm_mgrade": _m_keys, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5})
+                    st.session_state.update({"zcm_age": 14, "_last_zcm_age": 14, "zcm_bw_val": 49.2, "zcm_temp": 12, "zcm_adg": 800, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.20, "zcm_hstate": _h_norm, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5})
                     st.session_state.pop("zcm_active_sc_title", None)
                     st.session_state.pop("zcm_active_sc_desc", None)
                     st.session_state.pop("zcm_opt_done", None)
                     st.rerun()
 
                 if "zcm_active_sc_title" in st.session_state:
+                    sc_t_clean = nbsp_units(st.session_state["zcm_active_sc_title"])
+                    sc_d_clean = nbsp_units(st.session_state["zcm_active_sc_desc"])
                     st.markdown(
-                        f"<div style='color:#1b7e34; font-style:italic; font-size:0.81rem; margin-top:6px; line-height:1.35;'>"
-                        f"✔ <b>Активен сценарий «{st.session_state['zcm_active_sc_title']}»:</b> {st.session_state['zcm_active_sc_desc']}<br/>"
-                        f"🟢 <i>Физиологические этапы;</i> 🟡🔴 <i>полевые риски и аудит ошибок. Любые поля ниже можно менять вручную.</i></div>",
+                        f"<div style='color:#1b7e34; font-style:italic; font-size:0.81rem; margin-top:6px; line-height:1.48;'>"
+                        f"✔ Активен сценарий:<br/>"
+                        f"<b>{sc_t_clean}</b><br/>"
+                        f"{sc_d_clean}<br/>"
+                        f"🟢 Физиологические этапы<br/>"
+                        f"🟡🔴 Полевые риски и аудит ошибок<br/>"
+                        f"Любые поля ниже можно менять вручную.</div>",
                         unsafe_allow_html=True,
                     )
                 else:
                     st.markdown(
-                        "<div style='color:#1b7e34; font-style:italic; font-size:0.81rem; margin-top:6px; line-height:1.35;'>"
-                        "✔ <i>🟢 Физиологические этапы; 🟡🔴 полевые риски и аудит ошибок. Нажмите кнопку для автонастройки телёнка и подбора кормов из базы.</i></div>",
+                        "<div style='color:#1b7e34; font-style:italic; font-size:0.81rem; margin-top:6px; line-height:1.45;'>"
+                        "✔ 🟢 Физиологические этапы<br/>"
+                        "🟡🔴 Полевые риски и аудит ошибок<br/>"
+                        "Нажмите кнопку для автонастройки телёнка и подбора кормов из базы.</div>",
                         unsafe_allow_html=True,
                     )
 
@@ -843,7 +943,7 @@ def page_zcm():
             bw_kg = st.number_input("Живая масса (кг)", 25.0, 180.0, float(st.session_state.get("zcm_bw_val", ref_bw)), 0.5, key="zcm_bw_val")
             hint_green(f"Эталон в {age_days} дн.: <b>{ref_bw} кг</b> <i>(Lin et al., 2020 — s006)</i>")
 
-            health_state = st.selectbox("Физиологическое состояние телёнка", _h_keys, key="zcm_hstate")
+            health_state = st.selectbox("Физиологическое состояние телёнка", list(CALF_HEALTH_STATES.keys()), key="zcm_hstate_arch")
             h_meta = CALF_HEALTH_STATES[health_state]
             hint_green(f"Лимит осмоляльности: <b>≤ {h_meta['max_osm']:.0f} мОсм/кг</b>. {h_meta['note']}")
 
