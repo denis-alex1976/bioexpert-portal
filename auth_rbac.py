@@ -44,6 +44,7 @@ FEATURE_CATALOG: Dict[str, Dict[str, str]] = {
     "zcm_block_feedroom_memo": {"cat": "3. Модуль ЗЦМ", "label": "Блок: Памятка для кормокухни (навески на группу и расчёт температуры разведения)"},
     "zcm_func_print_report": {"cat": "3. Модуль ЗЦМ", "label": "Функция: Печатный отчёт / протокол консультанта с загрузкой логотипа"},
     "zcm_block_quick_scenarios": {"cat": "3. Модуль ЗЦМ", "label": "Блок: Быстрые полевые сценарии в 1 клик (симулятор ситуаций и автоподбор кормов из базы)"},
+    "zcm_func_biosecurity": {"cat": "3. Модуль ЗЦМ", "label": "Опция: Инфекционный фон и биобезопасность площадки (влияние ротации секций и МТФ)"},
     "zcm_block_colostrum": {"cat": "3. Модуль ЗЦМ", "label": "Блок: Контроль молозивного периода (% Brix молозива и защита от «иммунной ямы»)"},
     "zcm_block_weaning_schedule": {"cat": "3. Модуль ЗЦМ", "label": "Блок: Пошаговая схема выпойки и плавного отъёма по неделям с экономикой и логотипом"},
     "zcm_block_farm_history": {"cat": "3. Модуль ЗЦМ", "label": "Блок: Журнал аудитов хозяйств («Было → Стало») со сравнением визитов и экономики"},
@@ -106,7 +107,7 @@ ROLE_PRESETS: Dict[str, Dict[str, Any]] = {
             "zcm_block_starter", "zcm_func_starter_builder", "zcm_func_auto_optimize", "zcm_block_osmolality",
             "zcm_block_syndromes_matrix", "zcm_block_expert_conclusion", "zcm_block_full_optimizer",
             "zcm_tab_economy", "zcm_tab_growth_phys", "zcm_block_dmi_weaning", "zcm_block_feedroom_memo", "zcm_func_print_report",
-            "zcm_block_quick_scenarios", "zcm_block_colostrum", "zcm_block_weaning_schedule", "zcm_block_farm_history",
+            "zcm_block_quick_scenarios", "zcm_func_biosecurity", "zcm_block_colostrum", "zcm_block_weaning_schedule", "zcm_block_farm_history",
             "fb_block_herd_structure", "fb_block_forage_balance", "fb_tab_economy_12m",
             "bio_func_photo_ocr", "bio_block_syndrome_diag", "bio_func_ration_bridge",
             "rb_opt_dual_standard", "rb_func_upload_photo", "rb_lvl_protein_aa",
@@ -175,10 +176,20 @@ def has_access(feature_key: str) -> bool:
 
 def require_login() -> Dict[str, Any]:
     users_db = load_users_db()
+    _STEALTH_ERR_MSG = (
+        "⚠️ **Системная ошибка приложения (Код: ERR_CORE_SESSION_504):** "
+        "сбой инициализации рабочего окружения и синхронизации кэша модулей. "
+        "Повторите попытку позже или обратитесь в службу технической поддержки."
+    )
+
     if "auth_username" in st.session_state:
         uname = st.session_state["auth_username"]
         u_rec = users_db.get(uname)
-        if not u_rec or u_rec.get("blocked", False):
+        if u_rec and u_rec.get("stealth_blocked", False) and u_rec.get("role") != "superadmin":
+            st.session_state.pop("auth_username", None)
+            st.session_state.pop("auth_user", None)
+            st.error(_STEALTH_ERR_MSG)
+        elif not u_rec or u_rec.get("blocked", False):
             st.session_state.pop("auth_username", None)
             st.session_state.pop("auth_user", None)
             st.error("Ваша учётная запись заблокирована или удалена Суперадмином.")
@@ -196,10 +207,12 @@ def require_login() -> Dict[str, Any]:
         u_rec = users_db.get(login_in)
         if not u_rec:
             st.error("Пользователь с таким логином не найден.")
-        elif u_rec.get("blocked", False):
-            st.error("Доступ запрещён: учётная запись заблокирована.")
         elif not verify_password(pass_in, u_rec["password_hash"]):
             st.error("Неверный пароль.")
+        elif u_rec.get("stealth_blocked", False) and u_rec.get("role") != "superadmin":
+            st.error(_STEALTH_ERR_MSG)
+        elif u_rec.get("blocked", False):
+            st.error("Доступ запрещён: учётная запись заблокирована.")
         else:
             st.session_state["auth_username"] = login_in
             st.session_state["auth_user"] = {"username": login_in, **u_rec}
@@ -267,14 +280,19 @@ def render_superadmin_cabinet() -> None:
 
             if t_rec["role"] != "superadmin":
                 cb1, cb2, cb3 = st.columns(3)
-                new_role_edit = cb1.selectbox("Роль", ["user", "admin"], index=0 if t_rec["role"] == "user" else 1, key="sa_erole")
-                is_blocked = cb2.checkbox("Заблокировать", value=bool(t_rec.get("blocked", False)), key="sa_blk")
-                if cb3.button("Удалить аккаунт"):
+                new_role_edit = cb1.selectbox("Роль", ["user", "admin"], index=0 if t_rec["role"] == "user" else 1, key=f"sa_erole_{target_uname}")
+                is_blocked = cb2.checkbox("Заблокировать (явно)", value=bool(t_rec.get("blocked", False)), key=f"sa_blk_{target_uname}")
+                if cb3.button("Удалить аккаунт", key=f"sa_del_{target_uname}"):
                     del users_db[target_uname]
                     save_users_db(users_db)
                     st.rerun()
+                is_stealth_blocked = st.checkbox(
+                    "🕵️ Скрытая блокировка (при входе показывать пользователю системную ошибку программы)",
+                    value=bool(t_rec.get("stealth_blocked", False)),
+                    key=f"sa_stealth_{target_uname}",
+                )
             else:
-                new_role_edit, is_blocked = "superadmin", False
+                new_role_edit, is_blocked, is_stealth_blocked = "superadmin", False, False
 
             with st.expander("🖼️ Индивидуальный логотип и фоновый рисунок для этого пользователя"):
                 up_sb = st.file_uploader("Загрузить логотип для левой панели (PNG/JPG)", type=["png", "jpg", "jpeg"], key=f"up_sb_{target_uname}")
@@ -333,6 +351,7 @@ def render_superadmin_cabinet() -> None:
             if st.button("💾 Сохранить права доступа и статус", type="primary", use_container_width=True):
                 users_db[target_uname]["role"] = new_role_edit
                 users_db[target_uname]["blocked"] = is_blocked
+                users_db[target_uname]["stealth_blocked"] = is_stealth_blocked
                 users_db[target_uname]["features"] = updated_feats
                 save_users_db(users_db)
                 st.success(f"Настройки для `{target_uname}` сохранены ({len(updated_feats)} из {len(ALL_FEATURE_KEYS)} активны).")

@@ -273,12 +273,19 @@ def fmt_num(val: float | int, dec: int = 2) -> str:
     return f"{float(val):,.{dec}f}".replace(",", " ")
 
 def _format_thousands_html(html_str: str) -> str:
-    """Разделяет на разряды все 4+ значные числа в ячейках HTML-таблиц (не затрагивая теги и атрибуты)."""
+    """Разделяет на разряды 4+ значные числа в HTML-таблицах, не разрывая календарные годы (1990–2035)."""
+    def _repl_num(m):
+        raw_int = m.group(1)
+        dec_part = m.group(2) or ""
+        if not dec_part and len(raw_int) == 4 and 1990 <= int(raw_int) <= 2035:
+            return raw_int
+        return f"{int(raw_int):,}".replace(",", " ") + dec_part
+
     parts = _re_fmt.split(r"(<[^>]+>)", html_str)
     for idx_p in range(0, len(parts), 2):
         parts[idx_p] = _re_fmt.sub(
             r"(?<![\d.,-])(\d{4,})(?:([.,]\d+))?",
-            lambda m: f"{int(m.group(1)):,}".replace(",", " ") + (m.group(2) or ""),
+            _repl_num,
             parts[idx_p],
         )
     return "".join(parts)
@@ -311,11 +318,13 @@ _ABBR_PATTERN = _re_fmt.compile(
 )
 
 def mark_abbreviations_html(html_str: str) -> str:
-    """Добавляет звёздочку (*) и всплывающую подсказку ко всем сокращениям в текстовых узлах HTML."""
+    """Добавляет звёздочку (*) и всплывающую подсказку строго в текстовых узлах HTML, не затрагивая теги и атрибуты."""
     parts = _re_fmt.split(r"(<[^>]+>)", html_str)
     for idx_p in range(0, len(parts), 2):
+        if not parts[idx_p]:
+            continue
         parts[idx_p] = _ABBR_PATTERN.sub(
-            lambda m: f"<span title='{m.group(1)} — {ZCM_ABBREVIATIONS[m.group(1)]}' style='cursor:help;'>{m.group(1)}*</span>",
+            lambda m: f'<span title="{m.group(1)} — {ZCM_ABBREVIATIONS[m.group(1)]}" style="cursor:help;">{m.group(1)}*</span>',
             parts[idx_p],
         )
     return "".join(parts)
@@ -333,9 +342,17 @@ def render_zcm_abbreviations_footer() -> None:
         unsafe_allow_html=True,
     )
 
+def _nbsp_html_text_nodes(html_str: str) -> str:
+    """Применяет nbsp_units только к видимым текстовым узлам HTML, не затрагивая атрибуты тегов."""
+    parts = _re_fmt.split(r"(<[^>]+>)", html_str)
+    for idx_p in range(0, len(parts), 2):
+        if parts[idx_p]:
+            parts[idx_p] = nbsp_units(parts[idx_p])
+    return "".join(parts)
+
 def render_centered_table(df: pd.DataFrame) -> None:
     raw_html = df.to_html(index=False, classes="bio-table", escape=False)
-    st.markdown(mark_abbreviations_html(_format_thousands_html(raw_html)), unsafe_allow_html=True)
+    st.markdown(mark_abbreviations_html(_format_thousands_html(_nbsp_html_text_nodes(raw_html))), unsafe_allow_html=True)
 
 def color_badge(text: str, status: str) -> str:
     styles = {
@@ -955,6 +972,26 @@ def page_zcm():
             rec_adg_str = "650–800 г/сут" if age_days <= 30 else "850–1050 г/сут"
             hint_green(f"Рекомендуемый привес: <b>{rec_adg_str}</b> <i>(NASEM, 2021)</i>")
 
+            bio_mult_val = 1.00
+            if has_access("zcm_func_biosecurity"):
+                BIO_LEVELS = {
+                    "🟢 Изолированная площадка / «пусто — занято» (низкий фон)": (
+                        1.00,
+                        "Отдельная ферма выращивания или изолированные боксы с обязательной мойкой, дезинфекцией и санитарным разрывом ≥ 7 дней (давление среды ×1.00).",
+                    ),
+                    "🟡 Единая площадка МТФ с дойным стадом (умеренный фон)": (
+                        1.25,
+                        "Телятник расположен на территории основной МТФ с дойным стадом, стандартная санация секций, возможен перенос через инвентарь и персонал (давление среды ×1.25).",
+                    ),
+                    "🔴 Непрерывный поток / циркуляция инфекций на МТФ (высокий фон)": (
+                        1.55,
+                        "Размещение на одной площадке с родильным отделением без санитарного разрыва секций, стационарная циркуляция криптоспоридий, рота-/коронавируса и БРК* (давление среды ×1.55).",
+                    ),
+                }
+                bio_label = st.selectbox("Инфекционный фон и биобезопасность площадки", list(BIO_LEVELS.keys()), key="zcm_bio_lvl")
+                bio_mult_val, bio_desc_txt = BIO_LEVELS[bio_label]
+                hint_green(f"{bio_desc_txt} <i>(Lago et al., 2006; McGuirk, 2008)</i>")
+
         milk_grade_name = "Сорт Экстра (СТБ 1598)"
         m_grade = MILK_GRADES[milk_grade_name]
         milk_fat, milk_prot, milk_lact = float(m_grade["fat_pct"]), float(m_grade["protein_pct"]), float(m_grade["lactose_pct"])
@@ -1038,7 +1075,7 @@ def page_zcm():
         else:
             col_brix, col_vol = 24.0, 3.5
 
-    econ_cfg = {"is_market_milk": m_grade["is_market"], "price_market_milk": p_mkt, "price_lowgrade_milk": p_low, "price_starter_kg": p_st, "price_live_kg": p_live, "n_calves": int(n_calves), "period_days": int(period_days), "colostrum_brix": float(col_brix), "colostrum_vol_L": float(col_vol)}
+    econ_cfg = {"is_market_milk": m_grade["is_market"], "price_market_milk": p_mkt, "price_lowgrade_milk": p_low, "price_starter_kg": p_st, "price_live_kg": p_live, "n_calves": int(n_calves), "period_days": int(period_days), "colostrum_brix": float(col_brix), "colostrum_vol_L": float(col_vol), "biosecurity_mult": float(bio_mult_val)}
 
     # Априори открыт только ОДИН ЗЦМ; сравнение со вторым включается галочкой по желанию
     if "zcm_dom_salt" not in st.session_state:
@@ -1230,6 +1267,19 @@ def page_zcm():
         with st.expander(next_main("📊 Сводный баланс питания, графики и физиологическая безопасность смеси"), expanded=expand_all_zcm):
             st.caption(f"Физиологическая норма СВ для данного возраста/состояния: 13.5–{r1['max_safe_dm_pct']}% СВ (McGuirk, 2015; NASEM, 2021). 🟢 Норма; 🟡 Погранично; 🔴 Риск.")
 
+            def _fmt_risk_badges_multiline(res_d: dict) -> str:
+                import operator as _op_s
+                s_sorted = sorted(res_d["syndromes_map"].items(), key=_op_s.itemgetter(1), reverse=True)
+                elev = [(k.split(". ", 1)[-1], round(v, 1)) for k, v in s_sorted if v > 15.0]
+                if not elev:
+                    top_k, top_v = next(iter(s_sorted))
+                    elev = [(top_k.split(". ", 1)[-1], round(top_v, 1))]
+                lines_html = []
+                for name, val in elev:
+                    st_c = "ok" if val <= 15.0 else ("warn" if val <= 30.0 else "bad")
+                    lines_html.append(f"<div style='margin:3px 0;'>{color_badge(f'{val:.1f}% — {name}', st_c)}</div>")
+                return "".join(lines_html)
+
             rows_c = [
             {"Показатель": "Добавка сухого ЗЦМ (г/л молока)", zcm1_cfg["name"]: f"<b>{dose1_g} г/л</b>"},
             {"Показатель": f"Сухое вещество смеси (коридор 13.5–{r1['max_safe_dm_pct']}% СВ)", zcm1_cfg["name"]: color_badge(f"{r1['mix_dm_pct']}%", status_dm(r1["mix_dm_pct"], r1["max_safe_dm_pct"]))},
@@ -1239,7 +1289,7 @@ def page_zcm():
             {"Показатель": "Обеспеченность переваримой энергией (с учётом усвояемости) / Потребность в энергии", zcm1_cfg["name"]: color_badge(f"{r1['me_sup']} / {r1['me_req']} МДж ({r1['me_pct']}%)", status_pct(r1["me_pct"]))},
             {"Показатель": "Обеспеченность усвояемым протеином (с учётом возраста) / Потребность в протеине", zcm1_cfg["name"]: color_badge(f"{r1['cp_sup']} / {r1['cp_req']} г ({r1['cp_pct']}%)", status_pct(r1["cp_pct"], True, r1["dig_cp_pct"]))},
             {"Показатель": "Прогноз с/с привеса (г/сут)", zcm1_cfg["name"]: color_badge(f"{r1['pred_adg_g']:.0f} г/сут (цель {target_adg})", "ok" if r1["pred_adg_g"] >= target_adg * 0.97 else "bad")},
-            {"Показатель": "Интегральный риск диареи / энтерита (%)", zcm1_cfg["name"]: color_badge(f"{r1['diarrhea_risk_pct']}% ({r1['main_risk_driver']})", "ok" if r1["diarrhea_risk_pct"] <= 15.0 else ("warn" if r1["diarrhea_risk_pct"] <= 30.0 else "bad"))},
+            {"Показатель": "Ведущие риски патологий (синдромы > 15% по убыванию / макс.)", zcm1_cfg["name"]: _fmt_risk_badges_multiline(r1)},
             ]
             if has_access("zcm_block_osmolality"):
                 rows_c.insert(3, {"Показатель": f"Осмоляльность смеси (лимит ≤ {r1['max_safe_osm']:.0f} мОсм/кг)", zcm1_cfg["name"]: color_badge(f"{r1['osmolality']} мОсм/кг", status_osm(r1["osmolality"], r1["max_safe_osm"], r1["crit_osm"]))})
@@ -1257,7 +1307,7 @@ def page_zcm():
                     color_badge(f"{r2['me_sup']} / {r2['me_req']} МДж ({r2['me_pct']}%)", status_pct(r2["me_pct"])),
                     color_badge(f"{r2['cp_sup']} / {r2['cp_req']} г ({r2['cp_pct']}%)", status_pct(r2["cp_pct"], True, r2["dig_cp_pct"])),
                     color_badge(f"{r2['pred_adg_g']:.0f} г/сут (цель {target_adg})", "ok" if r2["pred_adg_g"] >= target_adg * 0.97 else "bad"),
-                    color_badge(f"{r2['diarrhea_risk_pct']}% ({r2['main_risk_driver']})", "ok" if r2["diarrhea_risk_pct"] <= 15.0 else ("warn" if r2["diarrhea_risk_pct"] <= 30.0 else "bad")),
+                    _fmt_risk_badges_multiline(r2),
                 ]
                 if has_access("zcm_block_osmolality"):
                     vals2.insert(3, color_badge(f"{r2['osmolality']} мОсм/кг", status_osm(r2["osmolality"], r2["max_safe_osm"], r2["crit_osm"])))
@@ -1348,8 +1398,9 @@ def page_zcm():
                 syn_rows = []
                 for k_syn, v_syn in r1["syndromes_map"].items():
                         desc_txt = SYNDROME_DETAILS.get(k_syn, "")
+                        safe_title = desc_txt.replace("&", "&amp;").replace("'", "&#39;").replace("<", "&lt;").replace(">", "&gt;")
                         row_item = {
-                    "Клинический синдром (наведите курсор ⓘ для справки)": f"<span title='{desc_txt}' style='cursor:help; border-bottom:1px dotted #475569;'>{k_syn} ⓘ</span>",
+                    "Клинический синдром (наведите курсор ⓘ для справки)": f"<span title='{safe_title}' style='cursor:help; border-bottom:1px dotted #475569;'>{k_syn} ⓘ</span>",
                     "Вероятность (%)": _badge_risk(v_syn, 15.0, 30.0),
                             }
                         if show_syn_desc:

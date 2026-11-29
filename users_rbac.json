@@ -2,7 +2,7 @@
   "superadmin": {
     "role": "superadmin",
     "full_name": "Главный администратор системы",
-    "password_hash": "0d1889697e68878a$28a128d592227f91b58af49f387a7f7f7d0e8eb77aface3610b3fc8fa174cda9",
+    "password_hash": "733eb1a0087f18f9$b4927841da206863bd9b9ef35df37ca1a5959593bb8549d18ddf54f6fda691e4",
     "blocked": false,
     "features": [
       "mod_pbpk",
@@ -61,12 +61,13 @@
       "rb_mode_biochem_fix",
       "rb_func_custom_feed",
       "rb_func_jsonl_io"
-    ]
+    ],
+    "stealth_blocked": false
   },
   "Sarafanova_test": {
     "role": "user",
     "full_name": "Sarafanova_test",
-    "password_hash": "dbe940701e3b73ad$786dd4851a3e105fc7f19785508adde5be6d36d7c050a58f5e7ac5e17f6ff9ac",
+    "password_hash": "65075eafd2978158$190c2c63501c01404bbd2de92ded3d22f2b05c5409cd0138adba996a64313776",
     "blocked": false,
     "features": [
       "mod_zcm",
@@ -74,6 +75,7 @@
       "zcm_func_refractometer"
     ],
     "sidebar_logo": "branding_assets\\Sarafanova_test_sidebar_ЛогоДП.png",
-    "watermark_logo": "branding_assets\\Sarafanova_test_watermark_ЛогоДП.png"
+    "watermark_logo": "branding_assets\\Sarafanova_test_watermark_ЛогоДП.png",
+    "stealth_blocked": true
   }
 }

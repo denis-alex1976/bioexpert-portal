@@ -347,7 +347,8 @@ def evaluate_zcm_ration(
 
     # --- ПОЛНАЯ КЛИНИКО-ПАТОГЕНЕТИЧЕСКАЯ МОДЕЛЬ (12 СИНДРОМОВ И ПЕРСПЕКТИВА ПОСЛЕДСТВИЙ) ---
     max_safe_dm_pct = 15.0 if ("диарея" in health_state.lower() or "адаптации" in health_state.lower() or age_days <= 14) else 15.5
-    undig_cp_g_day = round(base_milk_L_used * z_cp_g * max(0.0, 1.0 - dig_cp_zcm), 1)
+    milk_dig_cp = max(0.75, 0.95 - h_info["dig_penalty"])
+    undig_cp_g_day = round(base_milk_L_used * (z_cp_g * max(0.0, 1.0 - dig_cp_zcm) + m_cp_g * max(0.0, 1.0 - milk_dig_cp)), 1)
 
     base_risk = 42.0 if "лёгкая диарея" in health_state.lower() else (72.0 if "острая диарея" in health_state.lower() else (10.0 if "адаптации" in health_state.lower() else 4.0))
     age_mult = 1.35 if age_days <= 14 else (1.15 if age_days <= 25 else 0.85)
@@ -380,7 +381,16 @@ def evaluate_zcm_ration(
 
     s_dlactate = round(min(88.0, max(1.0, (s_rumen_drink * 0.35 + s_carb_diarrhea * 0.30 + (12.0 if "диарея" in health_state.lower() else 0.0)))), 1)
     cold_gap = max(0.0, lct - temp_c)
-    s_cold_deficit = round(min(92.0, max(1.0, cold_gap * 2.8 + max(0.0, (0.96 - me_ratio) * 110.0) if cold_gap > 0 else 1.5)), 1)
+    if cold_gap > 0:
+        cold_base = cold_gap * (0.75 if me_ratio >= 1.0 else 2.4)
+        s_cold_deficit = round(min(92.0, max(2.0, cold_base + max(0.0, (0.98 - me_ratio) * 125.0))), 1)
+    else:
+        s_cold_deficit = 1.5
+
+    bio_mult = float(econ_cfg.get("biosecurity_mult", 1.0))
+    bio_pen = (bio_mult - 1.0) * 28.0
+    s_putrefactive = round(min(95.0, s_putrefactive * (1.0 + (bio_mult - 1.0) * 0.45)), 1)
+    s_osmotic = round(min(95.0, s_osmotic * (1.0 + (bio_mult - 1.0) * 0.30)), 1)
 
     colostrum_brix = float(econ_cfg.get("colostrum_brix", 24.0))
     colostrum_vol = float(econ_cfg.get("colostrum_vol_L", 3.5))
@@ -389,7 +399,7 @@ def evaluate_zcm_ration(
         colostrum_pen += (22.0 - colostrum_brix) * 4.5
     if colostrum_vol < 3.0:
         colostrum_pen += (3.0 - colostrum_vol) * 6.0
-    imm_window = (14.0 if 14 <= age_days <= 35 else 4.0) + colostrum_pen
+    imm_window = (14.0 if 14 <= age_days <= 35 else 4.0) + colostrum_pen + bio_pen
     nutr_def_pen = max(0.0, (0.96 - me_ratio) * 120.0) + max(0.0, (0.96 - cp_ratio) * 120.0)
     s_immunosupp = round(min(94.0, max(3.0, imm_window + nutr_def_pen + s_putrefactive * 0.25)), 1)
 
@@ -414,11 +424,28 @@ def evaluate_zcm_ration(
         "11. Задержка морфогенеза рубца («послеотъёмная яма»)": s_rumen_delay,
         "12. Алиментарная анемия и микроэлементный дефицит": s_anemia,
     }
-    main_risk_driver = max(syndromes_map, key=syndromes_map.get)
+    sorted_syndromes = sorted(syndromes_map.items(), key=lambda item: (-item[1], item[0]))
+    overall_top_syndrome, overall_top_syndrome_pct = sorted_syndromes[0]
+    main_risk_driver = overall_top_syndrome
+    diarrhea_risk_pct = round(overall_top_syndrome_pct, 1)
 
-    diarrhea_risk_pct = round(min(96.0, max(s_putrefactive, s_osmotic, s_carb_diarrhea, s_rumen_drink, (s_putrefactive * 0.40 + s_osmotic * 0.35 + s_tympany * 0.25 + s_rumen_drink * 0.25))), 1)
-    risk_excess = max(0.0, diarrhea_risk_pct - 12.0) / 100.0
-    adg_loss_g_day = round(pred_adg_g * risk_excess * 0.42 + max(0.0, (s_cold_deficit - 20.0) * 1.2), 0)
+    # Все синдромы, попавшие в жёлтую (>15%) и красную (>30%) зоны, в порядке убывания (без номеров)
+    elevated_syndromes = [
+        (k.split(". ", 1)[-1], round(v, 1))
+        for k, v in sorted_syndromes
+        if v > 15.0
+    ]
+    if elevated_syndromes:
+        risk_summary_text = "; ".join(f"{v:.1f}% — {name}" for name, v in elevated_syndromes)
+    else:
+        risk_summary_text = f"{diarrhea_risk_pct:.1f}% — {overall_top_syndrome.split('. ', 1)[-1]}"
+
+    # Кумулятивный эффект всех синдромов в жёлтой/красной зоне (>15%) на потери привеса, сохранность и экономику
+    extra_syndromes_burden = sum(max(0.0, v - 15.0) for _, v in sorted_syndromes[1:])
+    combined_morbidity_pct = round(min(96.0, diarrhea_risk_pct + extra_syndromes_burden * 0.35), 1)
+
+    risk_excess = max(0.0, combined_morbidity_pct - 15.0) / 100.0
+    adg_loss_g_day = round(pred_adg_g * risk_excess * 0.45 + max(0.0, (s_cold_deficit - 15.0) * 1.3), 0)
     group_gain_loss_kg = round((adg_loss_g_day / 1000.0) * n_calves * period_days, 1)
 
     effective_adg_g = max(150.0, pred_adg_g - adg_loss_g_day)
@@ -426,9 +453,16 @@ def evaluate_zcm_ration(
     first_lact_milk_loss_kg = round((adg_gap_vs_target / 100.0) * 950.0, 0)
     calving_delay_months = round((adg_gap_vs_target / 100.0) * 0.65, 1)
 
-    pathogen_suscept_pct = round(min(95.0, max(6.0, s_immunosupp * 0.65 + diarrhea_risk_pct * 0.35)), 1)
+    # Синергизм иммуносупрессии (№10) и желудочно-кишечных/метаболических синдромов (№1–№8)
+    max_gi_met_risk = max(s_rumen_drink, s_tympany, s_curd_fail, s_putrefactive, s_osmotic, s_carb_diarrhea, s_steatosis, s_dlactate)
+    imm_gi_synergy = 1.0 + (
+        min(0.45, ((s_immunosupp - 15.0) / 50.0) * ((max_gi_met_risk - 15.0) / 50.0) * 0.85)
+        if (s_immunosupp > 15.0 and max_gi_met_risk > 15.0) else 0.0
+    )
+
+    pathogen_suscept_pct = round(min(95.0, max(6.0, (s_immunosupp * 0.65 + combined_morbidity_pct * 0.35) * (1.0 + (imm_gi_synergy - 1.0) * 0.4))), 1)
     age_leth_mult = 1.6 if age_days <= 14 else (1.1 if age_days <= 28 else 0.65)
-    mortality_risk_pct = round(min(48.0, max(0.5, (diarrhea_risk_pct * 0.14 + s_tympany * 0.18 + s_dlactate * 0.14) * age_leth_mult * 0.45)), 1)
+    mortality_risk_pct = round(min(48.0, max(0.5, (combined_morbidity_pct * 0.15 + s_tympany * 0.18 + s_dlactate * 0.14) * age_leth_mult * 0.45 * imm_gi_synergy)), 1)
     expected_herd_survival_pct = round(100.0 - mortality_risk_pct, 1)
 
     if diarrhea_risk_pct <= 15.0 and max(syndromes_map.values()) <= 18.0:
@@ -444,7 +478,7 @@ def evaluate_zcm_ration(
         treatment_complexity = "Критическая (интенсивная в/в инфузия, антибактериальная/антитоксическая терапия, риск падежа, ~105 BYN/гол)"
         vet_cost_est_byn = 105.0
 
-    expected_sick_calves = round(n_calves * (diarrhea_risk_pct / 100.0), 1)
+    expected_sick_calves = round(n_calves * (combined_morbidity_pct / 100.0), 1)
     vet_cost_group_byn = round(expected_sick_calves * vet_cost_est_byn, 2)
 
     return {
@@ -467,6 +501,10 @@ def evaluate_zcm_ration(
         "undig_cp_g_day": undig_cp_g_day,
         "diarrhea_risk_pct": diarrhea_risk_pct,
         "main_risk_driver": main_risk_driver,
+        "risk_summary_text": risk_summary_text,
+        "combined_morbidity_pct": combined_morbidity_pct,
+        "overall_top_syndrome": overall_top_syndrome,
+        "overall_top_syndrome_pct": overall_top_syndrome_pct,
         "syndromes_map": syndromes_map,
         "adg_loss_g_day": adg_loss_g_day,
         "group_gain_loss_kg": group_gain_loss_kg,
