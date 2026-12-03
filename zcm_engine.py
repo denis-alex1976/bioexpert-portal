@@ -225,11 +225,16 @@ def evaluate_zcm_ration(
     el_ions_info = elec_grams_to_mmol_100g(elec_cfg)
     elec_water_osm = round((elec_g_per_L / 100.0) * el_ions_info["total_mosm_100g"], 1) if elec_g_per_L > 0 else 0.0
 
-    me_milk_1L = ((m_fat_g * 38.9 * 0.96 + m_cp_g * 23.8 * 0.95 + m_lact_g * 16.5 * 0.98) / 1000.0)
+    milk_dig_pen = h_info["dig_penalty"]
+    m_dig_fat = max(0.75, 0.96 - milk_dig_pen)
+    m_dig_cp = max(0.75, 0.95 - milk_dig_pen)
+    m_dig_lac = max(0.80, 0.98 - milk_dig_pen * 0.7)
+
+    me_milk_1L = ((m_fat_g * 38.9 * m_dig_fat + m_cp_g * 23.8 * m_dig_cp + m_lact_g * 16.5 * m_dig_lac) / 1000.0)
     me_zcm_1L = ((z_fat_g * 38.9 * dig_fat_zcm + z_cp_g * 23.8 * dig_cp_zcm + z_lact_g * 16.5 * 0.96) / 1000.0)
     me_elec_1L = (elec_g_per_L * (elec_cfg.get("glucose_g_100g", 0.0) / 100.0) * 15.7) / 1000.0
     me_per_L = (me_milk_1L + me_zcm_1L + me_elec_1L) / vol_factor
-    eff_cp_per_L = (m_cp_g + z_cp_g * (dig_cp_zcm / 0.95)) / vol_factor
+    eff_cp_per_L = (m_cp_g * (m_dig_cp / 0.95) + z_cp_g * (dig_cp_zcm / 0.95)) / vol_factor
 
     if "dig_1_14" in starter_cfg:
         rumen_dev_factor = starter_cfg["dig_1_14"] if age_days <= 14 else (starter_cfg["dig_15_30"] if age_days <= 30 else starter_cfg["dig_31_plus"])
@@ -256,7 +261,7 @@ def evaluate_zcm_ration(
     lim_factor = "Обменная энергия (ОЭ)" if adg_me < adg_cp else "Усвояемый протеин"
 
     me_ctrl = base_milk_L_used * me_milk_1L + me_starter
-    cp_ctrl = base_milk_L_used * m_cp_g + eff_cp_starter
+    cp_ctrl = base_milk_L_used * m_cp_g * (m_dig_cp / 0.95) + eff_cp_starter
     adg_me_c = (((max(0.0, me_ctrl - me_maint) * 0.69) / 4.184) / (0.84 * (ebw ** 0.355))) ** (1.0 / 1.2) * 1000.0 if me_ctrl > me_maint else 0.0
     adg_cp_c = ((max(0.0, cp_ctrl - cp_maint) * 0.80) / 185.0) * 1000.0
     ctrl_adg_g = round(min(adg_me_c, adg_cp_c), 0)
@@ -347,35 +352,40 @@ def evaluate_zcm_ration(
 
     # --- ПОЛНАЯ КЛИНИКО-ПАТОГЕНЕТИЧЕСКАЯ МОДЕЛЬ (12 СИНДРОМОВ И ПЕРСПЕКТИВА ПОСЛЕДСТВИЙ) ---
     max_safe_dm_pct = 15.0 if ("диарея" in health_state.lower() or "адаптации" in health_state.lower() or age_days <= 14) else 15.5
-    milk_dig_cp = max(0.75, 0.95 - h_info["dig_penalty"])
-    undig_cp_g_day = round(base_milk_L_used * (z_cp_g * max(0.0, 1.0 - dig_cp_zcm) + m_cp_g * max(0.0, 1.0 - milk_dig_cp)), 1)
+    undig_cp_g_day = round(base_milk_L_used * (z_cp_g * max(0.0, 1.0 - dig_cp_zcm) + m_cp_g * max(0.0, 1.0 - m_dig_cp)), 1)
 
-    base_risk = 42.0 if "лёгкая диарея" in health_state.lower() else (72.0 if "острая диарея" in health_state.lower() else (10.0 if "адаптации" in health_state.lower() else 4.0))
+    # Фактическая массовая доля сухого вещества ЗЦМ в жидкой смеси (при дозе 0 г/л равна строго 0.0)
+    zcm_dm_share = (z_dm_g / max(1.0, m_dm_g + z_dm_g)) if zcm_g_per_L > 0 else 0.0
+    eff_dig_cp_mix = (m_cp_g * m_dig_cp + z_cp_g * dig_cp_zcm) / max(1.0, m_cp_g + z_cp_g)
+    eff_dig_fat_mix = (m_fat_g * m_dig_fat + z_fat_g * dig_fat_zcm) / max(1.0, m_fat_g + z_fat_g)
+
+    base_risk = 42.0 if "лёгкая диарея" in health_state.lower() else (72.0 if "острая диарея" in health_state.lower() else (10.0 if "адаптации" in health_state.lower() else 3.0))
     age_mult = 1.35 if age_days <= 14 else (1.15 if age_days <= 25 else 0.85)
     safe_meal_vol = bw_kg * 0.085
+    soft_meal_vol = bw_kg * 0.078
     me_ratio = me_supplied / max(0.1, me_req_total)
     cp_ratio = cp_supplied / max(1.0, cp_req_total)
 
-    s_rumen_drink = round(min(94.0, max(1.5, 2.0 + max(0.0, (vol_per_feeding_L - safe_meal_vol) * 30.0))), 1)
-    s_tympany = round(min(92.0, max(1.5, 2.0 + max(0.0, (mix_dm_pct - max_safe_dm_pct) * 19.0 * age_mult) + max(0.0, fiber_excess * 7.0))), 1)
+    s_rumen_drink = round(min(94.0, max(1.5, 2.0 + max(0.0, (vol_per_feeding_L - soft_meal_vol) * 52.0) + max(0.0, (vol_per_feeding_L - safe_meal_vol) * 85.0))), 1)
+    s_tympany = round(min(92.0, max(1.5, 2.0 + max(0.0, (mix_dm_pct - max_safe_dm_pct) * 19.0 * age_mult) + max(0.0, fiber_excess * 14.0 * zcm_dm_share))), 1)
     bicarb_g_in_L = (elec_g_per_L * float(elec_cfg.get("nahco3_g_100g", 0.0)) / 100.0) if (not elec_in_water and elec_g_per_L > 0) else 0.0
     elec_curd_pen = (bicarb_g_in_L * 18.0) if bicarb_g_in_L > 0.05 else (5.0 if (not elec_in_water and elec_g_per_L > 0) else 0.0)
-    s_curd_fail = round(min(92.0, max(2.0, 2.5 + elec_curd_pen + max(0.0, (0.90 - dig_cp_zcm) * 95.0))), 1)
+    s_curd_fail = round(min(92.0, max(2.0, 2.0 + elec_curd_pen + max(0.0, (0.91 - eff_dig_cp_mix) * 145.0 * (0.4 + 0.6 * zcm_dm_share)))), 1)
 
     undig_g_per_kg = undig_cp_g_day / max(20.0, bw_kg)
-    putref_thresh = 0.12 if age_days <= 21 else 0.28
-    s_putrefactive = max(0.0, (undig_g_per_kg - putref_thresh) * 145.0 * age_mult) + (max(0.0, (cp_ratio - 1.05) * 75.0) if dig_cp_zcm < 0.85 else 0.0)
-    s_putrefactive = round(min(95.0, max(2.0, base_risk * 0.6 + s_putrefactive)), 1)
+    putref_thresh = 0.31 if age_days <= 21 else 0.42
+    s_putrefactive = max(0.0, (undig_g_per_kg - putref_thresh) * 175.0 * age_mult) + (max(0.0, (cp_ratio - 1.05) * 95.0) if eff_dig_cp_mix < 0.88 else 0.0)
+    s_putrefactive = round(min(95.0, max(2.0, base_risk * 0.55 + s_putrefactive)), 1)
 
     s_osmotic = max(0.0, (osmolality - h_info["max_osm"]) * 0.50) + max(0.0, (mix_dm_pct - max_safe_dm_pct) * 7.0)
     if elec_in_water and elec_g_per_L > 0 and 280.0 <= elec_water_osm <= 420.0:
         s_osmotic = max(0.0, s_osmotic - 8.0)
-    s_osmotic = round(min(95.0, max(2.0, base_risk * 0.5 + s_osmotic)), 1)
+    s_osmotic = round(min(95.0, max(2.0, base_risk * 0.50 + s_osmotic)), 1)
 
-    non_milk_carb_pen = max(0.0, (0.92 - dig_cp_zcm) * 110.0) if age_days <= 21 else 0.0
-    s_carb_diarrhea = round(min(90.0, max(1.5, 2.0 + non_milk_carb_pen + max(0.0, fiber_excess * 9.0))), 1)
+    non_milk_carb_pen = max(0.0, (0.93 - dig_cp_zcm) * 210.0 * zcm_dm_share) if age_days <= 21 else 0.0
+    s_carb_diarrhea = round(min(90.0, max(1.5, 2.0 + non_milk_carb_pen + max(0.0, fiber_excess * 18.0 * zcm_dm_share))), 1)
 
-    fat_maldig = max(0.0, (0.88 - dig_fat_zcm) * 140.0 * age_mult)
+    fat_maldig = max(0.0, (0.90 - eff_dig_fat_mix) * 180.0 * age_mult * (0.35 + 0.65 * zcm_dm_share))
     cold_lipid_stress = max(0.0, (lct - temp_c) * 1.4) if me_ratio < 0.96 else 0.0
     s_steatosis = round(min(85.0, max(1.5, 2.0 + fat_maldig + cold_lipid_stress)), 1)
 
@@ -388,9 +398,12 @@ def evaluate_zcm_ration(
         s_cold_deficit = 1.5
 
     bio_mult = float(econ_cfg.get("biosecurity_mult", 1.0))
-    bio_pen = (bio_mult - 1.0) * 28.0
-    s_putrefactive = round(min(95.0, s_putrefactive * (1.0 + (bio_mult - 1.0) * 0.45)), 1)
-    s_osmotic = round(min(95.0, s_osmotic * (1.0 + (bio_mult - 1.0) * 0.30)), 1)
+    bio_pen = (bio_mult - 1.0) * 26.0
+    # Инфекционное давление среды усиливает только реально превышающий норму (>8%) риск диареи, не создавая ложных срабатываний на чистом рационе
+    if s_putrefactive > 8.0:
+        s_putrefactive = round(min(95.0, 8.0 + (s_putrefactive - 8.0) * (1.0 + (bio_mult - 1.0) * 0.55)), 1)
+    if s_osmotic > 8.0:
+        s_osmotic = round(min(95.0, 8.0 + (s_osmotic - 8.0) * (1.0 + (bio_mult - 1.0) * 0.35)), 1)
 
     colostrum_brix = float(econ_cfg.get("colostrum_brix", 24.0))
     colostrum_vol = float(econ_cfg.get("colostrum_vol_L", 3.5))
@@ -401,14 +414,15 @@ def evaluate_zcm_ration(
         colostrum_pen += (3.0 - colostrum_vol) * 6.0
     imm_window = (14.0 if 14 <= age_days <= 35 else 4.0) + colostrum_pen + bio_pen
     nutr_def_pen = max(0.0, (0.96 - me_ratio) * 120.0) + max(0.0, (0.96 - cp_ratio) * 120.0)
-    s_immunosupp = round(min(94.0, max(3.0, imm_window + nutr_def_pen + s_putrefactive * 0.25)), 1)
+    s_immunosupp = round(min(94.0, max(3.0, imm_window + nutr_def_pen + max(0.0, s_putrefactive - 5.0) * 0.25)), 1)
 
     no_starter_pen = max(0.0, (age_days - 7) * 1.4) if starter_kg_day < 0.05 else max(0.0, (0.25 - starter_kg_day) * 45.0) if age_days > 14 else 0.0
     high_milk_supp = max(0.0, (daily_mix_L - 8.5) * 8.0) + max(0.0, (mix_dm_pct - 15.5) * 10.0)
     s_rumen_delay = round(min(94.0, max(2.0, 3.0 + no_starter_pen + high_milk_supp)), 1)
 
-    pure_milk_iron_pen = 18.0 if (zcm_g_per_L < 15.0 and starter_kg_day < 0.15 and age_days > 14) else 3.0
-    s_anemia = round(min(75.0, max(2.0, pure_milk_iron_pen + max(0.0, (age_days - 20) * 0.4) if zcm_g_per_L == 0 else 3.0)), 1)
+    pure_milk_iron_pen = 18.0 if (zcm_g_per_L < 15.0 and starter_kg_day < 0.15 and age_days > 28) else 3.0
+    age_iron_drain = max(0.0, (age_days - 28) * 0.5) if (zcm_g_per_L < 15.0 and starter_kg_day < 0.25) else 0.0
+    s_anemia = round(min(75.0, max(2.0, pure_milk_iron_pen + age_iron_drain)), 1)
 
     syndromes_map = {
         "1. Несостоятельность пищеводного жёлоба («руминальное питьё»)": s_rumen_drink,
@@ -445,7 +459,7 @@ def evaluate_zcm_ration(
     combined_morbidity_pct = round(min(96.0, diarrhea_risk_pct + extra_syndromes_burden * 0.35), 1)
 
     risk_excess = max(0.0, combined_morbidity_pct - 15.0) / 100.0
-    adg_loss_g_day = round(pred_adg_g * risk_excess * 0.45 + max(0.0, (s_cold_deficit - 15.0) * 1.3), 0)
+    adg_loss_g_day = round(pred_adg_g * risk_excess * 0.45, 0)
     group_gain_loss_kg = round((adg_loss_g_day / 1000.0) * n_calves * period_days, 1)
 
     effective_adg_g = max(150.0, pred_adg_g - adg_loss_g_day)
@@ -480,8 +494,14 @@ def evaluate_zcm_ration(
 
     expected_sick_calves = round(n_calves * (combined_morbidity_pct / 100.0), 1)
     vet_cost_group_byn = round(expected_sick_calves * vet_cost_est_byn, 2)
+    disease_gain_loss_byn = round(group_gain_loss_kg * live_weight_price, 2)
+    mortality_loss_byn = round(n_calves * (mortality_risk_pct / 100.0) * bw_kg * live_weight_price, 2)
+    net_combined_effect_byn = round(total_combined_effect_byn - vet_cost_group_byn - disease_gain_loss_byn - mortality_loss_byn, 2)
 
     return {
+        "potential_adg_g": pred_adg_g,
+        "effective_adg_g": round(effective_adg_g, 0),
+        "net_combined_effect_byn": net_combined_effect_byn,
         "mix_dm_pct": round(mix_dm_pct, 2),
         "dmi_liquid_kg": dmi_liquid_kg,
         "dmi_starter_kg": dmi_starter_kg,
@@ -523,8 +543,8 @@ def evaluate_zcm_ration(
         "crit_osm": h_info["crit_osm"],
         "me_per_L": round(me_per_L, 2),
         "cp_per_L": round(eff_cp_per_L, 1),
-        "dig_cp_pct": round(dig_cp_zcm * 100.0, 1),
-        "dig_fat_pct": round(dig_fat_zcm * 100.0, 1),
+        "dig_cp_pct": round(eff_dig_cp_mix * 100.0, 1),
+        "dig_fat_pct": round(eff_dig_fat_mix * 100.0, 1),
         "rumen_dev_pct": round(rumen_dev_factor * 100.0, 0),
         "daily_mix_L": round(daily_mix_L, 2),
         "base_milk_L_day": round(base_milk_L_used, 2),

@@ -429,10 +429,11 @@ def parse_uploaded_biochem_excel(uploaded_file, default_group: str) -> Dict[str,
 def init_biochem_core():
     """Подключает ядро bio-expert_core с корректной рабочей директорией."""
     src_dir = BIO_CORE_DIR / "src"
-    if not src_dir.exists():
-        return None, f"Папка ядра не найдена: {src_dir}"
-    if str(src_dir) not in sys.path:
-        sys.path.insert(0, str(src_dir))
+    if not BIO_CORE_DIR.exists():
+        return None, f"Папка ядра не найдена: {BIO_CORE_DIR}"
+    for p_add in (str(BIO_CORE_DIR.resolve()), str(src_dir.resolve())):
+        if Path(p_add).exists() and p_add not in sys.path:
+            sys.path.insert(0, p_add)
     prev_cwd = os.getcwd()
     try:
         os.chdir(str(BIO_CORE_DIR))
@@ -588,6 +589,118 @@ def render_biochem_module() -> None:
         "анализ многогруппового протокола через ядро bio-expert_core → коррекция рациона или направление на ПЦР/ИФА."
     )
     render_kb_lb_updater_ui()
+
+    # --- ПРИЁМ ПРОГНОЗА ИЗ МОДУЛЯ ЗЦМ (ОТКЛЮЧАЕМАЯ СВЯЗКА ДЛЯ ЛАБОРАТОРНОЙ ВЕРИФИКАЦИИ И ДИНАМИКИ) ---
+    if "zcm_biochem_payload" in st.session_state:
+        zp = st.session_state["zcm_biochem_payload"]
+        syn_map_z = zp.get("syndromes_map", {})
+        elev_z = sorted([(k, v) for k, v in syn_map_z.items() if v > 15.0], key=lambda x: -x[1])
+        if not elev_z and syn_map_z:
+            top_item = max(syn_map_z.items(), key=lambda x: x[1])
+            elev_z = [top_item]
+
+        target_codes: List[str] = []
+        plan_rows: List[Dict[str, str]] = []
+        _SYN_TO_LAB = {
+            "4.": (["UREA", "TP", "ALB", "CREA"], "Повышение мочевины (> 5.5 ммоль/л), сдвиг альбуминов и креатинина при аммиачном токсикозе"),
+            "5.": (["NA", "K", "CL", "CREA", "TP"], "Гипернатриемия, гиперхлоремия и рост общего белка/креатинина (сгущение крови)"),
+            "6.": (["GLU", "ALK_RES", "BHB"], "Колебания глюкозы и снижение резервной щёлочности при бродильной диарее"),
+            "7.": (["AST", "GGT", "CHOL", "TRIG", "NEFA", "BIL_T"], "Рост АСТ (> 85 Ед/л), ГГТ и НЭЖК, изменение холестерина/триглицеридов при стеатозе печени"),
+            "8.": (["ALK_RES", "NA", "K", "CL", "GLU"], "Падение резервной щёлочности (< 46 об.% CO₂) при D-лактатном ацидозе"),
+            "9.": (["GLU", "NEFA", "BHB", "TRIG"], "Гипогликемия (< 3.5 ммоль/л для телят) и рост НЭЖК при холодовом энергодефиците"),
+            "10.": (["TP", "ALB", "GLOB", "AG_RATIO", "SE", "ZN"], "Снижение общего белка (< 58 г/л) и глобулинов (< 26 г/л) в фазу «иммунной ямы»"),
+            "11.": (["BHB", "GLU", "UREA"], "Низкий уровень БГМК (< 0.25 ммоль/л) — задержка кетогенеза стенки рубца"),
+            "12.": (["FE", "CU", "TP"], "Снижение сывороточного железа (< 16 мкмоль/л) и меди при алиментарной анемии"),
+        }
+        _CALF_REF_STR = {
+            "GLU": "3.8–5.5 ммоль/л (телята 0–2 мес.)",
+            "BHB": "0.10–0.45 ммоль/л (до отъёма)",
+            "NEFA": "0.05–0.35 ммоль/л",
+            "TP": "58.0–72.0 г/л",
+            "ALB": "28.0–36.0 г/л",
+            "GLOB": "26.0–38.0 г/л",
+            "AG_RATIO": "0.80–1.25",
+            "UREA": "2.5–5.2 ммоль/л",
+            "CREA": "70–135 мкмоль/л",
+            "AST": "35–85 Ед/л",
+            "GGT": "10–35 Ед/л",
+            "BIL_T": "1.5–7.5 мкмоль/л",
+            "CHOL": "1.5–3.8 ммоль/л",
+            "TRIG": "0.15–0.45 ммоль/л",
+            "ALK_RES": "48–62 об.% CO₂",
+            "NA": "135–146 ммоль/л",
+            "K": "4.0–5.5 ммоль/л",
+            "CL": "96–108 ммоль/л",
+            "FE": "16.0–32.0 мкмоль/л",
+            "CU": "11.0–22.0 мкмоль/л",
+            "SE": "65–120 мкг/л",
+            "ZN": "12.0–22.0 мкмоль/л",
+        }
+
+        for s_name, s_pct in elev_z:
+            pref = s_name.split(".")[0] + "."
+            codes_s, exp_txt = _SYN_TO_LAB.get(pref, (["TP", "ALB", "GLU", "UREA"], "Контроль белково-энергетического обмена"))
+            for c_item in codes_s:
+                if c_item not in target_codes:
+                    target_codes.append(c_item)
+                    plan_rows.append({
+                        "Показатель крови для исследования": ANALYTE_FULL_NAMES.get(c_item, c_item),
+                        "Референс для телят": _CALF_REF_STR.get(c_item, "По норме лаборатории"),
+                        "Ожидаемый сдвиг по прогнозу ЗЦМ": f"<b>{s_name.split('. ', 1)[-1]} ({s_pct:.1f}%):</b> {exp_txt}",
+                    })
+
+        with st.container(border=True):
+            hz1, hz2 = st.columns([3, 1])
+            hz1.markdown(
+                f"<div class='block-banner-amber'>🔗 План лабораторной верификации прогноза из модуля ЗЦМ "
+                f"(возраст {zp['age_days']} дн., {zp['zcm_name']} — {zp['dose_g_L']} г/л, +{zp['temp_c']} °C)</div>",
+                unsafe_allow_html=True,
+            )
+            if hz2.button("🧹 Очистить привязку ЗЦМ", use_container_width=True, key="btn_clr_zcm_bio"):
+                st.session_state.pop("zcm_biochem_payload", None)
+                st.session_state.pop("biochem_age_points", None)
+                st.rerun()
+
+            st.caption(
+                f"Параметры рациона ЗЦМ: СВ {zp['mix_dm_pct']}%, осмоляльность {zp['osmolality']} мОсм/кг, "
+                f"ОЭ {zp['me_pct']}%, ПП {zp['cp_pct']}%, транзит белка {zp['undig_cp_g_day']} г/сут, прогноз привеса {zp['pred_adg_g']:.0f} г/сут."
+            )
+            _render_bio_table(pd.DataFrame(plan_rows))
+
+            # Фиксация и сравнение нескольких возрастных точек отбора крови (Точка 1 -> Точка 2 -> Точка 3)
+            st.markdown("**📈 Возрастная динамика лабораторных исследований (сравнение точек отбора и корректировка ЗЦМ):**")
+            pt_c1, pt_c2, pt_c3 = st.columns([1.4, 1, 1])
+            pt_label = pt_c1.text_input("Точка отбора (возраст / этап):", value=f"Точка {len(st.session_state.get('biochem_age_points', [])) + 1} ({zp['age_days']} дн. — {zp['zcm_name']} {zp['dose_g_L']} г/л)", key="bio_pt_lbl")
+            if pt_c2.button("💾 Зафиксировать текущий протокол как точку динамики", use_container_width=True, key="btn_save_bio_pt"):
+                if "biochem_last_proto" in st.session_state:
+                    animals_pt = st.session_state["biochem_last_proto"].get("animals", [])
+                    avg_pt: Dict[str, float] = {}
+                    for c_code in target_codes:
+                        vals_c = [a["values"][c_code] for a in animals_pt if c_code in a.get("values", {})]
+                        if vals_c:
+                            avg_pt[c_code] = round(sum(vals_c) / len(vals_c), 2)
+                    pts_list = st.session_state.setdefault("biochem_age_points", [])
+                    pts_list.append({"label": pt_label, "age_days": zp["age_days"], "dose_g_L": zp["dose_g_L"], "zcm_name": zp["zcm_name"], "avg": avg_pt})
+                    st.success(f"Точка «{pt_label}» сохранена ({len(pts_list)} шт. в динамике).")
+                else:
+                    st.warning("Сначала загрузите или введите протокол биохимии крови в Шаге 2 ниже и нажмите расчёт.")
+
+            if len(st.session_state.get("biochem_age_points", [])) >= 2:
+                pts_all = st.session_state["biochem_age_points"]
+                dyn_rows = []
+                for c_code in target_codes:
+                    row_d = {"Показатель": ANALYTE_FULL_NAMES.get(c_code, c_code), "Референс": _CALF_REF_STR.get(c_code, "—")}
+                    for pt_item in pts_all:
+                        row_d[pt_item["label"]] = pt_item["avg"].get(c_code, "—")
+                    first_v = pts_all[0]["avg"].get(c_code)
+                    last_v = pts_all[-1]["avg"].get(c_code)
+                    if isinstance(first_v, (int, float)) and isinstance(last_v, (int, float)):
+                        diff_v = round(last_v - first_v, 2)
+                        row_d["Динамика (Стало − Было)"] = f"<b>{diff_v:+.2f}</b>"
+                    else:
+                        row_d["Динамика (Стало − Было)"] = "—"
+                    dyn_rows.append(row_d)
+                _render_bio_table(pd.DataFrame(dyn_rows))
 
     cfg, run_engine_fn = init_biochem_core()
     if cfg is None or not callable(run_engine_fn):
