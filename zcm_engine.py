@@ -365,8 +365,9 @@ def evaluate_zcm_ration(
 
     base_risk = 42.0 if "лёгкая диарея" in health_state.lower() else (72.0 if "острая диарея" in health_state.lower() else (10.0 if "адаптации" in health_state.lower() else 3.0))
     age_mult = 1.35 if age_days <= 14 else (1.15 if age_days <= 25 else 0.85)
-    safe_meal_vol = bw_kg * 0.085
-    soft_meal_vol = bw_kg * 0.078
+    is_acute_diar = ("острая диарея" in health_state.lower())
+    safe_meal_vol = bw_kg * (0.055 if is_acute_diar else 0.085)
+    soft_meal_vol = bw_kg * (0.048 if is_acute_diar else 0.078)
     me_ratio = me_supplied / max(0.1, me_req_total)
     cp_ratio = cp_supplied / max(1.0, cp_req_total)
 
@@ -614,7 +615,7 @@ def optimize_zcm_addition(
 ) -> Tuple[int, Dict[str, Any], str]:
     """Подбирает оптимальную дозу ЗЦМ (0..120 г/л) с учётом реального привеса (с поправкой на здоровье), рисков ЖКТ и экономики."""
     h_info = CALF_HEALTH_STATES.get(health_state, CALF_HEALTH_STATES["Здоровый (нормальный водно-солевой баланс)"])
-    max_osm_limit = h_info["max_osm"]
+    max_osm_lim = h_info["max_osm"] - 20.0
     max_dm_limit = 15.0 if ("диарея" in health_state.lower() or "адаптации" in health_state.lower() or age_days <= 14) else 15.5
 
     base_eval = evaluate_zcm_ration(
@@ -637,8 +638,9 @@ def optimize_zcm_addition(
             continue
 
         gi_max = max([v for k, v in res["syndromes_map"].items() if k.startswith(("1.", "2.", "3.", "4.", "5.", "6."))] or [0.0])
-        # Жёсткий клинический фильтр: добавка ЗЦМ не должна провоцировать диарею (> 20%, если база была в норме)
-        if cand_g > 0 and gi_max > max(20.0, base_gi_max + 5.0):
+        is_mast_milk = (str(econ_cfg.get("milk_risk", "low")) == "high")
+        # Жёсткий клинический фильтр: добавка ЗЦМ не должна провоцировать диарею (> 20%, а при маститном молоке до 21 дн. запрещена соевая нагрузка)
+        if cand_g > 0 and (gi_max > max(20.0, base_gi_max + 3.0) or (is_mast_milk and age_days <= 21 and res["dig_cp_pct"] < 92.0 and cand_g > 15)):
             limited_by_gi = True
             continue
 
@@ -938,7 +940,7 @@ def find_optimal_feeding_strategies(
     и стартер для достижения target_adg_g с учётом ёмкости сычуга (≤ 8.5% ЖМ), качества молока и экономики.
     """
     h_info = CALF_HEALTH_STATES.get(health_state, CALF_HEALTH_STATES["Здоровый (нормальный водно-солевой баланс)"])
-    max_osm_lim = h_info["max_osm"]
+    max_osm_lim = h_info["max_osm"] - 20.0
     max_dm_lim = 15.0 if ("диарея" in health_state.lower() or "адаптации" in health_state.lower() or age_days <= 14) else 15.5
     safe_meal_L = round(bw_kg * 0.082, 2)
     # С 42-го дня жизни выпойку молока не наращиваем (подготовка к отъёму за счёт стартера, NASEM 2021)
@@ -948,7 +950,7 @@ def find_optimal_feeding_strategies(
     if "острая диарея" in health_state.lower():
         rec_starter = 0.0
     elif age_days > 5:
-        min_st = 0.15 if age_days <= 14 else (0.45 if age_days <= 30 else 1.25)
+        min_st = 0.15 if age_days <= 14 else (0.45 if age_days <= 30 else (1.55 if age_days >= 45 else 1.15))
         rec_starter = max(starter_kg_day, min_st)
 
     rec_elec_cfg = dict(elec_cfg)
@@ -979,7 +981,8 @@ def find_optimal_feeding_strategies(
                     if ev["daily_mix_L"] > max_day_L or ev["osmolality"] > max_osm_lim or ev["mix_dm_pct"] > max_dm_lim:
                         continue
                     gi_max = max([v for k, v in ev["syndromes_map"].items() if k.startswith(("1.", "2.", "3.", "4.", "5.", "6."))] or [0.0])
-                    if gi_max > 22.0 and g_dose > 0:
+                    is_mast_m = (str(econ_cfg.get("milk_risk", "low")) == "high")
+                    if g_dose > 0 and (gi_max > (32.0 if is_mast_m else 22.0) or (is_mast_m and age_days <= 21 and ev["dig_cp_pct"] < 92.0 and g_dose > 15)):
                         continue
                     eff_adg = ev.get("effective_adg_g", ev["pred_adg_g"])
                     adg_gap = abs(target_adg_g - eff_adg)
