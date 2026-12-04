@@ -161,8 +161,19 @@ def evaluate_zcm_ration(
     vol_per_feeding_L: float,
     econ_cfg: Dict[str, float],
     health_state: str = "Здоровый (нормальный водно-солевой баланс)",
+    pbpk_phys: Dict[str, float] | None = None,
 ) -> Dict[str, Any]:
-    """Полный нутрициологический, физиологический и экономический расчёт рациона телёнка."""
+    """Полный нутрициологический, физиологический (с интеграцией PBPK) и экономический расчёт рациона телёнка."""
+    p_phys = pbpk_phys or {}
+    pbpk_blood_L = float(p_phys.get("blood_L", round(bw_kg * 0.078, 2)))
+    pbpk_base_ht = float(p_phys.get("hematocrit_pct", 33.0))
+    pbpk_abom_g = float(p_phys.get("abomasum_g", round(bw_kg * 3.8, 0)))
+    pbpk_liver_g = float(p_phys.get("liver_g", round(bw_kg * 28.7, 0)))
+    pbpk_kidneys_g = float(p_phys.get("kidneys_g", round(bw_kg * 5.2, 0)))
+    pbpk_co_lh = float(p_phys.get("cardiac_output_lh", round(bw_kg * 6.8, 1)))
+
+    feeding_method = str(econ_cfg.get("feeding_method", "nipple"))  # nipple | bucket | auto
+    mix_temp_c = float(econ_cfg.get("mix_temp_c", 39.0))
     ebw = 0.94 * bw_kg
     lct = 15.0 if age_days < 21 else 5.0
     cold_factor = 1.0 + max(0.0, (lct - temp_c) * 0.02)
@@ -230,11 +241,13 @@ def evaluate_zcm_ration(
     m_dig_cp = max(0.75, 0.95 - milk_dig_pen)
     m_dig_lac = max(0.80, 0.98 - milk_dig_pen * 0.7)
 
-    me_milk_1L = ((m_fat_g * 38.9 * m_dig_fat + m_cp_g * 23.8 * m_dig_cp + m_lact_g * 16.5 * m_dig_lac) / 1000.0)
-    me_zcm_1L = ((z_fat_g * 38.9 * dig_fat_zcm + z_cp_g * 23.8 * dig_cp_zcm + z_lact_g * 16.5 * 0.96) / 1000.0)
+    # Спазм сосудов слизистой сычуга/тонкого кишечника при холодной смеси (< 37 °C) снижает гиперемию ЖКТ и скорость всасывания
+    cold_mix_abs_mult = max(0.86, 1.0 - max(0.0, 37.0 - mix_temp_c) * 0.022)
+    me_milk_1L = ((m_fat_g * 38.9 * m_dig_fat + m_cp_g * 23.8 * m_dig_cp + m_lact_g * 16.5 * m_dig_lac) / 1000.0) * cold_mix_abs_mult
+    me_zcm_1L = ((z_fat_g * 38.9 * dig_fat_zcm + z_cp_g * 23.8 * dig_cp_zcm + z_lact_g * 16.5 * 0.96) / 1000.0) * cold_mix_abs_mult
     me_elec_1L = (elec_g_per_L * (elec_cfg.get("glucose_g_100g", 0.0) / 100.0) * 15.7) / 1000.0
     me_per_L = (me_milk_1L + me_zcm_1L + me_elec_1L) / vol_factor
-    eff_cp_per_L = (m_cp_g * (m_dig_cp / 0.95) + z_cp_g * (dig_cp_zcm / 0.95)) / vol_factor
+    eff_cp_per_L = ((m_cp_g * (m_dig_cp / 0.95) + z_cp_g * (dig_cp_zcm / 0.95)) / vol_factor) * cold_mix_abs_mult
 
     if "dig_1_14" in starter_cfg:
         rumen_dev_factor = starter_cfg["dig_1_14"] if age_days <= 14 else (starter_cfg["dig_15_30"] if age_days <= 30 else starter_cfg["dig_31_plus"])
@@ -366,12 +379,18 @@ def evaluate_zcm_ration(
     base_risk = 42.0 if "лёгкая диарея" in health_state.lower() else (72.0 if "острая диарея" in health_state.lower() else (10.0 if "адаптации" in health_state.lower() else 3.0))
     age_mult = 1.35 if age_days <= 14 else (1.15 if age_days <= 25 else 0.85)
     is_acute_diar = ("острая диарея" in health_state.lower())
-    safe_meal_vol = bw_kg * (0.055 if is_acute_diar else 0.085)
-    soft_meal_vol = bw_kg * (0.048 if is_acute_diar else 0.078)
+    # Аллометрическая поправка ёмкости сычуга через массу пустого сычуга из PBPK (эталон 3.8 г/кг ЖМ)
+    abom_rel_factor = min(1.08, max(0.90, (pbpk_abom_g / max(10.0, bw_kg)) / 3.8))
+    safe_meal_vol = bw_kg * (0.055 if is_acute_diar else 0.085) * abom_rel_factor
+    soft_meal_vol = bw_kg * (0.048 if is_acute_diar else 0.078) * abom_rel_factor
     me_ratio = me_supplied / max(0.1, me_req_total)
     cp_ratio = cp_supplied / max(1.0, cp_req_total)
 
-    s_rumen_drink = round(min(94.0, max(1.5, 2.0 + max(0.0, (vol_per_feeding_L - soft_meal_vol) * 52.0) + max(0.0, (vol_per_feeding_L - safe_meal_vol) * 85.0))), 1)
+    # Влияние техники выпойки (ведро хуже смыкает пищеводный жёлоб, чем соска) и температуры смеси (< 37 °C)
+    bucket_groove_pen = 9.5 if (feeding_method == "bucket" and age_days <= 28) else (4.0 if feeding_method == "bucket" else 0.0)
+    cold_groove_pen = max(0.0, (37.0 - mix_temp_c) * 4.2)
+    hot_burn_pen = max(0.0, (mix_temp_c - 41.0) * 6.0)
+    s_rumen_drink = round(min(94.0, max(1.5, 2.0 + bucket_groove_pen + cold_groove_pen + hot_burn_pen + max(0.0, (vol_per_feeding_L - soft_meal_vol) * 52.0) + max(0.0, (vol_per_feeding_L - safe_meal_vol) * 85.0))), 1)
     s_tympany = round(min(92.0, max(1.5, 2.0 + max(0.0, (mix_dm_pct - max_safe_dm_pct) * 19.0 * age_mult) + max(0.0, fiber_excess * 14.0 * zcm_dm_share))), 1)
     bicarb_g_in_L = (elec_g_per_L * float(elec_cfg.get("nahco3_g_100g", 0.0)) / 100.0) if (not elec_in_water and elec_g_per_L > 0) else 0.0
     elec_curd_pen = (bicarb_g_in_L * 18.0) if bicarb_g_in_L > 0.05 else (5.0 if (not elec_in_water and elec_g_per_L > 0) else 0.0)
@@ -504,6 +523,22 @@ def evaluate_zcm_ration(
         treatment_complexity = "Критическая (интенсивная в/в инфузия, антибактериальная/антитоксическая терапия, риск падежа, ~105 BYN/гол)"
         vet_cost_est_byn = 105.0
 
+    # Интеграция PBPK-гемодинамики, ОЦК, гематокрита (Ht) и почечной потребности в свободной воде
+    dehyd_pct_bw = (
+        (6.5 if is_acute_diar else (3.5 if "лёгкая диарея" in health_state.lower() else 0.0))
+        + max(0.0, (osmolality - h_info["max_osm"]) * 0.025)
+        + max(0.0, (temp_c - 25.0) * 0.25)
+    )
+    if elec_in_water and elec_g_per_L > 0 and 280.0 <= elec_water_osm <= 420.0:
+        dehyd_pct_bw = max(0.0, dehyd_pct_bw - 2.2)
+    dehyd_pct_bw = round(min(11.5, dehyd_pct_bw), 1)
+    plasma_deficit_L = round((bw_kg * (dehyd_pct_bw / 100.0)) * 0.35, 2)
+    proj_hematocrit_pct = round(min(52.0, pbpk_base_ht * (pbpk_blood_L / max(0.8, pbpk_blood_L - plasma_deficit_L))), 1)
+    renal_water_need_L = round(max(0.5, (bw_kg * 0.09) + starter_kg_day * 3.5 + max(0.0, (osmolality - 350.0) * 0.008) + max(0.0, (temp_c - 20.0) * 0.12)), 2)
+
+    fcr_dm_kg_per_gain = round(dmi_total_kg / max(0.10, effective_adg_g / 1000.0), 2)
+    roi_gain_pct = round(((live_weight_price - cost_per_kg_gain) / max(0.1, cost_per_kg_gain)) * 100.0, 1) if cost_per_kg_gain > 0 else 0.0
+
     expected_sick_calves = round(n_calves * (combined_morbidity_pct / 100.0), 1)
     vet_cost_group_byn = round(expected_sick_calves * vet_cost_est_byn, 2)
     disease_gain_loss_byn = round(group_gain_loss_kg * live_weight_price, 2)
@@ -511,6 +546,18 @@ def evaluate_zcm_ration(
     net_combined_effect_byn = round(total_combined_effect_byn - vet_cost_group_byn - disease_gain_loss_byn - mortality_loss_byn, 2)
 
     return {
+        "fcr_dm_kg_per_gain": fcr_dm_kg_per_gain,
+        "roi_gain_pct": roi_gain_pct,
+        "pbpk_blood_L": round(pbpk_blood_L, 2),
+        "pbpk_base_ht": round(pbpk_base_ht, 1),
+        "proj_hematocrit_pct": proj_hematocrit_pct,
+        "dehyd_pct_bw": dehyd_pct_bw,
+        "plasma_deficit_L": plasma_deficit_L,
+        "renal_water_need_L": renal_water_need_L,
+        "pbpk_abom_g": round(pbpk_abom_g, 0),
+        "pbpk_liver_g": round(pbpk_liver_g, 0),
+        "pbpk_kidneys_g": round(pbpk_kidneys_g, 0),
+        "pbpk_co_lh": round(pbpk_co_lh, 1),
         "potential_adg_g": pred_adg_g,
         "effective_adg_g": round(effective_adg_g, 0),
         "net_combined_effect_byn": net_combined_effect_byn,
@@ -615,7 +662,7 @@ def optimize_zcm_addition(
 ) -> Tuple[int, Dict[str, Any], str]:
     """Подбирает оптимальную дозу ЗЦМ (0..120 г/л) с учётом реального привеса (с поправкой на здоровье), рисков ЖКТ и экономики."""
     h_info = CALF_HEALTH_STATES.get(health_state, CALF_HEALTH_STATES["Здоровый (нормальный водно-солевой баланс)"])
-    max_osm_lim = h_info["max_osm"] - 20.0
+    max_osm_limit = h_info["max_osm"] - 20.0
     max_dm_limit = 15.0 if ("диарея" in health_state.lower() or "адаптации" in health_state.lower() or age_days <= 14) else 15.5
 
     base_eval = evaluate_zcm_ration(

@@ -79,6 +79,6 @@
     ],
     "sidebar_logo": "branding_assets\\Sarafanova_test_sidebar_ЛогоДП.png",
     "watermark_logo": "branding_assets\\Sarafanova_test_watermark_ЛогоДП.png",
-    "stealth_blocked": false
+    "stealth_blocked": true
   }
 }

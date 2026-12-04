@@ -270,6 +270,11 @@ st.markdown(
         border: 1.5px solid #e11d48 !important;
         color: #881337 !important;
     }
+    div.st-key-sb_btn_zcm_to_fb button {
+        background: linear-gradient(90deg, #f0fdf4 0%, #dcfce7 100%) !important;
+        border: 1.5px solid #15803d !important;
+        color: #14532d !important;
+    }
     div.st-key-sb_btn_reset_all_zcm button {
         background: linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%) !important;
         border: 1.5px solid #f59e0b !important;
@@ -1011,13 +1016,35 @@ def page_zcm():
                     )
 
         with st.expander(st.session_state.get("zcm_dom_salt", "") + next_sb("Телёнок и состояние"), expanded=False):
-            age_days = st.slider("Возраст телёнка (дней)", 1, 90, st.session_state.get("zcm_age", 14), key="zcm_age")
-            ref_bw = round(lin2020_ref_bw(age_days), 1)
-            if st.session_state.get("_last_zcm_age") != age_days:
-                st.session_state["_last_zcm_age"] = age_days
-                st.session_state["zcm_bw_val"] = ref_bw
-            bw_kg = st.number_input("Живая масса (кг)", 25.0, 180.0, float(st.session_state.get("zcm_bw_val", ref_bw)), 0.5, key="zcm_bw_val")
-            hint_green(f"Эталон в {age_days} дн.: <b>{ref_bw} кг</b> <i>(Lin et al., 2020 — s006)</i>")
+            is_group_age_range = False
+            if has_access("zcm_func_age_range"):
+                grp_mode = st.radio("Комплектование секции:", ["Один возраст (однородная группа)", "Сборная группа (диапазон возрастов ОТ — ДО)"], key="zcm_grp_mode")
+                is_group_age_range = grp_mode.startswith("Сборная")
+
+            if is_group_age_range:
+                age_min_d, age_max_d = st.slider("Возрастной коридор в группе (дней: ОТ — ДО)", 1, 90, st.session_state.get("zcm_age_rng", (10, 24)), key="zcm_age_rng")
+                age_days = int(age_min_d)  # Пороги безопасности ЖКТ/сычуга считаются строго по младшим в секции
+                age_spread = int(age_max_d - age_min_d)
+                bw_young = round(lin2020_ref_bw(age_min_d), 1)
+                bw_old = round(lin2020_ref_bw(age_max_d), 1)
+                ref_bw = round((bw_young + bw_old) / 2.0, 1)
+                if st.session_state.get("_last_zcm_age") != (age_min_d, age_max_d):
+                    st.session_state["_last_zcm_age"] = (age_min_d, age_max_d)
+                    st.session_state["zcm_bw_val"] = bw_young
+                bw_kg = st.number_input("Живая масса младших в группе (кг)", 25.0, 180.0, float(st.session_state.get("zcm_bw_val", bw_young)), 0.5, key="zcm_bw_val")
+                if age_spread > 14:
+                    hint_green(f"⚠️ Разбежка в группе <b>{age_spread} дн. (> 14 дн.)</b>: младшие ({age_min_d} дн., {bw_young} кг) и старшие ({age_max_d} дн., {bw_old} кг) — высокий риск перезаражения и недокорма старших!")
+                else:
+                    hint_green(f"Группа <b>{age_min_d}–{age_max_d} дн.</b> (разбежка {age_spread} дн. ≤ 14 дн.): безопасность по младшим ({bw_young} кг), старшие ({bw_old} кг) добирают энергию стартером.")
+            else:
+                age_min_d = age_max_d = age_days = st.slider("Возраст телёнка (дней)", 1, 90, st.session_state.get("zcm_age", 14), key="zcm_age")
+                age_spread = 0
+                ref_bw = round(lin2020_ref_bw(age_days), 1)
+                if st.session_state.get("_last_zcm_age") != age_days:
+                    st.session_state["_last_zcm_age"] = age_days
+                    st.session_state["zcm_bw_val"] = ref_bw
+                bw_kg = st.number_input("Живая масса (кг)", 25.0, 180.0, float(st.session_state.get("zcm_bw_val", ref_bw)), 0.5, key="zcm_bw_val")
+                hint_green(f"Эталон в {age_days} дн.: <b>{ref_bw} кг</b> <i>(Lin et al., 2020 — s006)</i>")
 
             health_state = st.selectbox("Физиологическое состояние телёнка", list(CALF_HEALTH_STATES.keys()), key="zcm_hstate_arch")
             h_meta = CALF_HEALTH_STATES[health_state]
@@ -1096,6 +1123,21 @@ def page_zcm():
         with st.expander(st.session_state.get("zcm_dom_salt", "") + next_sb("Режим выпойки"), expanded=False):
             feedings_day = st.selectbox("Кратность выпойки (раз/сут)", [2, 3, 4], index=[2, 3, 4].index(st.session_state.get("zcm_fday", 3)), key="zcm_fday")
             vol_meal_L = st.number_input("Объём одной выпойки (л)", 1.0, 6.0, float(st.session_state.get("zcm_vmeal", 2.5)), 0.25, key="zcm_vmeal")
+            FEED_METHODS = {
+                "Сосковая поилка / сосковое ведро (оптимально)": "nipple",
+                "Автопоилка / молочное такси с соской": "auto",
+                "Открытое ведро без соски (риск сброса в рубец)": "bucket",
+            }
+            f_meth_lbl = st.selectbox("Способ выпойки", list(FEED_METHODS.keys()), key="zcm_fmethod")
+            f_meth_code = FEED_METHODS[f_meth_lbl]
+            mix_temp_in = st.slider("Температура смеси при раздаче (°C)", 32.0, 42.0, float(st.session_state.get("zcm_mtemp", 39.0)), 0.5, key="zcm_mtemp")
+            if mix_temp_in < 37.0:
+                hint_green(f"⚠️ Остывшая смесь (<b>+{mix_temp_in:.1f} °C < 37 °C</b>): спазм сосудов ЖКТ и неполное смыкание пищеводного жёлоба!")
+            elif mix_temp_in > 41.0:
+                hint_green(f"⚠️ Перегретая смесь (<b>+{mix_temp_in:.1f} °C > 41 °C</b>): риск ожога слизистой и денатурации белка!")
+            else:
+                hint_green(f"Оптимальная температура выпойки (<b>+{mix_temp_in:.1f} °C</b>, коридор 38–40 °C).")
+
             abom_g = round(db.calculate_organ_volume_L("pbpk_cattle_calves", "Abomasum", bw_kg) * 1000)
             safe_meal = round(bw_kg * 0.085, 2)
             hint_green(f"Макс. безопасная выпойка: <b>≤ {safe_meal} л</b> (пустой сычуг = {abom_g} г) <i>(Lin et al., 2020 — s007)</i>")
@@ -1134,7 +1176,22 @@ def page_zcm():
         else:
             col_brix, col_vol = 24.0, 3.5
 
-    econ_cfg = {"is_market_milk": m_grade["is_market"], "milk_risk": m_grade.get("risk", "low"), "price_market_milk": p_mkt, "price_lowgrade_milk": p_low, "price_starter_kg": p_st, "price_live_kg": p_live, "n_calves": int(n_calves), "period_days": int(period_days), "colostrum_brix": float(col_brix), "colostrum_vol_L": float(col_vol), "biosecurity_mult": float(bio_mult_val)}
+    _calf_pbpk_prof = db.get_pbpk_profile("pbpk_cattle_calves")
+    _pbpk_phys_dict = {
+        "blood_L": round(db.calculate_organ_volume_L("pbpk_cattle_calves", "Blood", bw_kg), 2),
+        "hematocrit_pct": float(_calf_pbpk_prof["systemic"]["Hematocrit_pct"]["mean"]),
+        "abomasum_g": round(db.calculate_organ_volume_L("pbpk_cattle_calves", "Abomasum", bw_kg) * 1000),
+        "liver_g": round(db.calculate_organ_volume_L("pbpk_cattle_calves", "Liver", bw_kg) * 1000),
+        "kidneys_g": round(db.calculate_organ_volume_L("pbpk_cattle_calves", "Kidneys", bw_kg) * 1000),
+        "cardiac_output_lh": round(_calf_pbpk_prof["systemic"]["Cardiac_Output_L_h_kg"]["mean"] * bw_kg, 1),
+    }
+    econ_cfg = {
+        "is_market_milk": m_grade["is_market"], "milk_risk": m_grade.get("risk", "low"),
+        "feeding_method": f_meth_code, "mix_temp_c": float(mix_temp_in),
+        "price_market_milk": p_mkt, "price_lowgrade_milk": p_low, "price_starter_kg": p_st, "price_live_kg": p_live,
+        "n_calves": int(n_calves), "period_days": int(period_days), "colostrum_brix": float(col_brix),
+        "colostrum_vol_L": float(col_vol), "biosecurity_mult": float(bio_mult_val),
+    }
 
     # Априори открыт только ОДИН ЗЦМ; сравнение со вторым включается галочкой по желанию
     if "zcm_dom_salt" not in st.session_state:
@@ -1186,7 +1243,7 @@ def page_zcm():
             if has_access("zcm_func_auto_optimize"):
                 st.markdown(f"<div class='rec-callout'>{st.session_state.get('reason1', '')}</div>", unsafe_allow_html=True)
 
-    r1 = evaluate_zcm_ration(age_days, bw_kg, temp_c, target_adg, milk_cfg, zcm1_cfg, float(dose1_g), starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state)
+    r1 = evaluate_zcm_ration(age_days, bw_kg, temp_c, target_adg, milk_cfg, zcm1_cfg, float(dose1_g), starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state, _pbpk_phys_dict)
     r2 = evaluate_zcm_ration(age_days, bw_kg, temp_c, target_adg, milk_cfg, zcm2_cfg, float(dose2_g), starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state) if (has_compare and zcm2_cfg) else None
     _gi_diar_max = max([v for k, v in r1["syndromes_map"].items() if k.startswith(("1.", "2.", "3.", "4.", "5.", "6."))] or [r1["diarrhea_risk_pct"]])
     
@@ -1322,6 +1379,8 @@ def page_zcm():
         z_tabs.append("💰 Экономика и структура затрат")
     if has_access("zcm_tab_growth_phys"):
         z_tabs.append("📈 Прогноз роста и физиология")
+    if has_access("zcm_tab_summary_conclusion"):
+        z_tabs.append("📋 Заключение и выводы")
 
     created_tabs = st.tabs(z_tabs)
     t_idx = 0
@@ -1352,6 +1411,7 @@ def page_zcm():
             {"Показатель": "Обеспеченность переваримой энергией (поддержание + рост) / Потребность", zcm1_cfg["name"]: color_badge(f"{r1['me_sup']} / {r1['me_req']} МДж ({r1['me_pct']}%)", status_pct(r1["me_pct"]))},
             {"Показатель": "Обеспеченность усвояемым протеином (поддержание + рост) / Потребность", zcm1_cfg["name"]: color_badge(f"{r1['cp_sup']} / {r1['cp_req']} г ({r1['cp_pct']}%)", status_pct(r1["cp_pct"], True, r1["dig_cp_pct"]))},
             {"Показатель": "Прогноз с/с привеса с учётом здоровья (г/сут)", zcm1_cfg["name"]: color_badge(f"{shown_adg:.0f} г/сут (цель {target_adg}{adg_sub_note})", "ok" if shown_adg >= target_adg * 0.97 else ("warn" if shown_adg >= target_adg * 0.85 else "bad"))},
+            {"Показатель": "Конверсия сухого вещества (FCR, кг СВ / 1 кг привеса)", zcm1_cfg["name"]: color_badge(f"{r1.get('fcr_dm_kg_per_gain', 1.6):.2f} кг СВ/кг (норма 1.45–1.80)", "ok" if r1.get("fcr_dm_kg_per_gain", 1.6) <= 1.85 else ("warn" if r1.get("fcr_dm_kg_per_gain", 1.6) <= 2.15 else "bad"))},
             {"Показатель": "Ведущие риски патологий (синдромы > 15% по убыванию / макс.)", zcm1_cfg["name"]: _fmt_risk_badges_multiline(r1)},
             ]
             if has_access("zcm_block_osmolality"):
@@ -1477,6 +1537,7 @@ def page_zcm():
                 {"Показатель прогноза": "Максимальный риск ведущей патологии (по всем 12 синдромам)", "Прогнозное значение": _badge_risk(r1["diarrhea_risk_pct"], 15.0, 30.0)},
                 {"Показатель прогноза": "Вероятность клинической диареи / энтерита ЖКТ (синдромы №1–№6)", "Прогнозное значение": _badge_risk(_gi_diar_max, 15.0, 30.0)},
                 {"Показатель прогноза": "Восприимчивость к вторичным патогенам (E. coli, рота-/коронавирус, криптоспоридии, респираторные инфекции — БРК)", "Прогнозное значение": _badge_risk(r1["pathogen_suscept_pct"], 20.0, 40.0)},
+                {"Показатель прогноза": f"Водно-солевой баланс (PBPK: ОЦК {r1['pbpk_blood_L']} л, норма Ht {r1['pbpk_base_ht']}%) и потребность в воде", "Прогнозное значение": color_badge(f"Прогноз Ht: {r1['proj_hematocrit_pct']}% (дегидратация {r1['dehyd_pct_bw']}%) | Вода: {r1['renal_water_need_L']} л/сут", "ok" if r1["proj_hematocrit_pct"] <= 37.5 else ("warn" if r1["proj_hematocrit_pct"] <= 41.0 else "bad"))},
                 {"Показатель прогноза": "Ожидаемая сохранность телят / риск гибели (выбытия)", "Прогнозное значение": f"Сохранность: <b>{r1['expected_herd_survival_pct']}%</b> (риск выбытия: {_badge_risk(r1['mortality_risk_pct'], 3.0, 8.0)})"},
                 {"Показатель прогноза": f"Потери живой массы за период ({period_days} дн. на {n_calves} гол.)", "Прогнозное значение": color_badge(f"−{r1['adg_loss_g_day']:.0f} г/сут (−{r1['group_gain_loss_kg']:.1f} кг по группе)", "ok" if r1["adg_loss_g_day"] <= 20 else ("warn" if r1["adg_loss_g_day"] <= 60 else "bad"))},
                 {"Показатель прогноза": "Долгосрочный эффект: недобор молока за 1-ю лактацию (Soberon et al., 2012)", "Прогнозное значение": color_badge(f"−{r1['first_lact_milk_loss_kg']:.0f} кг молока / корову (сдвиг 1-го отёла: +{r1['calving_delay_months']} мес.)", "ok" if r1["first_lact_milk_loss_kg"] <= 150 else ("warn" if r1["first_lact_milk_loss_kg"] <= 500 else "bad"))},
@@ -1922,6 +1983,7 @@ def page_zcm():
                 {"Показатель": f"Потребность в стартере за {period_days} дн. с учётом роста ЖМ (до {r1['dyn_end_bw_kg']} кг)", zcm1_cfg["name"]: f"<b>{r1['dyn_starter_group_kg']:.1f} кг</b>"},
                 {"Показатель": "Стоимость кормодня на 1 телёнка (BYN / гол / сут)", zcm1_cfg["name"]: f"{r1['total_cost_day']:.2f} BYN/сут"},
                 {"Показатель": f"Затраты на кормление группы за {period_days} дн. ({r1['total_cost_day']:.2f} × {n_calves} × {period_days})", zcm1_cfg["name"]: f"<b>{r1['total_cost_group_period']:.2f} BYN</b> (с учётом роста: {r1['dyn_cost_group_byn']:.2f} BYN)"},
+                {"Показатель": "Конверсия сухого вещества (FCR) / Рентабельность прироста ЖМ", zcm1_cfg["name"]: color_badge(f"FCR: {r1.get('fcr_dm_kg_per_gain', 1.6):.2f} кг СВ/кг | Рентаб.: {r1.get('roi_gain_pct', 0):+.1f}%", "ok" if r1.get("roi_gain_pct", 0) >= 25 else ("warn" if r1.get("roi_gain_pct", 0) >= 0 else "bad"))},
                 {"Показатель": "Себестоимость 1 кг привеса: ваш рацион vs пустое молоко", zcm1_cfg["name"]: color_badge(f"{r1['cost_per_kg_gain']:.2f} BYN/кг (против {r1['ctrl_cost_per_kg_gain']:.2f} BYN/кг)", "ok" if r1["cost_per_kg_gain"] <= r1["ctrl_cost_per_kg_gain"] else "warn")},
                 {"Показатель": f"Эффект от ЗЦМ (экономия на себестоимости {r1['total_gain_group_kg']:.1f} кг привеса)", zcm1_cfg["name"]: color_badge(f"{r1['zcm_cost_saving_byn']:+.2f} BYN", "ok" if r1["zcm_cost_saving_byn"] >= 0 else "bad")},
                 {"Показатель": f"Эффект от стартерного комбикорма за {period_days} дн.", zcm1_cfg["name"]: f"{r1['starter_effect_byn']:+.2f} BYN"},
@@ -2028,19 +2090,96 @@ def page_zcm():
             else:
                 enzyme_fact = f"Ферментная система тонкого кишечника и микрофлора рубца зрелые: допускается до 3.5% клетчатки в ЗЦМ и активное скармливание престартера."
 
+            _hep_flow_lh = round(co_lh * 0.24, 1)
+            _ren_flow_lh = round(co_lh * 0.16, 1)
+            _gi_flow_lh = round(co_lh * 0.18, 1)
+            _abom_rel_lim = round(bw_kg * (0.055 if "острая диарея" in health_state.lower() else 0.085) * min(1.08, max(0.90, (abom_g / max(10.0, bw_kg)) / 3.8)), 2)
+
             phys_passport = pd.DataFrame([
-                {"Орган / Система (Источник)": "1. Сычуг (Lin et al., 2020 — s007)", "Расчётный показатель": f"{abom_g} г (0.38% ЖМ)", "Практический вывод для принятия решений": f"Макс. безопасная выпойка за 1 раз: {safe_meal_L} л (≤ 8.5% ЖМ). Превышение раскрывает пищеводный жёлоб и вызывает заброс смеси в рубец с бродильной диареей."},
-                {"Орган / Система (Источник)": "2. Рубец и сетка (Lin et al., 2020 — s007)", "Расчётный показатель": f"{rumen_g} г (зрелость {r1['rumen_dev_pct']:.0f}%)", "Практический вывод для принятия решений": f"Суточный лимит жидких кормов: до {max_day_liquid_L} л/сут. С 4-го дня нужен свободный доступ к воде и стартеру; отъём возможен при поедании ≥ 1.5 кг стартера 3 дня подряд."},
-                {"Орган / Система (Источник)": "3. Тонкий кишечник и ферменты (s007 / NASEM)", "Расчётный показатель": f"{si_g} г (2.51% ЖМ)", "Практический вывод для принятия решений": enzyme_fact},
-                {"Орган / Система (Источник)": "4. Толстый кишечник (Lin et al., 2020 — s007)", "Расчётный показатель": f"{li_g} г (0.88% ЖМ)", "Практический вывод для принятия решений": "Непереваренный белок и клетчатка ЗЦМ попадают в ободочную кишку, вызывая гнилостное брожение, повышение осмотического давления и диарею."},
-                {"Орган / Система (Источник)": "5. Печень (Lin et al., 2020 — s007)", "Расчётный показатель": f"{liver_g} г (2.87% ЖМ)", "Практический вывод для принятия решений": "Обеспечивает глюконеогенез и окисление жирных кислот. При резком переводе на дешёвый животный жир возможна жировая инфильтрация печени."},
-                {"Орган / Система (Источник)": "6. Почки и водный обмен (s007 / Constable)", "Расчётный показатель": f"Почки: {kidneys_g} г | Вода: {water_need_L} л/сут", "Практический вывод для принятия решений": f"При осмоляльности смеси > 420 мОсм/кг почкам требуется дополнительно {water_need_L} л чистой тёплой воды в сутки для выведения избытка солей Na+ и Cl-."},
-                {"Орган / Система (Источник)": "7. Кровь и пороги обезвоживания (s007, s011)", "Расчётный показатель": f"ОЦК: {blood_L} л | Норма Ht: {hct_pct:.1f}%", "Практический вывод для принятия решений": f"Потеря 5% ЖМ ({dehyd_5} л) — лёгкая дегидратация (оральный электролит); 8% ЖМ ({dehyd_8} л) — сгущение крови (Ht > 42%); ≥ 10% ЖМ ({dehyd_10} л) — угроза жизни (в/в инфузия)."},
-                {"Орган / Система (Источник)": "8. Сердечный выброс и кровоток ЖКТ (s010)", "Расчётный показатель": f"СВ: {co_lh} л/ч ({c_prof['systemic']['Cardiac_Output_L_h_kg']['mean']:.2f} л/ч/кг)", "Практический вывод для принятия решений": "После выпойки кровоток в слизистой сычуга и тонкого кишечника возрастает на 35–40% — холодная смесь (< 36 °C) вызывает спазм сосудов и тормозит всасывание."},
-                {"Орган / Система (Источник)": "9. Терморегуляция и бурый жир (NASEM, 2021)", "Расчётный показатель": f"НКТ: +{lct_now} °C | Доп. расход ОЭ: {cold_extra_mj} МДж/сут", "Практический вывод для принятия решений": f"При текущей температуре {temp_c} °C телёнок тратит дополнительно {cold_extra_mj} МДж/сут на обогрев (эквивалент ~{round(cold_extra_mj / max(0.1, r1['me_per_L']), 2)} л готовой смеси в сутки)."},
-                {"Орган / Система (Источник)": "10. Иммунный статус («иммунная яма»)", "Расчётный показатель": f"Возраст {age_days} дн. ({'фаза спада IgG' if 14 <= age_days <= 35 else 'стабильная фаза'})", "Практический вывод для принятия решений": "С 14-го по 35-й день материнские колостральные антитела истощаются, а собственный иммунитет ещё формируется — критически важны стабильность рецептуры ЗЦМ и гигиена выпойки."},
+                {"Орган / Система (Источник)": "1. Сычуг и пищеводный жёлоб (Lin et al., 2020 — s007)", "Расчётный показатель": f"{abom_g} г (лимит 1 дачи: ≤ {_abom_rel_lim} л)", "Практический вывод для принятия решений": f"Аллометрический лимит разовой выпойки с учётом состояния: ≤ {_abom_rel_lim} л. При поении из открытого ведра или температуре смеси < 37 °C (сейчас +{mix_temp_in:.1f} °C) жёлоб смыкается неполностью и молоко сбрасывается в рубец."},
+                {"Орган / Система (Источник)": "2. Рубец и сетка (Lin et al., 2020 — s007)", "Расчётный показатель": f"{rumen_g} г (зрелость {r1['rumen_dev_pct']:.0f}%)", "Практический вывод для принятия решений": f"Суточный лимит молочной смеси: до {max_day_liquid_L} л/сут (сверх него даётся только свободная вода и электролит). Готовность к отъёму наступает при поедании стартера ≥ 1.5 кг/сут 3 дня подряд."},
+                {"Орган / Система (Источник)": "3. Тонкий кишечник и ферменты (s007 / NASEM)", "Расчётный показатель": f"{si_g} г | Усвояемость СП/жир: {r1['dig_cp_pct']}% / {r1['dig_fat_pct']}%", "Практический вывод для принятия решений": enzyme_fact},
+                {"Орган / Система (Источник)": "4. Толстый кишечник и транзит белка (s007)", "Расчётный показатель": f"{li_g} г | Транзит белка: {r1['undig_cp_g_day']} г/сут", "Практический вывод для принятия решений": f"Непереваренный белок ({round(r1['undig_cp_g_day'] / max(20.0, bw_kg), 2)} г/кг ЖМ/сут, порог ≤ 0.31) и клетчатка попадают в ободочную кишку, провоцируя гнилостный токсикоз и диарею."},
+                {"Орган / Система (Источник)": "5. Печень и портальный кровоток (PBPK s007/s010)", "Расчётный показатель": f"{liver_g} г | Кровоток печени: ~{_hep_flow_lh} л/ч", "Практический вывод для принятия решений": "Обеспечивает глюконеогенез и окисление жирных кислот. При дефиците ОЭ на холоде или грубых животных жирах ЗЦМ печёночный кровоток перегружается НЭЖК (риск стеатоза)."},
+                {"Орган / Система (Источник)": "6. Почки и осмотическая экскреция (PBPK s007/s010)", "Расчётный показатель": f"{kidneys_g} г (кровоток ~{_ren_flow_lh} л/ч) | Вода: {r1['renal_water_need_L']} л/сут", "Практический вывод для принятия решений": f"При текущей осмоляльности смеси ({r1['osmolality']} мОсм/кг) почкам требуется минимум {r1['renal_water_need_L']} л/сут чистой тёплой воды для безопасного выведения ионов Na⁺ и Cl⁻."},
+                {"Орган / Система (Источник)": "7. Кровь, ОЦК и прогноз гематокрита Ht (PBPK s007/s011)", "Расчётный показатель": f"ОЦК: {blood_L} л | Норма Ht: {hct_pct:.1f}% → Прогноз Ht: {r1['proj_hematocrit_pct']}%", "Практический вывод для принятия решений": f"Текущая расчётная дегидратация: {r1['dehyd_pct_bw']}% ЖМ (дефицит плазмы: {r1['plasma_deficit_L']} л). Пороги: 5% ({dehyd_5} л) — оральный электролит; 8% ({dehyd_8} л, Ht > 42%) — сгущение крови; ≥ 10% ({dehyd_10} л) — в/в инфузия."},
+                {"Орган / Система (Источник)": "8. Сердечный выброс и перфузия ЖКТ (PBPK s010)", "Расчётный показатель": f"СВ: {co_lh} л/ч | Кровоток ЖКТ: ~{_gi_flow_lh} л/ч", "Практический вывод для принятия решений": f"После выпойки перфузия слизистой кишечника возрастает на 35–40%. При температуре смеси +{mix_temp_in:.1f} °C {'кровоток оптимален' if mix_temp_in >= 37.5 else 'возникает спазм сосудов и падение всасывания'}."},
+                {"Орган / Система (Источник)": "9. Терморегуляция и бурый жир (NASEM, 2021)", "Расчётный показатель": f"НКТ: +{lct_now} °C | Доп. расход ОЭ: {cold_extra_mj} МДж/сут", "Практический вывод для принятия решений": f"При температуре в телятнике {temp_c} °C телёнок тратит дополнительно {cold_extra_mj} МДж/сут на обогрев (эквивалент ~{round(cold_extra_mj / max(0.1, r1['me_per_L']), 2)} л готовой смеси в сутки)."},
+                {"Орган / Система (Источник)": "10. Иммунный статус («иммунная яма» 14–35 дн.)", "Расчётный показатель": f"Возраст {age_days} дн. | Уязвимость к БРК: {r1['pathogen_suscept_pct']}%", "Практический вывод для принятия решений": "С 14-го по 35-й день колостральные IgG распадаются, а собственный иммунитет ещё формируется — критически важны покрытие ОЭ/ПП ≥ 98%, стабильность рецептуры и гигиена выпойки."},
+                {"Орган / Система (Источник)": "11. Скелетная мускулатура и рост (PBPK s007 / NASEM)", "Расчётный показатель": f"Конверсия FCR: {r1.get('fcr_dm_kg_per_gain', 1.6):.2f} кг СВ/кг | Привес: {shown_adg:.0f} г/сут", "Практический вывод для принятия решений": f"Мышечная ткань (~38–42% ЖМ) усваивает переваримый протеин ({r1['cp_sup']}/{r1['cp_req']} г) только при достатке обменной энергии ({r1['me_pct']}%)."},
+                {"Орган / Система (Источник)": "12. Фармакокинетический статус (мост PBPK / EUCAST)", "Расчётный показатель": f"Сорт молока: {milk_grade_name.split(' (')[0]}", "Практический вывод для принятия решений": "При выпойке несортовым или маститным молоком остатки АДВ вызывают дисбиоз рубца и селекцию резистентных штаммов E. coli; при лечении телёнка сроки ожидания рассчитывайте в модуле PBPK (профиль pbpk_cattle_calves)."},
             ])
             render_centered_table(phys_passport)
+
+    # --- 4-Я ВКЛАДКА: ЕДИНОЕ УПРАВЛЕНЧЕСКОЕ ЗАКЛЮЧЕНИЕ И СВОДНЫЕ ВЫВОДЫ ---
+    if has_access("zcm_tab_summary_conclusion"):
+      t_idx += 1
+      with created_tabs[t_idx]:
+        st.subheader("📋 Сводное заключение и управленческие выводы по группе телят")
+
+        # Если активна сборная возрастная группа (ОТ - ДО), оцениваем также старших телят в секции
+        r_senior = None
+        if is_group_age_range and age_max_d > age_min_d:
+            bw_sen = round(lin2020_ref_bw(age_max_d), 1)
+            st_sen = max(starter_kg_day, round(max(0.15, (age_max_d - 7) * 0.028), 2))
+            r_senior = evaluate_zcm_ration(
+                age_max_d, bw_sen, temp_c, target_adg, milk_cfg, zcm1_cfg, float(dose1_g),
+                starter_cfg, st_sen, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state, _pbpk_phys_dict
+            )
+
+        if r1["diarrhea_risk_pct"] <= 15.0 and shown_adg >= target_adg * 0.96 and 13.5 <= r1["mix_dm_pct"] <= r1["max_safe_dm_pct"]:
+            st.markdown("<div class='block-banner-green'>🟢 ОБЩИЙ ВЕРДИКТ: Рацион и режим выпойки сбалансированы, безопасны и обеспечивают достижение целевого привеса.</div>", unsafe_allow_html=True)
+        elif r1["diarrhea_risk_pct"] > 30.0 or shown_adg < target_adg * 0.85:
+            st.markdown("<div class='block-banner-amber'>🔴 ОБЩИЙ ВЕРДИКТ: Выявлены критические риски для здоровья или сильный недобор привеса — требуется немедленная коррекция по плану ниже.</div>", unsafe_allow_html=True)
+        else:
+            st.markdown("<div class='block-banner-blue'>🟡 ОБЩИЙ ВЕРДИКТ: Рацион рабочий, но имеются резервы повышения сохранности, привеса и прибыли (см. рекомендации ниже).</div>", unsafe_allow_html=True)
+
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Ожидаемый с/с привеса", f"{shown_adg:.0f} г/сут", f"Цель: {target_adg} г/сут")
+        c2.metric("Конверсия корма (FCR)", f"{r1.get('fcr_dm_kg_per_gain', 1.6):.2f} кг СВ/кг", f"Рентаб. прироста: {r1.get('roi_gain_pct', 0):+.0f}%")
+        c3.metric("Сохранность / Риск ЖКТ", f"{r1['expected_herd_survival_pct']:.1f}%", f"Риск ЖКТ: {_gi_diar_max:.1f}%")
+        c4.metric(f"Чистый эффект ({n_calves} гол.)", f"{fmt_num(eff_byn, 0)} BYN", f"Себест.: {r1['cost_per_kg_gain']:.2f} BYN/кг")
+
+        if is_group_age_range and r_senior is not None:
+            st.markdown("#### 👥 Анализ неоднородности возрастной группы (ОТ — ДО)")
+            grp_df = pd.DataFrame([
+                {
+                    "Подгруппа в секции": f"Младшие телята ({age_min_d} дн., ЖМ {bw_kg:.1f} кг — база безопасности)",
+                    "Покрытие ОЭ / ПП": f"{r1['me_pct']}% / {r1['cp_pct']}%",
+                    "Реальный привес": f"<b>{shown_adg:.0f} г/сут</b>",
+                    "Риск диареи ЖКТ": color_badge(f"{_gi_diar_max:.1f}%", "ok" if _gi_diar_max <= 15 else ("warn" if _gi_diar_max <= 30 else "bad")),
+                    "Технологический вывод": "Порог сычуга, СВ и переваримость белка настроены под эту группу.",
+                },
+                {
+                    "Подгруппа в секции": f"Старшие телята ({age_max_d} дн., ЖМ {round(lin2020_ref_bw(age_max_d), 1)} кг)",
+                    "Покрытие ОЭ / ПП": f"{r_senior['me_pct']}% / {r_senior['cp_pct']}%",
+                    "Реальный привес": f"<b>{r_senior.get('effective_adg_g', r_senior['pred_adg_g']):.0f} г/сут</b>",
+                    "Риск диареи ЖКТ": color_badge(f"{r_senior['diarrhea_risk_pct']:.1f}%", "ok" if r_senior["diarrhea_risk_pct"] <= 15 else "warn"),
+                    "Технологический вывод": f"Недобор энергии на общей выпойке старшие компенсируют стартером (≥ {max(starter_kg_day, round((age_max_d - 7) * 0.028, 2)):.2f} кг/сут)." + (" ⚠️ Разбежка > 14 дн. — разделите секцию!" if age_spread > 14 else ""),
+                },
+            ])
+            render_centered_table(grp_df)
+
+        st.markdown("#### 1. Главные выводы по текущему рациону и рискам")
+        sum_bullets = [
+            f"<b>Питательность и рост:</b> смесь ({feedings_day} × {vol_meal_L:.2f} л, {zcm1_cfg['name']} {dose1_g} г/л) + стартер ({starter_kg_day:.2f} кг/сут) покрывают <b>{r1['me_pct']}% ОЭ</b> и <b>{r1['cp_pct']}% ПП</b>, обеспечивая ожидаемый привес <b>{shown_adg:.0f} г/сут</b> (потенциал здорового: {r1['pred_adg_g']:.0f} г/сут) при конверсии <b>{r1.get('fcr_dm_kg_per_gain', 1.6):.2f} кг СВ/кг привеса</b>.",
+            f"<b>Физиологическая безопасность и PBPK:</b> сухое вещество смеси <b>{r1['mix_dm_pct']}% СВ</b> ({r1['mix_brix']}% Brix), осмоляльность <b>{r1['osmolality']} мОсм/кг</b> (лимит ≤ {r1['max_safe_osm']:.0f}), прогноз гематокрита <b>Ht {r1['proj_hematocrit_pct']}%</b> (норма {r1['pbpk_base_ht']}%), обязательная потребность в свободной воде: <b>{r1['renal_water_need_L']} л/гол/сут</b>.",
+            f"<b>Клинические риски и сохранность:</b> {r1['risk_summary_text']}. Ожидаемая сохранность группы: <b>{r1['expected_herd_survival_pct']}%</b> (прогноз заболевших: ~{r1['expected_sick_calves']} из {n_calves} гол., ветзатраты: <b>{r1['vet_cost_group_byn']:.2f} BYN</b>).",
+            f"<b>Экономика группы ({n_calves} гол., {period_days} дн.):</b> стоимость кормодня <b>{r1['total_cost_day']:.2f} BYN/гол/сут</b>, себестоимость 1 кг привеса <b>{r1['cost_per_kg_gain']:.2f} BYN/кг</b>, итоговый чистый эффект с учётом здоровья и падежа: <b>{eff_byn:+.2f} BYN</b>.",
+        ]
+        st.markdown("<div class='rec-callout'><ul style='margin:0; padding-left:18px;'>" + "".join(f"<li style='margin-bottom:6px;'>{b}</li>" for b in sum_bullets) + "</ul></div>", unsafe_allow_html=True)
+
+        st.markdown("#### 2. Конкретные действия и регламент для кормокухни и фермы")
+        if "actions_list" in locals() and actions_list:
+            st.markdown("<div style='background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:14px 18px;'><ul style='margin:0; padding-left:18px;'>" + "".join(f"<li style='margin-bottom:6px;'>{a}</li>" for a in actions_list) + "</ul></div>", unsafe_allow_html=True)
+        st.markdown(
+            f"<div class='block-banner-green' style='margin-top:10px; font-weight:normal;'><b>🧑‍🍳 Загрузка кормокухни на 1 выпойку ({n_calves} гол.):</b> "
+            f"подогреть <b>{r1['meal_milk_group_L']} л</b> молока до <b>+{r1['prep_temp_c']} °C</b>, растворить <b>{r1['meal_zcm_group_kg']} кг</b> ЗЦМ «{zcm1_cfg['name']}» ({dose1_g} г/л) → раздать <b>{r1['meal_mix_group_L']} л</b> смеси при температуре <b>+38…+40 °C</b>.<br/>"
+            f"<b>✅ Чек-лист контроля на МТФ:</b> 1) Рефрактометр смеси перед раздачей: <b>{r1['mix_brix']}% Brix</b> (±0.3%); "
+            f"2) Температура в последнем ведре секции: <b>≥ +37.5 °C</b>; 3) Санация сосковых поилок сразу после выпойки; "
+            f"4) Свободная чистая вода: <b>{r1['renal_water_need_L']} л/гол/сут</b>.</div>",
+            unsafe_allow_html=True,
+        )
 
     st.session_state["zcm_persist_state"] = {k: st.session_state[k] for k in _ZCM_PERSIST_KEYS if k in st.session_state}
 
@@ -2124,6 +2263,20 @@ def page_zcm():
                     "syndromes_map": dict(r1["syndromes_map"]),
                 }
                 st.session_state["force_nav_section"] = "🩸 Биохимия крови КРС"
+                st.rerun()
+
+        if has_access("zcm_func_fb_bridge") and has_access("mod_feed_budget"):
+            if st.button("🌾 Передать нормы в Кормовой бюджет", use_container_width=True, key="sb_btn_zcm_to_fb"):
+                st.session_state["zcm_to_feed_budget_payload"] = {
+                    "n_calves": int(n_calves),
+                    "zcm_name": zcm1_cfg["name"],
+                    "zcm_kg_day_head": r1["zcm_kg_day"],
+                    "zcm_price_kg": float(zcm1_cfg["price_byn_kg"]),
+                    "milk_L_day_head": r1["base_milk_L_day"],
+                    "starter_kg_day_head": float(starter_kg_day),
+                    "starter_price_kg": float(p_st),
+                }
+                st.session_state["force_nav_section"] = "🌾 Кормовой бюджет стада"
                 st.rerun()
 
         if st.button("🧹 Сбросить все данные ЗЦМ", use_container_width=True, key="sb_btn_reset_all_zcm"):

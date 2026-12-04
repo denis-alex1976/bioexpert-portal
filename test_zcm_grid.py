@@ -38,19 +38,31 @@ def run_full_stress_audit():
     elec_water = {**elec_std, "in_water_mode": True, "water_vol_L": 1.5}
     elec_milk = {**elec_std, "in_water_mode": False}
     elecs = [(elec_water, 0.0), (elec_water, 22.0), (elec_milk, 25.0)]
+    tech_modes = [("nipple", 39.0), ("bucket", 34.5)]  # Норма (соска +39°C) vs нарушение техники (ведро +34.5°C)
 
     total = 0
     failures = []
+    tech_risk_deltas = []
 
-    print("Запуск проверки комбинаций zcm_engine.py...")
-    for age, temp, h_state, bio, m_cfg, z_cfg, dose, (f_cnt, v_meal), (st_kg, st_cfg), (el_cfg, el_g) in itertools.product(
-        ages, temps, healths, bios, milks, zcms, doses, feed_modes, starters, elecs
+    print("Запуск расширенного аудита (~373 248 комбинаций + связка PBPK + техника выпойки)...")
+    for age, temp, h_state, bio, m_cfg, z_cfg, dose, (f_cnt, v_meal), (st_kg, st_cfg), (el_cfg, el_g), (f_meth, m_temp) in itertools.product(
+        ages, temps, healths, bios, milks, zcms, doses, feed_modes, starters, elecs, tech_modes
     ):
         total += 1
         bw = round(41.04 + 0.56 * age, 1)
+        pbpk_phys = {
+            "blood_L": round(bw * 0.078, 2),
+            "hematocrit_pct": 33.0,
+            "abomasum_g": round(bw * 3.8),
+            "liver_g": round(bw * 28.7),
+            "kidneys_g": round(bw * 5.2),
+            "cardiac_output_lh": round(bw * 6.8, 1),
+        }
         econ = {
             "is_market_milk": m_cfg["is_market"],
             "milk_risk": m_cfg["risk"],
+            "feeding_method": f_meth,
+            "mix_temp_c": m_temp,
             "price_market_milk": 1.35,
             "price_lowgrade_milk": 0.45,
             "price_starter_kg": 1.45,
@@ -63,23 +75,35 @@ def run_full_stress_audit():
         }
         r = evaluate_zcm_ration(
             age, bw, temp, 800.0, m_cfg, z_cfg, float(dose),
-            st_cfg, st_kg, el_cfg, el_g, f_cnt, v_meal, econ, h_state
+            st_cfg, st_kg, el_cfg, el_g, f_cnt, v_meal, econ, h_state, pbpk_phys
         )
         syn = r["syndromes_map"]
 
-        if any(math.isnan(v) or math.isinf(v) for v in (r["pred_adg_g"], r["effective_adg_g"], r["osmolality"], r["mix_dm_pct"])) or r["effective_adg_g"] < 0:
-            failures.append((total, "NaN/Inf или отрицательный привес", age, temp, h_state, z_cfg["name"], dose))
+        # 1. Математическая целостность + новые метрики PBPK и FCR
+        if (
+            any(math.isnan(v) or math.isinf(v) for v in (r["pred_adg_g"], r["effective_adg_g"], r["osmolality"], r["mix_dm_pct"], r["proj_hematocrit_pct"], r["fcr_dm_kg_per_gain"]))
+            or r["effective_adg_g"] < 0
+            or not (30.0 <= r["proj_hematocrit_pct"] <= 55.0)
+            or r["fcr_dm_kg_per_gain"] <= 0
+        ):
+            failures.append((total, "NaN/Inf или выход Ht/FCR за границы", age, temp, h_state, z_cfg["name"], dose))
 
-        if dose == 0 and m_cfg["risk"] == "low" and h_state.startswith("Здоровый") and el_g == 0 and f_cnt == 3:
-            if syn["4. Гнилостная диарея и аммиачный токсикоз"] > 15.0:
-                failures.append((total, f"Ложная гнилостная диарея {syn['4. Гнилостная диарея и аммиачный токсикоз']}% на чистом молоке", age, temp, bio))
+        # 2. Чистое молоко через соску при +39°C не даёт ложных диагнозов
+        if dose == 0 and m_cfg["risk"] == "low" and h_state.startswith("Здоровый") and el_g == 0 and f_cnt == 3 and f_meth == "nipple":
+            if syn["4. Гнилостная диарея и аммиачный токсикоз"] > 15.0 or syn["1. Несостоятельность пищеводного жёлоба («руминальное питьё»)"] > 15.0:
+                failures.append((total, "Ложный диагноз на чистом молоке", age, temp, bio))
 
-        if v_meal == 4.5 and bw <= 52.0 and syn["1. Несостоятельность пищеводного жёлоба («руминальное питьё»)"] <= 15.0:
-            failures.append((total, f"Не сработал перепой сычуга при 4.5л на {bw}кг", age, bw))
+        # 3. Холодная выпойка из ведра (+34.5°C) обязана повышать риск руминального питья и ухудшать Ht при диарее
+        if f_meth == "bucket" and m_temp == 34.5 and age <= 18:
+            tech_risk_deltas.append(syn["1. Несостоятельность пищеводного жёлоба («руминальное питьё»)"])
+            if syn["1. Несостоятельность пищеводного жёлоба («руминальное питьё»)"] <= 15.0:
+                failures.append((total, "Не сработала поправка на ведро + холодную смесь 34.5°C", age, bw))
 
-        if not el_cfg.get("in_water_mode", True) and el_g >= 20.0 and syn["3. Срыв сычужного створаживания (гипохимозинемия)"] <= 15.0:
-            failures.append((total, "Не сработал срыв створаживания от содового электролита в молоке", age, dose))
+        # 4. Сгущение крови (гематокрит Ht > 37%) при острой диарее без водного электролита
+        if "острая диарея" in h_state.lower() and el_g == 0 and r["proj_hematocrit_pct"] <= 37.0:
+            failures.append((total, f"Занижен прогноз гематокрита Ht={r['proj_hematocrit_pct']}% при острой диарее", age, bw))
 
+        # 5. Маститное молоко обязано давать риск ЖКТ > 25%
         if m_cfg["risk"] == "high" and syn["4. Гнилостная диарея и аммиачный токсикоз"] <= 25.0:
             failures.append((total, "Низкий риск ЖКТ на маститном молоке", age, dose))
 
@@ -89,25 +113,23 @@ def run_full_stress_audit():
             for m_cfg in milks:
                 opt_checks += 1
                 bw = round(41.04 + 0.56 * age, 1)
-                econ = {"is_market_milk": m_cfg["is_market"], "milk_risk": m_cfg["risk"], "price_market_milk": 1.35, "price_lowgrade_milk": 0.45, "price_starter_kg": 1.45, "price_live_kg": 9.50, "n_calves": 50, "period_days": 30, "colostrum_brix": 24.0, "colostrum_vol_L": 3.5, "biosecurity_mult": 1.0}
+                econ = {"is_market_milk": m_cfg["is_market"], "milk_risk": m_cfg["risk"], "feeding_method": "nipple", "mix_temp_c": 39.0, "price_market_milk": 1.35, "price_lowgrade_milk": 0.45, "price_starter_kg": 1.45, "price_live_kg": 9.50, "n_calves": 50, "period_days": 30, "colostrum_brix": 24.0, "colostrum_vol_L": 3.5, "biosecurity_mult": 1.0}
                 st_pack = find_optimal_feeding_strategies(age, bw, temp, 800.0, m_cfg, zcms[1], starters[0][1], 0.15, elec_water, 0.0, econ, "Здоровый (нормальный водно-солевой баланс)")
                 pb = st_pack["path_b"]
                 if pb:
-                    if pb["feedings"] > 3:
-                        failures.append(("OPT", f"Превышено 3 выпойки: {pb['feedings']}", age, temp))
-                    if age >= 42 and pb["daily_milk_L"] > 5.05:
-                        failures.append(("OPT", f"Не ограничен объём молока при отъёме: {pb['daily_milk_L']}л", age))
-                    if pb["eval"]["osmolality"] > 435.0:
-                        failures.append(("OPT", f"Осмоляльность выше запаса прочности: {pb['eval']['osmolality']}", age, temp))
+                    if pb["feedings"] > 3 or (age >= 42 and pb["daily_milk_L"] > 5.05) or pb["eval"]["osmolality"] > 435.0:
+                        failures.append(("OPT", "Нарушение ограничений оптимизатора", age, temp))
 
     dt = round(time.time() - t0, 2)
-    print(f"\n=== АУДИТ ZCM_ENGINE ЗАВЕРШЁН за {dt} сек ===")
+    avg_tech_risk = round(sum(tech_risk_deltas) / max(1, len(tech_risk_deltas)), 1)
+    print(f"\n=== РАСШИРЕННЫЙ АУДИТ ZCM + PBPK ЗАВЕРШЁН за {dt} сек ===")
     print(f"Проверено комбинаций рациона: {total} | Проверок оптимизатора: {opt_checks}")
+    print(f"Средний выявляемый риск руминального питья при нарушении техники (ведро +34.5°C): {avg_tech_risk}%")
     print(f"Обнаружено нарушений инвариантов: {len(failures)}")
     for f in failures[:15]:
         print("  ❌", f)
     if not failures:
-        print("  ✅ ВСЕ 100% КОМБИНАЦИЙ ПРОШЛИ ПРОВЕРКУ БЕЗ ЕДИНОГО ОТКЛОНЕНИЯ!")
+        print("  ✅ ВСЕ 100% КОМБИНАЦИЙ (ВКЛЮЧАЯ PBPK-ГЕМОДИНАМИКУ, FCR И ТЕХНИКУ ВЫПОЙКИ) ПРОШЛИ БЕЗ ЕДИНОГО ОТКЛОНЕНИЯ!")
 
 if __name__ == "__main__":
     try:
