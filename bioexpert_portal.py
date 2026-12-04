@@ -35,6 +35,7 @@ from zcm_engine import (
     build_weekly_weaning_schedule,
     elec_grams_to_mmol_100g,
     evaluate_zcm_ration,
+    find_optimal_feeding_strategies,
     optimize_full_ration_portfolio,
     optimize_zcm_addition,
 )
@@ -244,14 +245,35 @@ st.markdown(
         padding-top: 3.2rem !important;
     }
     /* Служебные кнопки внизу левого сайдбара (вне экспандеров) */
-    [data-testid="stSidebar"] [data-testid="stVerticalBlock"] > div:not([data-testid="stExpander"]) button[kind="secondary"],
-    [data-testid="stSidebar"] [data-testid="stVerticalBlock"] > div:not([data-testid="stExpander"]) button[data-testid="stBaseButton-secondary"] {
-        background: linear-gradient(90deg, #fff1f2 0%, #ffe4e6 100%) !important;
-        border: 1.5px solid #e11d48 !important;
-        color: #881337 !important;
+    [data-testid="stSidebar"] [data-testid="stVerticalBlock"] > div:not([data-testid="stExpander"]) button {
         font-weight: 700 !important;
         justify-content: center !important;
         text-align: center !important;
+        border-radius: 8px !important;
+    }
+    div.st-key-sb_btn_apply_path_a button {
+        background: linear-gradient(90deg, #16a34a 0%, #15803d 100%) !important;
+        border: 1.5px solid #14532d !important;
+        color: #ffffff !important;
+        white-space: pre-line !important;
+        line-height: 1.25 !important;
+        padding-top: 8px !important;
+        padding-bottom: 8px !important;
+    }
+    div.st-key-sb_btn_revert_opt button {
+        background: linear-gradient(90deg, #2563eb 0%, #1d4ed8 100%) !important;
+        border: 1.5px solid #1e3a8a !important;
+        color: #ffffff !important;
+    }
+    div.st-key-sb_btn_zcm_to_biochem button {
+        background: linear-gradient(90deg, #fff1f2 0%, #ffe4e6 100%) !important;
+        border: 1.5px solid #e11d48 !important;
+        color: #881337 !important;
+    }
+    div.st-key-sb_btn_reset_all_zcm button {
+        background: linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%) !important;
+        border: 1.5px solid #f59e0b !important;
+        color: #92400e !important;
     }
     </style>
     """,
@@ -650,6 +672,7 @@ def render_zcm_editor_rbac(prefix: str, title: str, default_idx: int) -> dict:
         out_cfg = {
             "name": active_display_name,
             "prot_src": prot_src, "fat_src": fat_src,
+            "protein_breakdown_str": built_comp["protein_breakdown_str"] if built_comp else p_def.get("protein_breakdown_str", ""),
             "cp_pct": cp_pct, "fat_pct": fat_pct, "lactose_pct": lact_pct,
             "ash_pct": ash_pct, "fiber_pct": fiber_pct, "dm_pct": dm_pct, "price_byn_kg": price_kg,
         }
@@ -840,16 +863,24 @@ def page_zcm():
         "zcm_col_vol", "z1_pr", "z1_cp", "z1_fat", "z1_prc", "z1_lac", "z1_ash", "z1_fib", "z1_dm",
         "opt1_g", "opt2_g", "reason1", "reason2", "zcm_opt_done", "zcm_active_sc_title", "zcm_active_sc_desc",
     ]
+    if "_pending_zcm_path_a" in st.session_state:
+        _pend_pa = st.session_state.pop("_pending_zcm_path_a")
+        st.session_state.update(_pend_pa)
+        st.session_state["zcm_persist_state"] = {k: st.session_state[k] for k in _ZCM_PERSIST_KEYS if k in st.session_state}
+
     if "zcm_persist_state" in st.session_state:
         for _pk, _pv in st.session_state["zcm_persist_state"].items():
             if _pk not in st.session_state:
                 st.session_state[_pk] = _pv
 
     def _apply_zcm_scenario(sc_title: str, sc_desc: str, params: dict) -> None:
+        if "zcm_hstate" in params:
+            params["zcm_hstate_arch"] = params.pop("zcm_hstate")
         st.session_state.update(params)
         st.session_state["_last_zcm_age"] = params["zcm_age"]
         st.session_state["zcm_active_sc_title"] = sc_title
         st.session_state["zcm_active_sc_desc"] = sc_desc
+        st.session_state.pop("zcm_before_opt_snapshot", None)
         if "zcm_opt_done" not in params:
             st.session_state.pop("zcm_opt_done", None)
         st.session_state.pop("reason2", None)
@@ -1103,7 +1134,7 @@ def page_zcm():
         else:
             col_brix, col_vol = 24.0, 3.5
 
-    econ_cfg = {"is_market_milk": m_grade["is_market"], "price_market_milk": p_mkt, "price_lowgrade_milk": p_low, "price_starter_kg": p_st, "price_live_kg": p_live, "n_calves": int(n_calves), "period_days": int(period_days), "colostrum_brix": float(col_brix), "colostrum_vol_L": float(col_vol), "biosecurity_mult": float(bio_mult_val)}
+    econ_cfg = {"is_market_milk": m_grade["is_market"], "milk_risk": m_grade.get("risk", "low"), "price_market_milk": p_mkt, "price_lowgrade_milk": p_low, "price_starter_kg": p_st, "price_live_kg": p_live, "n_calves": int(n_calves), "period_days": int(period_days), "colostrum_brix": float(col_brix), "colostrum_vol_L": float(col_vol), "biosecurity_mult": float(bio_mult_val)}
 
     # Априори открыт только ОДИН ЗЦМ; сравнение со вторым включается галочкой по желанию
     if "zcm_dom_salt" not in st.session_state:
@@ -1157,7 +1188,8 @@ def page_zcm():
 
     r1 = evaluate_zcm_ration(age_days, bw_kg, temp_c, target_adg, milk_cfg, zcm1_cfg, float(dose1_g), starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state)
     r2 = evaluate_zcm_ration(age_days, bw_kg, temp_c, target_adg, milk_cfg, zcm2_cfg, float(dose2_g), starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state) if (has_compare and zcm2_cfg) else None
-
+    _gi_diar_max = max([v for k, v in r1["syndromes_map"].items() if k.startswith(("1.", "2.", "3.", "4.", "5.", "6."))] or [r1["diarrhea_risk_pct"]])
+    
     shown_adg = r1.get("effective_adg_g", r1["pred_adg_g"])
     adg_ratio = shown_adg / max(1.0, float(target_adg))
     c_adg = "kpi-ok" if adg_ratio >= 0.97 else ("kpi-warn" if adg_ratio >= 0.85 else "kpi-bad")
@@ -1210,7 +1242,8 @@ def page_zcm():
             _z_in = {**_zc, "name": _zn, "price_byn_kg": _zc.get("price_byn_kg", _zc.get("price", 6.5))}
             _og, _, _ = optimize_zcm_addition(age_days, bw_kg, temp_c, target_adg, milk_cfg, _z_in, starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state)
             _ev = evaluate_zcm_ration(age_days, bw_kg, temp_c, target_adg, milk_cfg, _z_in, float(_og), starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state)
-            _sc_val = (_ev["pred_adg_g"] / max(1.0, target_adg)) * 100.0 - _ev["diarrhea_risk_pct"] * 2.2 - max(0.0, 90.0 - _ev["dig_cp_pct"]) * 2.5
+            _ev_eff_adg = _ev.get("effective_adg_g", _ev["pred_adg_g"])
+            _sc_val = (_ev_eff_adg / max(1.0, target_adg)) * 100.0 - _ev["diarrhea_risk_pct"] * 2.2 - max(0.0, 90.0 - _ev["dig_cp_pct"]) * 2.5
             if _sc_val > _best_z_score:
                 _best_z_score, _best_z_name, _best_z_dose, _best_z_eval = _sc_val, _zn, _og, _ev
 
@@ -1476,12 +1509,12 @@ def page_zcm():
                         pros_list.append(f"<b>Полное покрытие потребностей роста:</b> переваримая энергия <b>{r1['me_pct']}%</b> ({r1['me_sup']}/{r1['me_req']} МДж), усвояемый протеин <b>{r1['cp_pct']}%</b> ({r1['cp_sup']}/{r1['cp_req']} г), прогноз привеса <b>{r1['pred_adg_g']:.0f} г/сут</b>.")
                 else:
                     delta_g = opt_g_sug - dose1_g
-                    cons_list.append(f"<b>Дефицит питательных веществ:</b> энергия <b>{r1['me_pct']}%</b>, протеин <b>{r1['cp_pct']}%</b> (лимитирующий фактор: {r1['lim_factor']}). Недобор привеса: <b>{max(0, target_adg - r1['pred_adg_g']):.0f} г/сут</b>.")
+                    cons_list.append(f"<b>Дефицит питательных веществ:</b> энергия <b>{r1['me_pct']}%</b>, протеин <b>{r1['cp_pct']}%</b> (лимитирующий фактор: {r1['lim_factor']}). Недобор привеса: <b>{max(0, target_adg - shown_adg):.0f} г/сут</b>.")
                     if delta_g > 0:
-                        actions_list.append(f"<b>[Увеличение нормы ЗЦМ]</b> Увеличьте ввод ЗЦМ на <b>+{delta_g} г/л</b> (с {dose1_g} до <b>{opt_g_sug} г/л</b> молока) — это закроет дефицит в пределах безопасного СВ ≤ {max_dm_lim}%.")
+                        actions_list.append(f"<b>[Увеличение нормы ЗЦМ]</b> Увеличьте ввод ЗЦМ на <b>+{delta_g} г/л</b> (с {dose1_g} до <b>{opt_g_sug} г/л</b> молока) — это закроет дефицит в пределах безопасного СВ ≤ {max_dm_lim}% и без риска гнилостной диареи.")
                     else:
                         add_milk_L = round(max(0.5, (r1["me_req"] - r1["me_sup"]) / max(1.0, r1["me_per_L"])), 1)
-                        actions_list.append(f"<b>[Увеличение объёма выпойки]</b> Концентрация ЗЦМ уже на пределе СВ ({r1['mix_dm_pct']}%). Добавьте <b>+{add_milk_L} л/сут</b> готовой смеси (введя дополнительное кормление, чтобы разовая доза не превышала {round(bw_kg * 0.085, 2)} л).")
+                        actions_list.append(f"<b>[Замена ЗЦМ или увеличение объёма выпойки]</b> Дальнейшее повышение дозы текущего ЗЦМ заблокировано порогом СВ ({r1['mix_dm_pct']}% / ≤ {max_dm_lim}%) или риском гнилостной диареи в {age_days} дн. Замените ЗЦМ на <b>100% молочный (СОМ + WPC)</b> либо добавьте <b>+{add_milk_L} л/сут</b> готовой смеси (в пределах разового лимита сычуга {round(bw_kg * 0.085, 2)} л).")
 
                 if 13.5 <= r1["mix_dm_pct"] <= max_dm_lim:
                     pros_list.append(f"<b>Оптимальное сухое вещество ({r1['mix_dm_pct']}% СВ, коридор 13.5–{max_dm_lim}%):</b> нормальная вязкость, эвакуация сгустка из сычуга за 3–4 ч <i>(McGuirk, 2015; NASEM, 2021)</i>.")
@@ -1497,10 +1530,13 @@ def page_zcm():
                 )
                     actions_list.append(f"<b>[Снижение концентрации]</b> Уменьшите навеску ЗЦМ на <b>−{cut_g} г/л</b> (с {dose1_g} до <b>{target_g_for_dm} г/л</b>), чтобы вернуть СВ смеси в норму <b>≤ {max_dm_lim}%</b> (≤ {round(max_dm_lim - 1.85, 1)}% Brix).")
                 else:
-                    target_g_low = int(round(((13.8 / 100.0) * 1030.0 - 1030.0 * (milk_cfg["dm_pct"] / 100.0)) / max(0.1, (zcm1_cfg["dm_pct"] / 100.0) - 0.138) / 5.0) * 5)
-                    add_g = max(5, target_g_low - dose1_g)
-                    cons_list.append(f"<b>Пониженное сухое вещество ({r1['mix_dm_pct']}% СВ < 13.5%):</b> избыток воды ускоряет транзит через сычуг и снижает контакт белка с химозином.")
-                    actions_list.append(f"<b>[Повышение концентрации]</b> Добавьте <b>+{add_g} г/л</b> ЗЦМ (с {dose1_g} до <b>{target_g_low} г/л</b>) для достижения оптимальных 13.8–14.2% СВ.")
+                    cons_list.append(f"<b>Пониженное сухое вещество ({r1['mix_dm_pct']}% СВ < 13.5%):</b> повышенная доля воды ускоряет эвакуацию сыворотки из сычуга.")
+                    if opt_g_sug > dose1_g:
+                        target_g_low = min(opt_g_sug, int(round(((13.8 / 100.0) * 1030.0 - 1030.0 * (milk_cfg["dm_pct"] / 100.0)) / max(0.1, (zcm1_cfg["dm_pct"] / 100.0) - 0.138) / 5.0) * 5))
+                        add_g = max(5, target_g_low - dose1_g)
+                        actions_list.append(f"<b>[Повышение концентрации]</b> Добавьте <b>+{add_g} г/л</b> ЗЦМ (с {dose1_g} до <b>{target_g_low} г/л</b>) для приближения СВ смеси к 13.5–13.8%.")
+                    else:
+                        actions_list.append(f"<b>[Удержание безопасного СВ]</b> Повышение дозы текущего ЗЦМ для подъёма СВ до 13.8% не рекомендуется из-за риска транзитного белка в {age_days} дн.; для безопасного поднятия СВ до 14.0% используйте <b>100% молочный ЗЦМ (СОМ + WPC)</b>.")
 
                 rec_st_kg = 0.15 if age_days <= 14 else (0.45 if age_days <= 30 else 1.20)
                 if starter_kg_day >= rec_st_kg * 0.8 and starter_kg_day > 0:
@@ -1552,9 +1588,48 @@ def page_zcm():
                 if not actions_list:
                     actions_list.append("<b>[Итог]</b> Все параметры рациона находятся в оптимальной зоне. Сохраняйте температуру выпойки +38…+40 °C и доступ к чистой воде.")
 
+                _strat_pack = find_optimal_feeding_strategies(
+                    age_days, bw_kg, temp_c, target_adg, milk_cfg, zcm1_cfg,
+                    starter_cfg, starter_kg_day, el_def, elec_g_L, econ_cfg, health_state
+                )
+                _pa = _strat_pack.get("path_a")
+                _pb = _strat_pack.get("path_b")
+                _paths_cards_html = ""
+                if _pa:
+                    _pa_ev = _pa["eval"]
+                    _pa_adg = _pa_ev.get("effective_adg_g", _pa_ev["pred_adg_g"])
+                    _pa_eff = _pa_ev.get("net_combined_effect_byn", _pa_ev["total_combined_effect_byn"])
+                    _pa_text = (
+                        f"<b>🟢 Путь А — оптимальный режим на вашем текущем ЗЦМ «{zcm1_cfg['name']}»:</b> "
+                        f"перейдите на <b>{_pa['feedings']}-кратную выпойку по {_pa['vol_meal']:.2f} л</b> ({_pa['daily_milk_L']:.2f} л/сут молока, в пределах ёмкости сычуга ≤ {_strat_pack['safe_meal_L']} л), "
+                        f"ввод ЗЦМ <b>{_pa['zcm_g_L']} г/л</b>, стартер <b>{_pa['starter_kg']:.2f} кг/сут</b>"
+                        + (f", водный электролит <b>{_pa['elec_g_L']} г/л</b> ({_pa['elec_water_L']} л воды)" if _pa["elec_g_L"] > 0 else "")
+                        + f" → реальный привес вырастет до <b>{_pa_adg:.0f} г/сут</b> (цель {target_adg}), риск диареи ЖКТ <b>{_pa['gi_max']}%</b>, чистый эффект группы: <b>{_pa_eff:+.2f} BYN</b>."
+                    )
+                    actions_list.append(_pa_text)
+                    _paths_cards_html += (
+                        f"<div style='background:linear-gradient(90deg, #ecfdf5 0%, #dcfce7 100%); border:1.5px solid #4ade80; "
+                        f"border-left:6px solid #16a34a; color:#14532d; padding:11px 14px; border-radius:8px; margin-top:10px; font-size:0.93rem;'>{_pa_text}</div>"
+                    )
+                if _pb and (_pa is None or _pa_adg < target_adg * 0.96 or _pa["gi_max"] > 15.0):
+                    _pb_ev = _pb["eval"]
+                    _pb_adg = _pb_ev.get("effective_adg_g", _pb_ev["pred_adg_g"])
+                    _pb_eff = _pb_ev.get("net_combined_effect_byn", _pb_ev["total_combined_effect_byn"])
+                    _pb_text = (
+                        f"<b>🔵 Путь Б — достижение 100% цели ({target_adg} г/сут) с 100% молочным ЗЦМ (СОМ + WPC 24/20):</b> "
+                        f"выпойка <b>{_pb['feedings']} × {_pb['vol_meal']:.2f} л</b> ({_pb['daily_milk_L']:.2f} л/сут), ввод молочного ЗЦМ <b>{_pb['zcm_g_L']} г/л</b>, "
+                        f"стартер <b>{_pb['starter_kg']:.2f} кг/сут</b> → реальный привес <b>{_pb_adg:.0f} г/сут</b>, риск ЖКТ <b>{_pb['gi_max']}%</b>, чистый эффект группы: <b>{_pb_eff:+.2f} BYN</b>."
+                    )
+                    actions_list.append(_pb_text)
+                    _paths_cards_html += (
+                        f"<div style='background:linear-gradient(90deg, #eff6ff 0%, #dbeafe 100%); border:1.5px solid #60a5fa; "
+                        f"border-left:6px solid #2563eb; color:#1e3a8a; padding:11px 14px; border-radius:8px; margin-top:8px; font-size:0.93rem;'>{_pb_text}</div>"
+                    )
+
                 pros_html = "".join(f"<li style='margin-bottom:6px;'>{x}</li>" for x in pros_list) if pros_list else "<li>Требуется корректировка параметров рациона по пунктам ниже.</li>"
                 cons_html = "".join(f"<li style='margin-bottom:6px;'>{x}</li>" for x in cons_list) if cons_list else "<li>Критических рисков и скрытых противоречий не выявлено.</li>"
-                act_html = "".join(f"<li style='margin-bottom:6px;'>{x}</li>" for x in actions_list)
+                base_actions_only = [x for x in actions_list if not x.startswith(("<b>🟢 Путь А", "<b>🔵 Путь Б"))]
+                act_html = "".join(f"<li style='margin-bottom:6px;'>{x}</li>" for x in base_actions_only) if base_actions_only else "<li>Используйте один из цветных вариантов оптимизации ниже.</li>"
 
                 st.markdown(
                     f"""
@@ -1563,103 +1638,101 @@ def page_zcm():
                     <ul style="margin-top:0; margin-bottom:12px; color:#1f2937;">{pros_html}</ul>
                     <div style="color:#991b1b; font-weight:700; font-size:1.0rem; margin-bottom:6px;">⚠️ Подводные камни и скрытые риски:</div>
                     <ul style="margin-top:0; margin-bottom:12px; color:#1f2937;">{cons_html}</ul>
-                    <div style="color:#1e3a8a; font-weight:700; font-size:1.0rem; margin-bottom:6px;">🎯 Точный план коррекции рациона (что уменьшить / добавить и в каком количестве):</div>
-                    <ul style="margin-top:0; margin-bottom:0; color:#1f2937;">{act_html}</ul>
+                    <div style="color:#1e3a8a; font-weight:700; font-size:1.0rem; margin-bottom:6px;">🎯 Точный план коррекции рациона:</div>
+                    <ul style="margin-top:0; margin-bottom:4px; color:#1f2937;">{act_html}</ul>
+                    {_paths_cards_html}
                 </div>
                 """,
                 unsafe_allow_html=True,
                 )
-
-            # --- ОПЦИЯ 3: ОТДЕЛЬНЫЙ БЛОК КОМПЛЕКСНОЙ ОПТИМИЗАЦИИ РАЦИОНА И ОЦЕНКИ ИНДЕКСА БЛИЗОСТИ К ИДЕАЛУ (%) ---
+                
+            # --- БЛОК 6: ПОЛНОЦЕННЫЙ ОТЧЁТ СРАВНЕНИЯ РЕЗУЛЬТАТОВ ОПТИМИЗАЦИИ («БЫЛО → СТАЛО») ---
         if has_access("zcm_block_full_optimizer"):
-            with st.expander(next_blk("Комплексный авто-оптимизатор рациона и индекс близости к идеалу (%)"), expanded=expand_all_zcm):
-                st.caption("Рассчитывает идеальные нормы ввода выбранных компонентов, оценивает близость рациона к оптимуму (%) и показывает прирост эффективности при замене сырья.")
+            with st.expander(next_blk("⚖️ Сравнение результатов оптимизации («Было → Стало») и полный отчёт"), expanded=bool("zcm_before_opt_snapshot" in st.session_state or expand_all_zcm)):
+                if "zcm_before_opt_snapshot" not in st.session_state:
+                    st.info("Нажмите зелёную кнопку **«✨ Применить оптимальный режим»** в левом сайдбаре, чтобы автоматически оптимизировать рацион, увидеть сравнение **«Было → Стало»** по всем параметрам и выгрузить отчёт.")
+                else:
+                    bs = st.session_state["zcm_before_opt_snapshot"]
+                    d_adg = round(shown_adg - bs["adg_g"], 0)
+                    d_risk = round(r1["diarrhea_risk_pct"] - bs["diarrhea_risk_pct"], 1)
+                    d_gi = round(_gi_diar_max - bs["gi_max"], 1)
+                    d_surv = round(r1["expected_herd_survival_pct"] - bs["survival_pct"], 1)
+                    d_cost = round(r1["cost_per_kg_gain"] - bs["cost_kg"], 2)
+                    d_eff = round(eff_byn - bs["net_eff_byn"], 2)
 
-                run_full_opt = st.button("🪄 СФОРМИРОВАТЬ ИДЕАЛЬНЫЕ НОРМЫ И ОЦЕНИТЬ ОПТИМАЛЬНОСТЬ РАЦИОНА", type="primary", use_container_width=True, key="btn_full_opt")
-                if run_full_opt or "full_opt_res" in st.session_state:
-                    f_opt = optimize_full_ration_portfolio(
-                        age_days, bw_kg, temp_c, target_adg, milk_cfg, zcm1_cfg, float(dose1_g),
-                        starter_cfg, starter_kg_day, el_def, elec_g_L, feedings_day, vol_meal_L, econ_cfg, health_state
+                    k1, k2, k3, k4 = st.columns(4)
+                    k1.metric("Ожидаемый с/с привеса", f"{shown_adg:.0f} г/сут", f"{d_adg:+.0f} г/сут")
+                    k2.metric("Риск диареи ЖКТ / Ведущий риск", f"{_gi_diar_max:.1f}% / {r1['diarrhea_risk_pct']:.1f}%", f"{d_gi:+.1f}% ЖКТ", delta_color="inverse")
+                    k3.metric("Сохранность поголовья", f"{r1['expected_herd_survival_pct']:.1f}%", f"{d_surv:+.1f}%")
+                    k4.metric(f"Чистый эффект группы ({n_calves} гол.)", f"{fmt_num(eff_byn, 0)} BYN", f"{d_eff:+.2f} BYN")
+
+                    bs_full_rows = [
+                        {"Раздел": "1. Корма и выпойка", "Показатель": "Режим выпойки (кратность × разовый объём)", "Было": f"{bs['feedings']} × {bs['vol_meal']:.2f} л", "Стало": f"<b>{feedings_day} × {vol_meal_L:.2f} л</b>", "Изменение": f"{round(r1['daily_mix_L'] - bs['daily_mix_L'], 2):+.2f} л/сут"},
+                        {"Раздел": "1. Корма и выпойка", "Показатель": f"Расход молока (1 гол./сут | группа {n_calves} гол. за {period_days} дн.)", "Было": f"{bs['base_milk_L_day']:.2f} л/сут ({bs['milk_group_L']:.1f} л)", "Стало": f"<b>{r1['base_milk_L_day']:.2f} л/сут ({r1['base_milk_L_group_period']:.1f} л)</b>", "Изменение": f"{round(r1['base_milk_L_group_period'] - bs['milk_group_L'], 1):+.1f} л за период"},
+                        {"Раздел": "1. Корма и выпойка", "Показатель": f"ЗЦМ «{zcm1_cfg['name']}» (г/л | г/сут | группа за {period_days} дн.)", "Было": f"{bs['dose_g_L']} г/л ({bs['zcm_g_day']:.0f} г/сут | {bs['zcm_group_kg']:.1f} кг)", "Стало": f"<b>{dose1_g} г/л ({r1['zcm_g_day']:.0f} г/сут | {r1['zcm_kg_group_period']:.1f} кг)</b>", "Изменение": f"{round(r1['zcm_kg_group_period'] - bs['zcm_group_kg'], 1):+.1f} кг за период"},
+                        {"Раздел": "1. Корма и выпойка", "Показатель": "Стартерный комбикорм (кг/сут) и электролит", "Было": f"{bs['starter_kg']:.2f} кг/сут | {bs['elec_g_L']} г/л", "Стало": f"<b>{starter_kg_day:.2f} кг/сут | {elec_g_L} г/л</b>", "Изменение": f"{starter_kg_day - bs['starter_kg']:+.2f} кг/сут"},
+                        {"Раздел": "2. Питательность", "Показатель": "Сухое вещество смеси (% СВ) и рефрактометр (% Brix)", "Было": f"{bs['mix_dm_pct']}% СВ ({bs['mix_brix']}% Brix)", "Стало": f"<b>{r1['mix_dm_pct']}% СВ ({r1['mix_brix']}% Brix)</b>", "Изменение": f"{round(r1['mix_dm_pct'] - bs['mix_dm_pct'], 2):+.2f}% СВ"},
+                        {"Раздел": "2. Питательность", "Показатель": "Осмоляльность смеси (мОсм/кг H₂O) / Усвояемость белка (%)", "Было": f"{bs['osmolality']} мОсм/кг / {bs['dig_cp_pct']}%", "Стало": f"<b>{r1['osmolality']} мОсм/кг / {r1['dig_cp_pct']}%</b>", "Изменение": f"{round(r1['osmolality'] - bs['osmolality'], 1):+.1f} мОсм/кг"},
+                        {"Раздел": "2. Питательность", "Показатель": "Обеспеченность энергией (МДж ОЭ/сут и % от потребности)", "Было": f"{bs['me_sup']} / {r1['me_req']} МДж ({bs['me_pct']}%)", "Стало": color_badge(f"{r1['me_sup']} / {r1['me_req']} МДж ({r1['me_pct']}%)", "ok" if r1["me_pct"] >= 97 else "warn"), "Изменение": f"{round(r1['me_pct'] - bs['me_pct'], 1):+.1f}% ОЭ"},
+                        {"Раздел": "2. Питательность", "Показатель": "Обеспеченность усвояемым протеином (г/сут и % от потребности)", "Было": f"{bs['cp_sup']} / {r1['cp_req']} г ({bs['cp_pct']}%)", "Стало": color_badge(f"{r1['cp_sup']} / {r1['cp_req']} г ({r1['cp_pct']}%)", "ok" if r1["cp_pct"] >= 97 else "warn"), "Изменение": f"{round(r1['cp_pct'] - bs['cp_pct'], 1):+.1f}% ПП"},
+                        {"Раздел": "3. Клиника и прогноз", "Показатель": "Ожидаемый с/с привеса с учётом здоровья (г/сут)", "Было": f"{bs['adg_g']:.0f} г/сут (потенц. {bs['pot_adg_g']:.0f})", "Стало": color_badge(f"{shown_adg:.0f} г/сут (потенц. {r1['pred_adg_g']:.0f})", "ok" if shown_adg >= bs["adg_g"] else "bad"), "Изменение": f"<b>{d_adg:+.0f} г/сут</b>"},
+                        {"Раздел": "3. Клиника и прогноз", "Показатель": "Ведущие риски патологий (синдромы > 15% / макс. риск)", "Было": bs["risk_text"], "Стало": _fmt_risk_badges_multiline(r1), "Изменение": f"<b>{d_risk:+.1f}% макс. риск</b>"},
+                        {"Раздел": "3. Клиника и прогноз", "Показатель": "Риск диареи ЖКТ (№1–№6) / Уязвимость к инфекциям (БРК)", "Было": f"{bs['gi_max']:.1f}% ЖКТ / {bs['path_pct']:.1f}% БРК", "Стало": f"<b>{_gi_diar_max:.1f}% ЖКТ / {r1['pathogen_suscept_pct']:.1f}% БРК</b>", "Изменение": f"<b>{d_gi:+.1f}% ЖКТ</b>"},
+                        {"Раздел": "3. Клиника и прогноз", "Показатель": "Ожидаемая сохранность поголовья / Заболеваемость группы", "Было": f"{bs['survival_pct']:.1f}% (~{bs['sick_calves']} гол.)", "Стало": color_badge(f"{r1['expected_herd_survival_pct']:.1f}% (~{r1['expected_sick_calves']} гол.)", "ok" if d_surv >= 0 else "bad"), "Изменение": f"<b>{d_surv:+.1f}% сохранность</b>"},
+                        {"Раздел": "3. Клиника и прогноз", "Показатель": "Долгосрочный прогноз: недобор молока за 1-ю лактацию", "Было": f"−{bs['milk_loss_1lact']:.0f} кг / корову", "Стало": f"<b>−{r1['first_lact_milk_loss_kg']:.0f} кг / корову</b>", "Изменение": f"<b>{round(bs['milk_loss_1lact'] - r1['first_lact_milk_loss_kg'], 0):+.0f} кг/корову</b>"},
+                        {"Раздел": "4. Экономика группы", "Показатель": f"Стоимость кормодня и кормов группы ({n_calves} гол., {period_days} дн.)", "Было": f"{bs['cost_day']:.2f} BYN/сут ({bs['cost_group_byn']:.2f} BYN)", "Стало": f"<b>{r1['total_cost_day']:.2f} BYN/сут ({r1['total_cost_group_period']:.2f} BYN)</b>", "Изменение": f"{round(r1['total_cost_group_period'] - bs['cost_group_byn'], 2):+.2f} BYN"},
+                        {"Раздел": "4. Экономика группы", "Показатель": "Себестоимость 1 кг привеса / Ветзатраты группы", "Было": f"{bs['cost_kg']:.2f} BYN/кг | вет. {bs['vet_byn']:.2f} BYN", "Стало": color_badge(f"{r1['cost_per_kg_gain']:.2f} BYN/кг | вет. {r1['vet_cost_group_byn']:.2f} BYN", "ok" if d_cost <= 0 else "warn"), "Изменение": f"<b>{d_cost:+.2f} BYN/кг</b>"},
+                        {"Раздел": "4. Экономика группы", "Показатель": "Итоговый чистый экономический эффект группы (с учётом здоровья)", "Было": f"{bs['net_eff_byn']:+.2f} BYN", "Стало": color_badge(f"{eff_byn:+.2f} BYN", "ok" if d_eff >= 0 else "bad"), "Изменение": f"<b>{d_eff:+.2f} BYN выгода</b>"},
+                    ]
+                    render_centered_table(pd.DataFrame(bs_full_rows))
+
+                    fig_bs = go.Figure()
+                    fig_bs.add_trace(go.Bar(name="Было (до оптимизации)", x=["Привес (г/сут)", "Риск ЖКТ (% × 10)", "Себестоимость (BYN × 10)"], y=[bs["adg_g"], bs["gi_max"] * 10.0, bs["cost_kg"] * 10.0], marker_color="#94a3b8"))
+                    fig_bs.add_trace(go.Bar(name="Стало (после оптимизации)", x=["Привес (г/сут)", "Риск ЖКТ (% × 10)", "Себестоимость (BYN × 10)"], y=[shown_adg, _gi_diar_max * 10.0, r1["cost_per_kg_gain"] * 10.0], marker_color="#16a34a"))
+                    fig_bs.update_layout(title="Визуализация эффекта оптимизации: «Было → Стало»", barmode="group", height=320)
+                    st.plotly_chart(fig_bs, use_container_width=True)
+
+                    # Рекомендации для внедрения на ферме
+                    rec_summary_html = (
+                        f"• <b>Режим выпойки и кормокухня:</b> перейти на <b>{feedings_day}-кратную выпойку по {vol_meal_L:.2f} л</b> "
+                        f"(на 1 кормление на группу {n_calves} гол. подогреть <b>{r1['meal_milk_group_L']} л</b> молока до <b>+{r1['prep_temp_c']} °C</b>, "
+                        f"растворить <b>{r1['meal_zcm_group_kg']} кг</b> ЗЦМ «{zcm1_cfg['name']}» из расчёта <b>{dose1_g} г/л</b>).<br/>"
+                        f"• <b>Стартер и вода:</b> обеспечить поедаемость престартера <b>{starter_kg_day:.2f} кг/сут</b> и свободный доступ к чистой воде.<br/>"
+                        f"• <b>Ожидаемый эффект для хозяйства:</b> прирост с/с привеса <b>{d_adg:+.0f} г/сут</b>, снижение риска диареи ЖКТ на <b>{abs(d_gi):.1f}%</b>, "
+                        f"повышение сохранности на <b>{d_surv:+.1f}%</b> и дополнительный чистый экономический эффект <b>{d_eff:+.2f} BYN</b> за {period_days} дней."
                     )
-                    st.session_state["full_opt_res"] = f_opt
+                    st.markdown(f"<div class='rec-callout'><b>📋 Итоговые рекомендации и регламент внедрения:</b><br/>{rec_summary_html}</div>", unsafe_allow_html=True)
 
-                    m1, m2, m3 = st.columns(3)
-                    m1.metric("Близость текущего рациона к идеалу", f"{f_opt['cur_index']}%")
-                    m2.metric("После оптимизации норм ваших компонентов", f"{f_opt['opt_index']}%", f"+{f_opt['gain_from_dosing_pct']}%")
-                    m3.metric("После рекомендованной замены сырья", f"{f_opt['ideal_index']}%", f"+{f_opt['gain_from_replacement_pct']}%")
+                    # Формирование полноценного HTML/PDF-отчёта и Excel (.xlsx) для скачивания и отправки
+                    def_l_bs = Path(CURRENT_USER.get("sidebar_logo", "ЛогоДП.png"))
+                    bs_logo_tag = f"<img src='data:image/png;base64,{base64.b64encode(def_l_bs.read_bytes()).decode('utf-8')}' style='max-height:66px; margin-right:16px;'/>" if def_l_bs.exists() else ""
+                    bs_trs = "".join(
+                        f"<tr><td>{r['Раздел']}</td><td>{r['Показатель']}</td><td>{_re_fmt.sub(r'<[^>]+>', '', str(r['Было']))}</td>"
+                        f"<td><b>{_re_fmt.sub(r'<[^>]+>', '', str(r['Стало']))}</b></td><td><b>{_re_fmt.sub(r'<[^>]+>', '', str(r['Изменение']))}</b></td></tr>"
+                        for r in bs_full_rows
+                    )
+                    bs_html_doc = (
+                        "<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'><title>Отчёт оптимизации кормления телят (Было → Стало)</title>"
+                        "<style>body{font-family:Arial,sans-serif;margin:26px;color:#1f2937;line-height:1.4;} .hdr{display:flex;align-items:center;border-bottom:3px solid #8b0000;padding-bottom:10px;margin-bottom:16px;}"
+                        "h1{color:#8b0000;font-size:19px;margin:0;} table{width:100%;border-collapse:collapse;font-size:12.5px;} th,td{border:1px solid #cbd5e1;padding:6px 8px;} th{background:#f1f5f9;}"
+                        ".sum{background:#f0fdf4;border-left:5px solid #16a34a;padding:10px 14px;margin-top:14px;font-size:13px;} @media print{.no-print{display:none;}}</style></head><body>"
+                        "<div class='no-print' style='margin-bottom:12px;'><button onclick='window.print()' style='padding:8px 16px;background:#8b0000;color:#fff;border:none;border-radius:5px;font-weight:bold;cursor:pointer;'>🖨️ Печать / Сохранить в PDF для отправки</button></div>"
+                        f"<div class='hdr'>{bs_logo_tag}<div><h1>ОТЧЁТ ОПТИМИЗАЦИИ РАЦИОНА И ВЫПОЙКИ ТЕЛЯТ («БЫЛО → СТАЛО»)</h1>"
+                        f"<div>Возраст: <b>{age_days} дн.</b> | ЖМ: <b>{bw_kg:.1f} кг</b> | t в телятнике: <b>+{temp_c} °C</b> | Поголовье: <b>{n_calves} гол.</b> (период {period_days} дн.) | Специалист: <b>{CURRENT_USER.get('full_name', CURRENT_USER['username'])}</b></div></div></div>"
+                        "<table><tr><th>Раздел</th><th>Показатель</th><th>Было (исходный рацион)</th><th>Стало (оптимизированный рацион)</th><th>Эффект оптимизации</th></tr>"
+                        f"{bs_trs}</table>"
+                        f"<div class='sum'><b>Регламент внедрения и итог для хозяйства:</b><br/>{rec_summary_html}</div></body></html>"
+                    )
 
-                    oe = f_opt["opt_eval"]
-                    ie = f_opt["ideal_eval"]
-                    opt_table = pd.DataFrame([
-                        {
-                            "Параметр рациона и прогноза": "Норма ввода ЗЦМ (г / л молока)",
-                            "Текущий рацион": f"{dose1_g} г/л",
-                            "Идеал из ваших компонентов": f"<b>{f_opt['opt_g']} г/л</b>",
-                            "Эталон после замены сырья": f"<b>{f_opt['ideal_g']} г/л (100% молочный)</b>",
-                        },
-                        {
-                            "Параметр рациона и прогноза": "Режим выпойки (кратность × объём)",
-                            "Текущий рацион": f"{feedings_day} × {vol_meal_L:.2f} л",
-                            "Идеал из ваших компонентов": f"<b>{f_opt['opt_feedings']} × {f_opt['opt_vol_meal']:.2f} л</b>",
-                            "Эталон после замены сырья": f"<b>{f_opt['opt_feedings']} × {f_opt['opt_vol_meal']:.2f} л</b>",
-                        },
-                        {
-                            "Параметр рациона и прогноза": "Поедаемость стартера (кг / сут)",
-                            "Текущий рацион": f"{starter_kg_day:.2f} кг/сут",
-                            "Идеал из ваших компонентов": f"<b>{f_opt['opt_starter_kg']:.2f} кг/сут</b>",
-                            "Эталон после замены сырья": f"<b>{f_opt['opt_starter_kg']:.2f} кг/сут (престартер 20%)</b>",
-                        },
-                        {
-                            "Параметр рациона и прогноза": "Электролит (г/л в воде через 2 ч)",
-                            "Текущий рацион": f"{elec_g_L:.0f} г/л",
-                            "Идеал из ваших компонентов": f"<b>{f_opt['opt_elec_g_L']:.1f} г/л ({f_opt['opt_elec_water_L']} л воды)</b>",
-                            "Эталон после замены сырья": f"<b>{f_opt['opt_elec_g_L']:.1f} г/л ({f_opt['opt_elec_water_L']} л воды)</b>",
-                        },
-                        {
-                            "Параметр рациона и прогноза": "Сухое вещество / Осмоляльность смеси",
-                            "Текущий рацион": f"{r1['mix_dm_pct']}% СВ / {r1['osmolality']} мОсм/кг",
-                            "Идеал из ваших компонентов": f"{oe['mix_dm_pct']}% СВ / {oe['osmolality']} мОсм/кг",
-                            "Эталон после замены сырья": f"{ie['mix_dm_pct']}% СВ / {ie['osmolality']} мОсм/кг",
-                        },
-                        {
-                            "Параметр рациона и прогноза": "Прогноз с/с привеса (г / сут)",
-                            "Текущий рацион": f"{r1['pred_adg_g']:.0f} г/сут",
-                            "Идеал из ваших компонентов": f"<b>{oe['pred_adg_g']:.0f} г/сут</b>",
-                            "Эталон после замены сырья": f"<b>{ie['pred_adg_g']:.0f} г/сут</b>",
-                        },
-                        {
-                            "Параметр рациона и прогноза": "Риск диареи / Ожидаемая сохранность (%)",
-                            "Текущий рацион": f"{r1['diarrhea_risk_pct']}% / {r1['expected_herd_survival_pct']}%",
-                            "Идеал из ваших компонентов": f"{oe['diarrhea_risk_pct']}% / {oe['expected_herd_survival_pct']}%",
-                            "Эталон после замены сырья": f"<b>{ie['diarrhea_risk_pct']}% / {ie['expected_herd_survival_pct']}%</b>",
-                        },
-                        {
-                            "Параметр рациона и прогноза": "Себестоимость 1 кг привеса (BYN / кг)",
-                            "Текущий рацион": f"{r1['cost_per_kg_gain']:.2f} BYN/кг",
-                            "Идеал из ваших компонентов": f"{oe['cost_per_kg_gain']:.2f} BYN/кг",
-                            "Эталон после замены сырья": f"<b>{ie['cost_per_kg_gain']:.2f} BYN/кг</b>",
-                        },
-                        {
-                            "Параметр рациона и прогноза": "Долгосрочный прогноз: недобор молока за 1-ю лактацию",
-                            "Текущий рацион": f"−{r1['first_lact_milk_loss_kg']:.0f} кг / корову",
-                            "Идеал из ваших компонентов": f"−{oe['first_lact_milk_loss_kg']:.0f} кг / корову",
-                            "Эталон после замены сырья": f"<b>−{ie['first_lact_milk_loss_kg']:.0f} кг / корову</b>",
-                        },
-                    ])
-                    render_centered_table(opt_table)
+                    import io as _io_xlsx
+                    clean_df_export = pd.DataFrame([{k: _re_fmt.sub(r"<[^>]+>", "", str(v)) for k, v in row.items()} for row in bs_full_rows])
+                    xlsx_buf = _io_xlsx.BytesIO()
+                    with pd.ExcelWriter(xlsx_buf, engine="openpyxl") as writer:
+                        clean_df_export.to_excel(writer, index=False, sheet_name="Сравнение Было-Стало")
 
-                    if f_opt["replacements"]:
-                        rep_html = "".join(f"<li style='margin-bottom:5px;'>{x}</li>" for x in f_opt["replacements"])
-                        st.markdown(
-                            f"<div class='rec-callout'><b>🔄 Рекомендуемые замены и корректировки для достижения {f_opt['ideal_index']}% оптимума:</b>"
-                            f"<ul style='margin-top:6px; margin-bottom:0;'>{rep_html}</ul></div>",
-                            unsafe_allow_html=True,
-                        )
-                    else:
-                        st.markdown(
-                            f"<div class='rec-callout'><b>✅ Выбранный состав компонентов уже оптимален ({f_opt['cur_index']}%):</b> замена сырья не требуется.</div>",
-                            unsafe_allow_html=True,
-                        )
+                    dl1, dl2 = st.columns(2)
+                    dl1.download_button("📥 Скачать полный отчёт «Было → Стало» (HTML / PDF с логотипом)", data=bs_html_doc.encode("utf-8"), file_name=f"Otchet_Bylo_Stalo_ZCM_{age_days}d.html", mime="text/html", type="primary", use_container_width=True)
+                    dl2.download_button("📊 Выгрузить таблицу сравнения в Excel (.xlsx)", data=xlsx_buf.getvalue(), file_name=f"Sravnenie_Bylo_Stalo_ZCM_{age_days}d.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
 
         # --- ОТКЛЮЧАЕМЫЙ БЛОК: ПАМЯТКА-КАЛЬКУЛЯТОР ДЛЯ КОРМОКУХНИ И ТЕЛЯТНИЦЫ ---
         if has_access("zcm_block_feedroom_memo"):
@@ -1966,6 +2039,65 @@ def page_zcm():
 
     with st.sidebar:
         st.markdown("---")
+        if _pa and (_pa["feedings"] != feedings_day or abs(_pa["vol_meal"] - vol_meal_L) > 0.05 or _pa["zcm_g_L"] != dose1_g or _pa["starter_kg"] > starter_kg_day):
+            if st.button(f"✨ Применить оптимальный режим\n({_pa['feedings']} × {_pa['vol_meal']:.2f} л, {_pa['zcm_g_L']} г/л ЗЦМ)", use_container_width=True, key="sb_btn_apply_path_a"):
+                st.session_state["zcm_before_opt_snapshot"] = {
+                    "zcm_name": zcm1_cfg["name"],
+                    "feedings": feedings_day,
+                    "vol_meal": vol_meal_L,
+                    "base_milk_L_day": r1["base_milk_L_day"],
+                    "milk_group_L": r1["base_milk_L_group_period"],
+                    "daily_mix_L": r1["daily_mix_L"],
+                    "dose_g_L": dose1_g,
+                    "zcm_g_day": r1["zcm_g_day"],
+                    "zcm_group_kg": r1["zcm_kg_group_period"],
+                    "starter_kg": starter_kg_day,
+                    "elec_g_L": elec_g_L,
+                    "mix_dm_pct": r1["mix_dm_pct"],
+                    "mix_brix": r1["mix_brix"],
+                    "osmolality": r1["osmolality"],
+                    "dig_cp_pct": r1["dig_cp_pct"],
+                    "me_sup": r1["me_sup"],
+                    "me_pct": r1["me_pct"],
+                    "cp_sup": r1["cp_sup"],
+                    "cp_pct": r1["cp_pct"],
+                    "pot_adg_g": r1["pred_adg_g"],
+                    "adg_g": shown_adg,
+                    "risk_text": r1["risk_summary_text"],
+                    "diarrhea_risk_pct": r1["diarrhea_risk_pct"],
+                    "gi_max": _gi_diar_max,
+                    "path_pct": r1["pathogen_suscept_pct"],
+                    "survival_pct": r1["expected_herd_survival_pct"],
+                    "sick_calves": r1["expected_sick_calves"],
+                    "milk_loss_1lact": r1["first_lact_milk_loss_kg"],
+                    "cost_day": r1["total_cost_day"],
+                    "cost_group_byn": r1["total_cost_group_period"],
+                    "cost_kg": r1["cost_per_kg_gain"],
+                    "vet_byn": r1["vet_cost_group_byn"],
+                    "net_eff_byn": eff_byn,
+                }
+                st.session_state["_pending_zcm_path_a"] = {
+                    "zcm_fday": _pa["feedings"],
+                    "zcm_vmeal": _pa["vol_meal"],
+                    "opt1_g": _pa["zcm_g_L"],
+                    "zcm_st_kg": _pa["starter_kg"],
+                    "reason1": f"Оптимальная норма по комплексному режиму «Путь А»: <b>{_pa['zcm_g_L']} г/л</b> при выпойке <b>{_pa['feedings']} × {_pa['vol_meal']:.2f} л</b>.",
+                    "zcm_opt_done": True,
+                }
+                st.rerun()
+
+        if "zcm_before_opt_snapshot" in st.session_state:
+            if st.button("↩️ Вернуть исходные данные (до оптимизации)", use_container_width=True, key="sb_btn_revert_opt"):
+                _rev = st.session_state.pop("zcm_before_opt_snapshot")
+                st.session_state["_pending_zcm_path_a"] = {
+                    "zcm_fday": _rev["feedings"],
+                    "zcm_vmeal": _rev["vol_meal"],
+                    "opt1_g": _rev["dose_g_L"],
+                    "zcm_st_kg": _rev["starter_kg"],
+                    "zcm_opt_done": True,
+                }
+                st.rerun()
+
         if has_access("zcm_func_biochem_bridge") and has_access("mod_biochem"):
             if st.button("🩸 Передать прогноз в Биохимию", use_container_width=True, key="sb_btn_zcm_to_biochem"):
                 st.session_state["zcm_biochem_payload"] = {
@@ -1988,7 +2120,7 @@ def page_zcm():
                 st.rerun()
 
         if st.button("🧹 Сбросить все данные ЗЦМ", use_container_width=True, key="sb_btn_reset_all_zcm"):
-            for _rk_del in _ZCM_PERSIST_KEYS + ["zcm_persist_state", "full_opt_res"]:
+            for _rk_del in _ZCM_PERSIST_KEYS + ["zcm_persist_state", "full_opt_res", "zcm_before_opt_snapshot"]:
                 st.session_state.pop(_rk_del, None)
             st.rerun()
 
@@ -2036,26 +2168,42 @@ def page_zcm():
             unsafe_allow_html=True,
         )
 
-        _top_syns_str = "; ".join(
-            f"{k}: {v:.1f}%" for k, v in sorted(r1["syndromes_map"].items(), key=lambda x: -x[1]) if v > 15.0
-        ) or "все синдромы в зелёной зоне (≤ 15%)"
+        _all_12_syns_str = "; ".join(
+            f"{k}: {v:.1f}%" for k, v in sorted(r1["syndromes_map"].items(), key=lambda x: -x[1])
+        )
+        _clean_reason1 = _re_fmt.sub(r"<[^>]+>", "", str(st.session_state.get("reason1", "")))
+        _clean_actions = " | ".join(_re_fmt.sub(r"<[^>]+>", "", a) for a in actions_list) if "actions_list" in locals() else ""
 
         _ai_audit_prompt = (
-            "РОЛЬ: Ты — независимый эксперт-верификатор по нутрициологии и клинической патофизиологии телят (стандарты NASEM 2021, McGuirk 2015, Constable 2009, Lin et al. 2020).\n"
-            "ЗАДАЧА: Проведи строгий аудит расчёта рациона телёнка. Проверь: 1) нет ли противоречий между входными данными и расчётным привесом; "
-            "2) физиологически ли обоснованы вероятности клинических синдромов; 3) безопасны ли сухое вещество, осмоляльность и объём выпойки; "
-            "4) корректны ли выводы по сохранности и экономике. Дай краткий вердикт: что верно, а что вызывает сомнения.\n\n"
-            f"1. ЖИВОТНОЕ И СРЕДА: возраст {age_days} дн., ЖМ {bw_kg:.1f} кг, состояние «{health_state}», t в телятнике {temp_c} °C (НКТ +{lct_val} °C), цель привеса {target_adg} г/сут, множитель фона площадки ×{bio_mult_val:.2f}.\n"
-            f"2. РАЦИОН И ВЫПОЙКА: молоко «{milk_grade_name}» (СВ {milk_dm}%, жир {milk_fat}%, белок {milk_prot}%), режим {feedings_day} × {vol_meal_L:.2f} л ({r1['daily_mix_L']} л/сут), "
-            f"ЗЦМ «{zcm1_cfg['name']}» ({zcm1_cfg['prot_src']}, СП {zcm1_cfg['cp_pct']}%, жир {zcm1_cfg['fat_pct']}%, клетчатка {zcm1_cfg.get('fiber_pct', 0.5)}%) в дозе {dose1_g} г/л, "
-            f"стартер {starter_kg_day:.2f} кг/сут ({starter_cfg['cp_pct']}% СП, {starter_cfg['me_mj_kg']} МДж/кг), электролит {elec_g_L} г/л ({'в отдельной воде' if r1['elec_in_water'] else 'в молоке'}).\n"
-            f"3. РАСЧЁТНЫЕ ПОКАЗАТЕЛИ СИСТЕМЫ:\n"
-            f"- СВ смеси: {r1['mix_dm_pct']}% (лимит ≤ {r1['max_safe_dm_pct']}%), Brix {r1['mix_brix']}%, осмоляльность: {r1['osmolality']} мОсм/кг (лимит ≤ {r1['max_safe_osm']:.0f}).\n"
+            "РОЛЬ: Ты — независимый эксперт-верификатор по нутрициологии, клинической патофизиологии и экономике выращивания телят (стандарты NASEM 2021, McGuirk 2015, Constable 2009, Lin et al. 2020, Soberon et al. 2012).\n"
+            "ЗАДАЧА: Проведи полный перекрёстный аудит расчёта и рекомендаций программы. Проверь: 1) нет ли противоречий между входными данными и расчётным привесом (потенциальным и с учётом здоровья); "
+            "2) физиологически ли обоснованы все 12 клинических синдромов, риск диареи ЖКТ и восприимчивость к БРК; 3) безопасны ли сухое вещество, осмоляльность и разовый/суточный объём выпойки (ёмкость сычуга 8.5% ЖМ, суточный лимит 18% ЖМ); "
+            "4) оптимальны ли предложенные программой пути повышения эффективности (Путь А и Путь Б) и корректны ли расчёты экономики группы. Дай чёткий вердикт: что верно, а что требует доработки.\n\n"
+            f"1. ЖИВОТНОЕ, МОЛОЗИВО И СРЕДА:\n"
+            f"- Возраст: {age_days} дн., ЖМ: {bw_kg:.1f} кг (эталон Lin et al. 2020: {ref_bw} кг), состояние: «{health_state}».\n"
+            f"- Микроклимат и площадка: t в телятнике {temp_c} °C (НКТ +{lct_val} °C), биозащита: «{bio_label if has_access('zcm_func_biosecurity') else 'Стандарт'}» (множитель ×{bio_mult_val:.2f}).\n"
+            f"- Молозиво (0–3 дн.): {col_brix}% Brix, выпойка {col_vol} л в первые 2 ч. Целевой с/с привес: {target_adg} г/сут.\n\n"
+            f"2. ПОЛНЫЙ СОСТАВ РАЦИОНА И ЦЕНЫ:\n"
+            f"- Молоко-основа: «{milk_grade_name}» (СВ {milk_dm}%, жир {milk_fat}%, белок {milk_prot}%, лактоза {milk_lact}%, товарное={m_grade['is_market']}), цена: {p_mkt if m_grade['is_market'] else p_low} BYN/л.\n"
+            f"- Режим выпойки молочной смеси: {feedings_day} раз/сут × {vol_meal_L:.2f} л (базовое молоко {r1['base_milk_L_day']} л/сут → готовая молочная смесь {r1['daily_mix_L']} л/сут; лимит сычуга за 1 дачу: ≤ {round(bw_kg * 0.085, 2)} л, суточный лимит молочной смеси: ≤ {round(bw_kg * 0.18, 2)} л; свободная вода и водный электролит через 2 ч даются сверх этого объёма и не перегружают сычуг).\n"
+            f"- ЗЦМ: «{zcm1_cfg['name']}» | Белок: {zcm1_cfg.get('protein_breakdown_str') or zcm1_cfg['prot_src']} | Жир: {zcm1_cfg.get('fat_breakdown_str') or zcm1_cfg['fat_src']} | "
+            f"Состав: СП {zcm1_cfg['cp_pct']}%, жир {zcm1_cfg['fat_pct']}%, лактоза {zcm1_cfg['lactose_pct']}%, зола {zcm1_cfg['ash_pct']}%, клетчатка {zcm1_cfg.get('fiber_pct', 0.5)}%, СВ {zcm1_cfg['dm_pct']}%, цена {zcm1_cfg['price_byn_kg']} BYN/кг. Фактическая доза ввода: {dose1_g} г/л ({r1['zcm_g_day']} г/сут).\n"
+            f"- Стартер: {starter_kg_day:.2f} кг/сут ({starter_cfg['cp_pct']}% СП, {starter_cfg['me_mj_kg']} МДж ОЭ/кг, цена {p_st} BYN/кг).\n"
+            f"- Электролит: «{el_def.get('name', 'Не добавлять')}», доза {elec_g_L} г/л ({'в ' + str(el_def.get('water_vol_L', 1.5)) + ' л отдельной воды, осмоляльность р-ра ' + str(r1['elec_water_osm']) + ' мОсм/кг' if r1['elec_in_water'] else 'в молоке'}).\n\n"
+            f"3. РАСЧЁТНЫЕ ПОКАЗАТЕЛИ БАЛАНСА И ФИЗИОЛОГИИ:\n"
+            f"- СВ смеси: {r1['mix_dm_pct']}% (лимит ≤ {r1['max_safe_dm_pct']}%), Brix {r1['mix_brix']}%, осмоляльность смеси: {r1['osmolality']} мОсм/кг (лимит ≤ {r1['max_safe_osm']:.0f}).\n"
+            f"- Общее сухое вещество ПСВ (выпойка + стартер): {r1['dmi_total_kg']} / {r1['dmi_req_kg']} кг СВ ({r1['dmi_pct_bw_fact']}% ЖМ), доля стартера в СВ: {r1['starter_share_dmi_pct']}% ({r1['weaning_status']}).\n"
             f"- Усвояемость белка / жира смеси: {r1['dig_cp_pct']}% / {r1['dig_fat_pct']}%, транзит непереваренного белка: {r1['undig_cp_g_day']} г/сут ({_undig_kg_bw:.2f} г/кг ЖМ).\n"
-            f"- Покрытие ОЭ: {r1['me_sup']} / {r1['me_req']} МДж ({r1['me_pct']}%), покрытие ПП: {r1['cp_sup']} / {r1['cp_req']} г ({r1['cp_pct']}%).\n"
-            f"- Потенциальный привес здорового: {r1['pred_adg_g']:.0f} г/сут; ожидаемый привес с учётом болезней: {shown_adg:.0f} г/сут.\n"
-            f"- Выявленные синдромы (>15%): {_top_syns_str}.\n"
-            f"- Прогноз сохранности: {r1['expected_herd_survival_pct']}% (летальность {r1['mortality_risk_pct']}%), себестоимость 1 кг привеса: {r1['cost_per_kg_gain']:.2f} BYN/кг, чистый эффект группы ({n_calves} гол., {period_days} дн.): {eff_byn:+.2f} BYN."
+            f"- Покрытие ОЭ (поддержание + рост): {r1['me_sup']} / {r1['me_req']} МДж ({r1['me_pct']}%), покрытие ПП: {r1['cp_sup']} / {r1['cp_req']} г ({r1['cp_pct']}%), лимитирующий фактор: {r1['lim_factor']}.\n"
+            f"- Потенциальный привес здорового: {r1['pred_adg_g']:.0f} г/сут (контроль без ЗЦМ: {r1['ctrl_adg_g']:.0f} г/сут); ожидаемый привес с учётом болезней: {shown_adg:.0f} г/сут (потери от патологий: −{r1['adg_loss_g_day']:.0f} г/сут).\n"
+            f"- Все 12 клинических синдромов: {_all_12_syns_str}.\n"
+            f"- Уязвимость к вторичным патогенам (БРК/ЖКТ): {r1['pathogen_suscept_pct']}%, ожидаемая сохранность: {r1['expected_herd_survival_pct']}% (летальность {r1['mortality_risk_pct']}%), недобор молока за 1-ю лактацию: −{r1['first_lact_milk_loss_kg']:.0f} кг/гол.\n\n"
+            f"4. ЭКОНОМИКА ГРУППЫ ({n_calves} гол., период {period_days} дн., цена живой массы {p_live} BYN/кг):\n"
+            f"- Стоимость кормодня: {r1['total_cost_day']:.2f} BYN/гол/сут | Себестоимость 1 кг привеса: {r1['cost_per_kg_gain']:.2f} BYN/кг (без ЗЦМ: {r1['ctrl_cost_per_kg_gain']:.2f} BYN/кг).\n"
+            f"- Ожидается заболевших: ~{r1['expected_sick_calves']} гол. | Ветзатраты группы: {r1['vet_cost_group_byn']:.2f} BYN | Валовой эффект кормов: {r1['total_combined_effect_byn']:+.2f} BYN | Чистый эффект с учётом потерь от болезней и падежа: {eff_byn:+.2f} BYN.\n\n"
+            f"5. СФОРМИРОВАННЫЕ ПРОГРАММОЙ РЕКОМЕНДАЦИИ И ПУТИ ОПТИМИЗАЦИИ:\n"
+            f"- Автоподбор дозы ЗЦМ (Блок 2): {st.session_state.get('opt1_g', dose1_g)} г/л — {_clean_reason1}\n"
+            f"- План коррекции и пути достижения цели (Блок 5): {_clean_actions}"
         )
         with st.expander("🤖 Промпт-пакет для независимой перепроверки расчёта в нейросети (нажмите, чтобы скопировать)", expanded=False):
             st.caption("Скопируйте этот структурированный отчёт в любую нейросеть (или подключите API) для независимого второго мнения по текущему расчёту:")

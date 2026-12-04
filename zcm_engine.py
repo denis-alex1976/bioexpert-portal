@@ -301,7 +301,11 @@ def evaluate_zcm_ration(
     extra_adg_g_day = max(0.0, pred_adg_g - ctrl_adg_g)
     extra_gain_group_kg = round((extra_adg_g_day / 1000.0) * n_calves * period_days, 1)
 
-    zcm_cost_saving_byn = round((ctrl_cost_per_kg_gain - cost_per_kg_gain) * total_gain_group_kg, 2)
+    # Эффект от ЗЦМ: на товарном молоке — экономия на себестоимости всего привеса; на несортовом — стоимость доп. привеса минус затраты на ЗЦМ
+    if is_market_milk:
+        zcm_cost_saving_byn = round((ctrl_cost_per_kg_gain - cost_per_kg_gain) * total_gain_group_kg, 2)
+    else:
+        zcm_cost_saving_byn = round(extra_gain_group_kg * live_weight_price - (cost_zcm_day * n_calves * period_days), 2)
     starter_gain_kg_period = round((starter_extra_adg_g / 1000.0) * n_calves * period_days, 1)
     starter_effect_byn = round(starter_gain_kg_period * live_weight_price - (cost_starter_day * n_calves * period_days), 2)
     elec_effect_byn = round((n_calves * (period_days / 7.0) * 3.20 - (cost_elec_day * n_calves * period_days)), 2) if elec_g_per_L > 0 else 0.0
@@ -377,7 +381,14 @@ def evaluate_zcm_ration(
     s_putrefactive = max(0.0, (undig_g_per_kg - putref_thresh) * 175.0 * age_mult) + (max(0.0, (cp_ratio - 1.05) * 95.0) if eff_dig_cp_mix < 0.88 else 0.0)
     s_putrefactive = round(min(95.0, max(2.0, base_risk * 0.55 + s_putrefactive)), 1)
 
-    s_osmotic = max(0.0, (osmolality - h_info["max_osm"]) * 0.50) + max(0.0, (mix_dm_pct - max_safe_dm_pct) * 7.0)
+    heat_stress_osm = max(0.0, (temp_c - 25.0) * 4.5) if not (elec_in_water and elec_g_per_L > 0) else max(0.0, (temp_c - 25.0) * 1.5)
+    milk_risk_lvl = str(econ_cfg.get("milk_risk", "low"))
+    mastitis_gi_pen = 26.0 if milk_risk_lvl == "high" else (8.0 if milk_risk_lvl == "medium" else 0.0)
+    if mastitis_gi_pen > 0:
+        s_putrefactive = round(min(95.0, s_putrefactive + mastitis_gi_pen), 1)
+        s_curd_fail = round(min(92.0, s_curd_fail + mastitis_gi_pen * 0.75), 1)
+
+    s_osmotic = max(0.0, (osmolality - h_info["max_osm"]) * 0.50) + max(0.0, (mix_dm_pct - max_safe_dm_pct) * 7.0) + heat_stress_osm
     if elec_in_water and elec_g_per_L > 0 and 280.0 <= elec_water_osm <= 420.0:
         s_osmotic = max(0.0, s_osmotic - 8.0)
     s_osmotic = round(min(95.0, max(2.0, base_risk * 0.50 + s_osmotic)), 1)
@@ -601,14 +612,21 @@ def optimize_zcm_addition(
     econ_cfg: Dict[str, float],
     health_state: str = "Здоровый (нормальный водно-солевой баланс)",
 ) -> Tuple[int, Dict[str, Any], str]:
-    """Подбирает оптимальную дозу ЗЦМ (0..120 г/л) в строгих границах McGuirk (2015) и NASEM (2021)."""
+    """Подбирает оптимальную дозу ЗЦМ (0..120 г/л) с учётом реального привеса (с поправкой на здоровье), рисков ЖКТ и экономики."""
     h_info = CALF_HEALTH_STATES.get(health_state, CALF_HEALTH_STATES["Здоровый (нормальный водно-солевой баланс)"])
     max_osm_limit = h_info["max_osm"]
     max_dm_limit = 15.0 if ("диарея" in health_state.lower() or "адаптации" in health_state.lower() or age_days <= 14) else 15.5
 
+    base_eval = evaluate_zcm_ration(
+        age_days, bw_kg, temp_c, target_adg_g, milk_cfg, zcm_cfg, 0.0,
+        starter_cfg, starter_kg_day, elec_cfg, elec_g_per_L, feedings_per_day, vol_per_feeding_L, econ_cfg, health_state
+    )
+    base_gi_max = max([v for k, v in base_eval["syndromes_map"].items() if k.startswith(("1.", "2.", "3.", "4.", "5.", "6."))] or [0.0])
+
     best_g = 0
-    best_eval = None
+    best_eval = base_eval
     best_score = float("inf")
+    limited_by_gi = False
 
     for cand_g in range(0, 125, 5):
         res = evaluate_zcm_ration(
@@ -617,37 +635,48 @@ def optimize_zcm_addition(
         )
         if res["osmolality"] > max_osm_limit or res["mix_dm_pct"] > max_dm_limit:
             continue
-        if res["dig_cp_pct"] < 85.0 and res["cp_pct"] > 110.0 and cand_g > 0:
+
+        gi_max = max([v for k, v in res["syndromes_map"].items() if k.startswith(("1.", "2.", "3.", "4.", "5.", "6."))] or [0.0])
+        # Жёсткий клинический фильтр: добавка ЗЦМ не должна провоцировать диарею (> 20%, если база была в норме)
+        if cand_g > 0 and gi_max > max(20.0, base_gi_max + 5.0):
+            limited_by_gi = True
             continue
 
-        deficit_adg = max(0.0, target_adg_g - res["pred_adg_g"])
-        score = deficit_adg * 5.0 + res["cost_per_kg_gain"]
+        eff_adg = res.get("effective_adg_g", res["pred_adg_g"])
+        deficit_adg = max(0.0, target_adg_g - eff_adg)
+        gi_penalty = max(0.0, gi_max - 15.0) * 35.0
+        score = deficit_adg * 6.0 + gi_penalty + res["cost_per_kg_gain"] * 2.0
         if score < best_score:
             best_score = score
             best_g = cand_g
             best_eval = res
 
-    if best_eval is None:
-        best_g = 0
-        best_eval = evaluate_zcm_ration(
-            age_days, bw_kg, temp_c, target_adg_g, milk_cfg, zcm_cfg, 0.0,
-            starter_cfg, starter_kg_day, elec_cfg, elec_g_per_L, feedings_per_day, vol_per_feeding_L, econ_cfg, health_state
-        )
+    eff_best = best_eval.get("effective_adg_g", best_eval["pred_adg_g"])
+    gi_best = max([v for k, v in best_eval["syndromes_map"].items() if k.startswith(("1.", "2.", "3.", "4.", "5.", "6."))] or [0.0])
+
+    if best_g == 0 and best_eval["mix_dm_pct"] > max_dm_limit - 0.3:
         reason = (
-            f"Добавка ЗЦМ ограничена **0 г/л**: исходное молоко ({best_eval['mix_dm_pct']}% СВ) при добавлении порошка "
-            f"превышает физиологический потолок сухого вещества (**≤ {max_dm_limit}% СВ** по McGuirk, 2015 / NASEM, 2021) "
-            f"или лимит осмоляльности (**≤ {max_osm_limit:.0f} мОсм/кг**)."
+            f"Добавка ЗЦМ ограничена <b>0 г/л</b>: исходное молоко ({best_eval['mix_dm_pct']}% СВ) при добавлении порошка "
+            f"превышает физиологический потолок сухого вещества (<b>≤ {max_dm_limit}% СВ</b> по McGuirk, 2015 / NASEM, 2021) "
+            f"или лимит осмоляльности (<b>≤ {max_osm_limit:.0f} мОсм/кг</b>)."
         )
-    elif best_eval["pred_adg_g"] >= target_adg_g:
+    elif limited_by_gi and eff_best < target_adg_g:
         reason = (
-            f"Оптимальная доза **{best_g} г/л** обеспечивает привес **{best_eval['pred_adg_g']:.0f} г/сут** (≥ {target_adg_g} г/сут) "
-            f"при строгом соблюдении физиологических границ: СВ смеси **{best_eval['mix_dm_pct']}%** (лимит ≤ {max_dm_limit}%), "
-            f"осмоляльность **{best_eval['osmolality']} мОсм/кг** (лимит ≤ {max_osm_limit:.0f}) и себестоимость **{best_eval['cost_per_kg_gain']} BYN/кг**."
+            f"Безопасная добавка данного ЗЦМ ограничена <b>{best_g} г/л</b> (привеса с учётом здоровья: <b>{eff_best:.0f} г/сут</b>, "
+            f"риск диареи ЖКТ: <b>{gi_best:.1f}%</b>): более высокая доза вызывает избыток транзитного непереваренного белка "
+            f"({best_eval['undig_cp_g_day']} г/сут) в возрасте {age_days} дн. и резкий рост гнилостной диареи. "
+            f"Для безопасного выхода на {target_adg_g} г/сут замените ЗЦМ на <b>100% молочный (СОМ + WPC)</b> или увеличьте объём выпойки."
+        )
+    elif eff_best >= target_adg_g * 0.98:
+        reason = (
+            f"Оптимальная доза <b>{best_g} г/л</b> обеспечивает реальный привес <b>{eff_best:.0f} г/сут</b> (цель {target_adg_g} г/сут) "
+            f"при строгом соблюдении физиологических границ: СВ смеси <b>{best_eval['mix_dm_pct']}%</b> (лимит ≤ {max_dm_limit}%), "
+            f"осмоляльность <b>{best_eval['osmolality']} мОсм/кг</b> (лимит ≤ {max_osm_limit:.0f}), риск ЖКТ <b>{gi_best:.1f}%</b> и себестоимость <b>{best_eval['cost_per_kg_gain']} BYN/кг</b>."
         )
     else:
         reason = (
-            f"Максимально безопасная добавка **{best_g} г/л** (ограничена потолком сухого вещества **{best_eval['mix_dm_pct']}% / ≤ {max_dm_limit}% СВ** "
-            f"по McGuirk, 2015 / NASEM, 2021 и усвояемостью белка {best_eval['dig_cp_pct']}% в {age_days} дн.). "
+            f"Максимально безопасная добавка <b>{best_g} г/л</b> (ограничена потолком сухого вещества <b>{best_eval['mix_dm_pct']}% / ≤ {max_dm_limit}% СВ</b> "
+            f"по McGuirk, 2015 / NASEM, 2021; реальный привес: <b>{eff_best:.0f} г/сут</b>, риск ЖКТ: <b>{gi_best:.1f}%</b>). "
             f"Для выхода на {target_adg_g} г/сут без риска диареи увеличьте суточный объём выпойки (в пределах ёмкости сычуга) или долю престартера."
         )
 
@@ -655,8 +684,9 @@ def optimize_zcm_addition(
 
 def compute_ration_optimality_index(eval_res: Dict[str, Any], target_adg_g: float) -> float:
     """Рассчитывает интегральный индекс близости рациона к физиологическому, продуктивному и экономическому идеалу (0..100%)."""
-    # 1. Продуктивность (до 30 баллов)
-    adg_ratio = min(1.05, eval_res["pred_adg_g"] / max(100.0, target_adg_g))
+    # 1. Продуктивность с учётом здоровья (до 30 баллов)
+    eff_adg_v = eval_res.get("effective_adg_g", eval_res["pred_adg_g"])
+    adg_ratio = min(1.05, eff_adg_v / max(100.0, target_adg_g))
     score_prod = max(0.0, 30.0 - abs(1.0 - adg_ratio) * 65.0)
 
     # 2. Здоровье и физиологическая безопасность (до 45 баллов — приоритет сохранности над разгоном привеса)
@@ -886,4 +916,110 @@ def build_weekly_weaning_schedule(
         "tot_zcm_group_kg": round(tot_zcm_head * n_calves, 1),
         "tot_st_group_kg": round(tot_st_head * n_calves, 1),
         "tot_cost_group_byn": round(tot_cost_head * n_calves, 2),
+    }
+
+
+def find_optimal_feeding_strategies(
+    age_days: int,
+    bw_kg: float,
+    temp_c: float,
+    target_adg_g: float,
+    milk_cfg: Dict[str, float],
+    zcm_cfg: Dict[str, Any],
+    starter_cfg: Dict[str, float],
+    starter_kg_day: float,
+    elec_cfg: Dict[str, float],
+    elec_g_per_L: float,
+    econ_cfg: Dict[str, float],
+    health_state: str,
+) -> Dict[str, Any]:
+    """
+    Проактивно подбирает оптимальную кратность выпойки (2/3/4 раз), разовый объём (л), дозу ЗЦМ (г/л)
+    и стартер для достижения target_adg_g с учётом ёмкости сычуга (≤ 8.5% ЖМ), качества молока и экономики.
+    """
+    h_info = CALF_HEALTH_STATES.get(health_state, CALF_HEALTH_STATES["Здоровый (нормальный водно-солевой баланс)"])
+    max_osm_lim = h_info["max_osm"]
+    max_dm_lim = 15.0 if ("диарея" in health_state.lower() or "адаптации" in health_state.lower() or age_days <= 14) else 15.5
+    safe_meal_L = round(bw_kg * 0.082, 2)
+    # С 42-го дня жизни выпойку молока не наращиваем (подготовка к отъёму за счёт стартера, NASEM 2021)
+    max_day_L = min(round(bw_kg * 0.18, 2), 5.0) if age_days >= 42 else round(bw_kg * 0.18, 2)
+
+    rec_starter = starter_kg_day
+    if "острая диарея" in health_state.lower():
+        rec_starter = 0.0
+    elif age_days > 5:
+        min_st = 0.15 if age_days <= 14 else (0.45 if age_days <= 30 else 1.25)
+        rec_starter = max(starter_kg_day, min_st)
+
+    rec_elec_cfg = dict(elec_cfg)
+    rec_elec_g = elec_g_per_L
+    if elec_g_per_L > 0 or "диарея" in health_state.lower() or "адаптации" in health_state.lower() or temp_c < 0:
+        rec_elec_cfg["in_water_mode"] = True
+        rec_elec_cfg["water_vol_L"] = float(elec_cfg.get("water_vol_L", 1.5))
+        eq_i = elec_grams_to_mmol_100g(rec_elec_cfg)
+        rec_elec_g = round((340.0 / max(1.0, eq_i["total_mosm_100g"])) * 100.0, 1) if eq_i["total_mosm_100g"] > 0 else 22.0
+
+    def _search_best_for_zcm(target_zcm: Dict[str, Any]) -> Dict[str, Any]:
+        best_pack = None
+        best_obj = -1e12
+        for f_cnt in (2, 3):
+            # Ограничение автоматической оптимизации: не более 3 выпоек в сутки (4 выпойки доступны только в ручном режиме)
+            min_v = 1.5
+            max_v = min(safe_meal_L, round(max_day_L / f_cnt, 2))
+            if max_v < min_v:
+                continue
+            steps = int(round((max_v - min_v) / 0.05)) + 1
+            for s_i in range(steps):
+                v_meal = round(min_v + s_i * 0.05, 2)
+                for g_dose in range(0, 115, 5):
+                    ev = evaluate_zcm_ration(
+                        age_days, bw_kg, temp_c, target_adg_g, milk_cfg, target_zcm, float(g_dose),
+                        starter_cfg, rec_starter, rec_elec_cfg, rec_elec_g, f_cnt, v_meal, econ_cfg, health_state
+                    )
+                    if ev["daily_mix_L"] > max_day_L or ev["osmolality"] > max_osm_lim or ev["mix_dm_pct"] > max_dm_lim:
+                        continue
+                    gi_max = max([v for k, v in ev["syndromes_map"].items() if k.startswith(("1.", "2.", "3.", "4.", "5.", "6."))] or [0.0])
+                    if gi_max > 22.0 and g_dose > 0:
+                        continue
+                    eff_adg = ev.get("effective_adg_g", ev["pred_adg_g"])
+                    adg_gap = abs(target_adg_g - eff_adg)
+                    # Приоритет: достижение цели привеса без дефицита + зелёный ЖКТ + максимум чистой прибыли группы
+                    low_dm_pen = max(0.0, 13.0 - ev["mix_dm_pct"]) * 18.0
+                    obj = (
+                        -adg_gap * 12.0
+                        - max(0.0, gi_max - 15.0) * 60.0
+                        - max(0.0, ev["diarrhea_risk_pct"] - 15.0) * 35.0
+                        - low_dm_pen
+                        + ev.get("net_combined_effect_byn", 0.0) * 0.08
+                        - (25.0 if (f_cnt == 2 and age_days <= 14 and v_meal > bw_kg * 0.072) else 0.0)
+                    )
+                    if obj > best_obj:
+                        best_obj = obj
+                        best_pack = {
+                            "feedings": f_cnt,
+                            "vol_meal": v_meal,
+                            "daily_milk_L": round(f_cnt * v_meal, 2),
+                            "zcm_g_L": g_dose,
+                            "starter_kg": rec_starter,
+                            "elec_g_L": rec_elec_g,
+                            "elec_water_L": float(rec_elec_cfg.get("water_vol_L", 1.5)),
+                            "gi_max": round(gi_max, 1),
+                            "eval": ev,
+                        }
+        return best_pack
+
+    path_current_zcm = _search_best_for_zcm(zcm_cfg)
+    dairy_zcm = {
+        "name": "Эталон 100% молочный ЗЦМ (СОМ + WPC 24/20)",
+        "prot_src": "100% молочный белок (СОМ + сывороточный концентрат WPC)",
+        "fat_src": "Молочный жир + кокосовое масло (премиум)",
+        "cp_pct": 24.0, "fat_pct": 20.0, "lactose_pct": 44.0, "ash_pct": 8.0, "fiber_pct": 0.2, "dm_pct": 96.0,
+        "price_byn_kg": max(6.80, float(zcm_cfg.get("price_byn_kg", 6.5))),
+    }
+    path_dairy_zcm = _search_best_for_zcm(dairy_zcm)
+    return {
+        "path_a": path_current_zcm,
+        "path_b": path_dairy_zcm,
+        "safe_meal_L": safe_meal_L,
+        "max_day_L": max_day_L,
     }
