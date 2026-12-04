@@ -979,7 +979,7 @@ def page_zcm():
                     _apply_zcm_scenario(
                         "🔴 Дефицит воды и осмоляльность (> 480 мОсм/кг)",
                         "14 дн., ЖМ* 49.0 кг, густая смесь (3 × 2.5 л, 105 г/л ЗЦМ*) без свободной воды — риск гипертонической диареи и нужда в водном электролите.",
-                        {"zcm_age": 14, "zcm_bw_val": 49.0, "zcm_temp": 15, "zcm_adg": 800, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.20, "zcm_hstate": _h_adapt, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5, "opt1_g": 105, "zcm_opt_done": True},
+                        {"zcm_age": 14, "zcm_bw_val": 49.0, "zcm_temp": 15, "zcm_adg": 800, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.20, "zcm_hstate": _h_adapt, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5, "opt1_g": 105, "reason1": "⚠️ Установлена тестовая избыточная доза <b>105 г/л</b> (осмоляльность > 480 мОсм/кг) для демонстрации гипертонической диареи. Нажмите <b>«🚀 РАСЧЁТ ОПТИМАЛЬНОЙ НОРМЫ ЗЦМ»</b> или зелёную кнопку оптимизации в сайдбаре.", "zcm_opt_done": True},
                     )
                 if st.button("🔄 Сбросить сценарий (эталон 14 дн.)", use_container_width=True, key="pr_sc_reset"):
                     st.session_state.update({"zcm_age": 14, "_last_zcm_age": 14, "zcm_bw_val": 49.2, "zcm_temp": 12, "zcm_adg": 800, "zcm_fday": 3, "zcm_vmeal": 2.5, "zcm_st_kg": 0.20, "zcm_hstate": _h_norm, "zcm_mgrade": _m_norm, "zcm_col_brix": 24.0, "zcm_col_vol": 3.5})
