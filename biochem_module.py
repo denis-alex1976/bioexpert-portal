@@ -8,7 +8,7 @@ import streamlit as st
 from biochem_kb_updater import render_kb_lb_updater_ui
 
 _LOCAL_CORE = Path("bio-expert_core")
-_DESKTOP_CORE = Path(r"C:\Users\d.plomodjalov\Desktop\БИОХИМИЯ, Логойка\ШАБЛОНЫ\bio-expert_core")
+_DESKTOP_CORE = Path(__file__).resolve().parent / "bio-expert_core"
 BIO_CORE_DIR = _LOCAL_CORE if _LOCAL_CORE.exists() else _DESKTOP_CORE
 
 # Полные названия всех биохимических показателей (код ядра -> полное наименование с единицами)

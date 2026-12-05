@@ -221,6 +221,7 @@ def evaluate_zcm_ration(
     z_ash_g = zcm_g_per_L * (zcm_cfg["ash_pct"] / 100.0)
 
     elec_in_water = bool(elec_cfg.get("in_water_mode", True))
+    elec_method = str(elec_cfg.get("elec_method", "nipple"))  # nipple | bucket
     elec_in_milk_g = 0.0 if elec_in_water else elec_g_per_L
 
     total_mass_g = milk_m_g + zcm_g_per_L + elec_in_milk_g
@@ -235,6 +236,9 @@ def evaluate_zcm_ration(
     )
     el_ions_info = elec_grams_to_mmol_100g(elec_cfg)
     elec_water_osm = round((elec_g_per_L / 100.0) * el_ions_info["total_mosm_100g"], 1) if elec_g_per_L > 0 else 0.0
+    # Разница сильных ионов SID = [Na+] + [K+] - [Cl-] (мЭкв/л, Constable 2003/2009; оптимум 60-80 мЭкв/л)
+    elec_sid_meq_l = round((elec_g_per_L / 100.0) * (el_ions_info["na_mmol"] + el_ions_info["k_mmol"] - el_ions_info["cl_mmol"]), 1) if elec_g_per_L > 0 else 0.0
+    elec_has_bicarb = (float(elec_cfg.get("nahco3_g_100g", 0.0)) > 0.5)
 
     milk_dig_pen = h_info["dig_penalty"]
     m_dig_fat = max(0.75, 0.96 - milk_dig_pen)
@@ -386,9 +390,9 @@ def evaluate_zcm_ration(
     me_ratio = me_supplied / max(0.1, me_req_total)
     cp_ratio = cp_supplied / max(1.0, cp_req_total)
 
-    # Влияние техники выпойки (ведро хуже смыкает пищеводный жёлоб, чем соска) и температуры смеси (< 37 °C)
-    bucket_groove_pen = 9.5 if (feeding_method == "bucket" and age_days <= 28) else (4.0 if feeding_method == "bucket" else 0.0)
-    cold_groove_pen = max(0.0, (37.0 - mix_temp_c) * 4.2)
+    # Влияние техники выпойки (открытое ведро до 28 дн. не смыкает жёлоб у 25–45% телят, Dirksen et al., 1985) и температуры смеси (< 37 °C)
+    bucket_groove_pen = 18.5 if (feeding_method == "bucket" and age_days <= 28) else (8.5 if (feeding_method == "bucket" and age_days <= 42) else 0.0)
+    cold_groove_pen = max(0.0, (37.0 - mix_temp_c) * 4.8)
     hot_burn_pen = max(0.0, (mix_temp_c - 41.0) * 6.0)
     s_rumen_drink = round(min(94.0, max(1.5, 2.0 + bucket_groove_pen + cold_groove_pen + hot_burn_pen + max(0.0, (vol_per_feeding_L - soft_meal_vol) * 52.0) + max(0.0, (vol_per_feeding_L - safe_meal_vol) * 85.0))), 1)
     s_tympany = round(min(92.0, max(1.5, 2.0 + max(0.0, (mix_dm_pct - max_safe_dm_pct) * 19.0 * age_mult) + max(0.0, fiber_excess * 14.0 * zcm_dm_share))), 1)
@@ -420,7 +424,9 @@ def evaluate_zcm_ration(
     cold_lipid_stress = max(0.0, (lct - temp_c) * 1.4) if me_ratio < 0.96 else 0.0
     s_steatosis = round(min(85.0, max(1.5, 2.0 + fat_maldig + cold_lipid_stress)), 1)
 
-    s_dlactate = round(min(88.0, max(1.0, (s_rumen_drink * 0.35 + s_carb_diarrhea * 0.30 + (12.0 if "диарея" in health_state.lower() else 0.0)))), 1)
+    # Сброс содового электролита из ведра в рубец защелачивает рубец (pH > 7.2) и подавляет микрофлору
+    bicarb_rumen_pen = 14.0 if (elec_g_per_L > 0 and elec_in_water and elec_has_bicarb and elec_method == "bucket" and age_days <= 35) else 0.0
+    s_dlactate = round(min(88.0, max(1.0, bicarb_rumen_pen + (s_rumen_drink * 0.35 + s_carb_diarrhea * 0.30 + (12.0 if "диарея" in health_state.lower() else 0.0)))), 1)
     cold_gap = max(0.0, lct - temp_c)
     if cold_gap > 0:
         cold_base = cold_gap * (0.75 if me_ratio >= 1.0 else 2.4)
@@ -449,7 +455,7 @@ def evaluate_zcm_ration(
 
     no_starter_pen = max(0.0, (age_days - 7) * 1.4) if starter_kg_day < 0.05 else max(0.0, (0.25 - starter_kg_day) * 45.0) if age_days > 14 else 0.0
     high_milk_supp = max(0.0, (daily_mix_L - 8.5) * 8.0) + max(0.0, (mix_dm_pct - 15.5) * 10.0)
-    s_rumen_delay = round(min(94.0, max(2.0, 3.0 + no_starter_pen + high_milk_supp)), 1)
+    s_rumen_delay = round(min(94.0, max(2.0, 3.0 + no_starter_pen + high_milk_supp + bicarb_rumen_pen * 0.85)), 1)
 
     pure_milk_iron_pen = 18.0 if (zcm_g_per_L < 15.0 and starter_kg_day < 0.15 and age_days > 28) else 3.0
     age_iron_drain = max(0.0, (age_days - 28) * 0.5) if (zcm_g_per_L < 15.0 and starter_kg_day < 0.25) else 0.0
@@ -546,6 +552,9 @@ def evaluate_zcm_ration(
     net_combined_effect_byn = round(total_combined_effect_byn - vet_cost_group_byn - disease_gain_loss_byn - mortality_loss_byn, 2)
 
     return {
+        "elec_sid_meq_l": elec_sid_meq_l,
+        "elec_has_bicarb": elec_has_bicarb,
+        "elec_method": elec_method,
         "fcr_dm_kg_per_gain": fcr_dm_kg_per_gain,
         "roi_gain_pct": roi_gain_pct,
         "pbpk_blood_L": round(pbpk_blood_L, 2),

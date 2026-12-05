@@ -1,8 +1,8 @@
 {
   "project": "bio-expert_core",
   "version": "3.0",
-  "archive_path": "C:\\Users\\d.plomodjalov\\Desktop\\БИОХИМИЯ, Логойка\\ШАБЛОНЫ\\bio-expert 2.0",
-  "legacy_references_path": "C:\\Users\\d.plomodjalov\\Desktop\\БИОХИМИЯ, Логойка\\ШАБЛОНЫ\\bio-expert\\data\\reference_ranges_v6.4.jsonl",
+  "archive_path": "..\\..\\BIOCHEM_LOGOYKA\\ШАБЛОНЫ\\bio-expert 2.0",
+  "legacy_references_path": "..\\..\\BIOCHEM_LOGOYKA\\ШАБЛОНЫ\\bio-expert\\data\\reference_ranges_v6.4.jsonl",
   "paths": {
     "references": "data/references/",
     "patterns": "data/patterns/",

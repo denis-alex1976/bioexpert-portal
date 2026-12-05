@@ -35,16 +35,17 @@ def run_full_stress_audit():
     ]
 
     elec_std = dict(ELECTROLYTE_PRESETS["Регидратант стандарт (глюкоза + NaCl + KCl + сода)"])
-    elec_water = {**elec_std, "in_water_mode": True, "water_vol_L": 1.5}
+    elec_water_nipple = {**elec_std, "in_water_mode": True, "water_vol_L": 1.5, "elec_method": "nipple"}
+    elec_water_bucket = {**elec_std, "in_water_mode": True, "water_vol_L": 1.5, "elec_method": "bucket"}
     elec_milk = {**elec_std, "in_water_mode": False}
-    elecs = [(elec_water, 0.0), (elec_water, 22.0), (elec_milk, 25.0)]
-    tech_modes = [("nipple", 39.0), ("bucket", 34.5)]  # Норма (соска +39°C) vs нарушение техники (ведро +34.5°C)
+    elecs = [(elec_water_nipple, 0.0), (elec_water_nipple, 22.0), (elec_water_bucket, 22.0), (elec_milk, 25.0)]
+    tech_modes = [("nipple", 39.0), ("bucket", 39.0), ("bucket", 34.5)]
 
     total = 0
     failures = []
     tech_risk_deltas = []
 
-    print("Запуск расширенного аудита (~373 248 комбинаций + связка PBPK + техника выпойки)...")
+    print("Запуск расширенного аудита (1 119 744 комбинаций + связка PBPK + техника выпойки + SID)...")
     for age, temp, h_state, bio, m_cfg, z_cfg, dose, (f_cnt, v_meal), (st_kg, st_cfg), (el_cfg, el_g), (f_meth, m_temp) in itertools.product(
         ages, temps, healths, bios, milks, zcms, doses, feed_modes, starters, elecs, tech_modes
     ):
@@ -93,11 +94,15 @@ def run_full_stress_audit():
             if syn["4. Гнилостная диарея и аммиачный токсикоз"] > 15.0 or syn["1. Несостоятельность пищеводного жёлоба («руминальное питьё»)"] > 15.0:
                 failures.append((total, "Ложный диагноз на чистом молоке", age, temp, bio))
 
-        # 3. Холодная выпойка из ведра (+34.5°C) обязана повышать риск руминального питья и ухудшать Ht при диарее
-        if f_meth == "bucket" and m_temp == 34.5 and age <= 18:
+        # 3. Выпойка из открытого ведра до 28 дн. (даже при +39°C) обязана выводить руминальное питьё из зелёной зоны (> 15%)
+        if f_meth == "bucket" and age <= 28:
             tech_risk_deltas.append(syn["1. Несостоятельность пищеводного жёлоба («руминальное питьё»)"])
             if syn["1. Несостоятельность пищеводного жёлоба («руминальное питьё»)"] <= 15.0:
-                failures.append((total, "Не сработала поправка на ведро + холодную смесь 34.5°C", age, bw))
+                failures.append((total, "Не сработала поправка на открытое ведро до 28 дн.", age, bw, m_temp))
+
+        # 3б. Проверка расчёта SID (мЭкв/л) при вводе содового электролита
+        if el_g > 0 and el_cfg.get("nahco3_g_100g", 0) > 0 and r["elec_sid_meq_l"] <= 0:
+            failures.append((total, f"Некорректный SID={r['elec_sid_meq_l']} для содового электролита", age, el_g))
 
         # 4. Сгущение крови (гематокрит Ht > 37%) при острой диарее без водного электролита
         if "острая диарея" in h_state.lower() and el_g == 0 and r["proj_hematocrit_pct"] <= 37.0:
@@ -114,7 +119,7 @@ def run_full_stress_audit():
                 opt_checks += 1
                 bw = round(41.04 + 0.56 * age, 1)
                 econ = {"is_market_milk": m_cfg["is_market"], "milk_risk": m_cfg["risk"], "feeding_method": "nipple", "mix_temp_c": 39.0, "price_market_milk": 1.35, "price_lowgrade_milk": 0.45, "price_starter_kg": 1.45, "price_live_kg": 9.50, "n_calves": 50, "period_days": 30, "colostrum_brix": 24.0, "colostrum_vol_L": 3.5, "biosecurity_mult": 1.0}
-                st_pack = find_optimal_feeding_strategies(age, bw, temp, 800.0, m_cfg, zcms[1], starters[0][1], 0.15, elec_water, 0.0, econ, "Здоровый (нормальный водно-солевой баланс)")
+                st_pack = find_optimal_feeding_strategies(age, bw, temp, 800.0, m_cfg, zcms[1], starters[0][1], 0.15, elec_water_nipple, 0.0, econ, "Здоровый (нормальный водно-солевой баланс)")
                 pb = st_pack["path_b"]
                 if pb:
                     if pb["feedings"] > 3 or (age >= 42 and pb["daily_milk_L"] > 5.05) or pb["eval"]["osmolality"] > 435.0:

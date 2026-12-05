@@ -26,7 +26,7 @@ ROOT = Path(__file__).parent
 CTX  = ROOT / "session4_context.txt"
 RES  = ROOT / "results_v6.json"
 PARS = ROOT / "parsed_393b_full.json"
-REF  = Path(r"C:\Users\d.plomodjalov\Desktop\БИОХИМИЯ, Логойка\ШАБЛОНЫ\bio-expert\data\reference_ranges_v6.4.jsonl")
+REF  = Path(__file__).resolve().parents[3] / "BIOCHEM_LOGOYKA" / "ШАБЛОНЫ" / "bio-expert" / "data" / "reference_ranges_v6.4.jsonl"
 
 # ---------- Токены ----------
 C_CRIT = colors.HexColor("#DC3545")

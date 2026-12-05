@@ -9,7 +9,7 @@ from typing import Any, Dict, List
 import streamlit as st
 
 _LOCAL_CORE = Path("bio-expert_core")
-_DESKTOP_CORE = Path(r"C:\Users\d.plomodjalov\Desktop\БИОХИМИЯ, Логойка\ШАБЛОНЫ\bio-expert_core")
+_DESKTOP_CORE = Path(__file__).resolve().parent / "bio-expert_core"
 BIO_CORE_DIR = _LOCAL_CORE if _LOCAL_CORE.exists() else _DESKTOP_CORE
 EXCEL_INBOX = BIO_CORE_DIR / "data" / "protocols_raw" / "excel"
 EXPERT_INBOX = BIO_CORE_DIR / "data" / "protocols_raw" / "expert"
