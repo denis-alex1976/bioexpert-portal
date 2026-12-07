@@ -1041,15 +1041,17 @@ def find_optimal_feeding_strategies(
                     if g_dose > 0 and (gi_max > (32.0 if is_mast_m else 22.0) or (is_mast_m and age_days <= 21 and ev["dig_cp_pct"] < 92.0 and g_dose > 15)):
                         continue
                     eff_adg = ev.get("effective_adg_g", ev["pred_adg_g"])
-                    adg_gap = abs(target_adg_g - eff_adg)
-                    # Приоритет: достижение цели привеса без дефицита + зелёный ЖКТ + максимум чистой прибыли группы
+                    # Штрафуем ТОЛЬКО недобор ниже цели; безопасный рост выше цели (при зелёном ЖКТ и выгодной себестоимости) поощряется!
+                    adg_deficit = max(0.0, target_adg_g - eff_adg)
+                    adg_bonus = max(0.0, eff_adg - target_adg_g) * 0.35
                     low_dm_pen = max(0.0, 13.0 - ev["mix_dm_pct"]) * 18.0
                     obj = (
-                        -adg_gap * 12.0
-                        - max(0.0, gi_max - 15.0) * 60.0
+                        -adg_deficit * 14.0
+                        + adg_bonus
+                        - max(0.0, gi_max - 15.0) * 65.0
                         - max(0.0, ev["diarrhea_risk_pct"] - 15.0) * 35.0
                         - low_dm_pen
-                        + ev.get("net_combined_effect_byn", 0.0) * 0.08
+                        + ev.get("net_combined_effect_byn", 0.0) * 0.15
                         - (25.0 if (f_cnt == 2 and age_days <= 14 and v_meal > bw_kg * 0.072) else 0.0)
                     )
                     if obj > best_obj:

@@ -5,6 +5,7 @@
     "password_hash": "733eb1a0087f18f9$b4927841da206863bd9b9ef35df37ca1a5959593bb8549d18ddf54f6fda691e4",
     "blocked": false,
     "features": [
+      "mod_client_cabinet",
       "mod_pbpk",
       "mod_zcm",
       "mod_feed_budget",
@@ -68,7 +69,9 @@
       "rb_func_custom_feed",
       "rb_func_jsonl_io"
     ],
-    "stealth_blocked": false
+    "stealth_blocked": false,
+    "active_session_token": "c69fbf1e4e18bd995f329135",
+    "active_session_ping": "2026-12-07T00:32:33"
   },
   "Sarafanova_test": {
     "role": "user",
@@ -82,6 +85,8 @@
     ],
     "sidebar_logo": "branding_assets\\Sarafanova_test_sidebar_ЛогоДП.png",
     "watermark_logo": "branding_assets\\Sarafanova_test_watermark_ЛогоДП.png",
-    "stealth_blocked": true
+    "stealth_blocked": true,
+    "expires_at": "",
+    "single_session_lock": true
   }
 }

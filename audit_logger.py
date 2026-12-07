@@ -28,8 +28,354 @@ def _get_conn() -> sqlite3.Connection:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS client_reports (
+            report_id TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            module_name TEXT NOT NULL,
+            farm_name TEXT,
+            report_title TEXT NOT NULL,
+            adg_before REAL DEFAULT 0.0,
+            adg_after REAL DEFAULT 0.0,
+            risk_before REAL DEFAULT 0.0,
+            risk_after REAL DEFAULT 0.0,
+            econ_effect_byn REAL DEFAULT 0.0,
+            html_content TEXT,
+            summary_json TEXT DEFAULT '{}'
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS client_contracts (
+            contract_id TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            org_name TEXT,
+            unp TEXT,
+            contract_num TEXT NOT NULL,
+            contract_date TEXT NOT NULL,
+            valid_until TEXT NOT NULL,
+            tariff_name TEXT,
+            amount_byn REAL DEFAULT 0.0,
+            paid_status TEXT DEFAULT 'Оплачен',
+            act_info TEXT DEFAULT '',
+            doc_file_path TEXT DEFAULT ''
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS module_requests (
+            req_id TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            org_name TEXT,
+            created_at TEXT NOT NULL,
+            requested_item TEXT NOT NULL,
+            comment TEXT DEFAULT '',
+            status TEXT DEFAULT 'Новая заявка'
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS client_profiles (
+            username TEXT PRIMARY KEY,
+            org_name TEXT DEFAULT '',
+            unp TEXT DEFAULT '',
+            legal_address TEXT DEFAULT '',
+            iban TEXT DEFAULT '',
+            bic TEXT DEFAULT '',
+            bank_name TEXT DEFAULT '',
+            director_name TEXT DEFAULT '',
+            director_basis TEXT DEFAULT 'Устава',
+            contacts_info TEXT DEFAULT '',
+            emails TEXT DEFAULT '',
+            kpi_prefs TEXT DEFAULT '["reports_30d","econ_30d","adg_gain","sessions_30d","docs_status"]'
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS contract_revisions (
+            rev_id TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            contract_num TEXT NOT NULL,
+            version_num INTEGER DEFAULT 1,
+            created_at TEXT NOT NULL,
+            author_side TEXT NOT NULL,
+            status TEXT DEFAULT 'На согласовании',
+            contract_text TEXT NOT NULL,
+            diff_html TEXT DEFAULT '',
+            risk_comments TEXT DEFAULT '',
+            admin_reply TEXT DEFAULT '',
+            file_path TEXT DEFAULT ''
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS monthly_packages (
+            pkg_id TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            period_ym TEXT NOT NULL,
+            contract_num TEXT DEFAULT '',
+            invoice_num TEXT DEFAULT '',
+            invoice_amount REAL DEFAULT 0.0,
+            invoice_sent_at TEXT DEFAULT '',
+            paid_confirmed INTEGER DEFAULT 0,
+            payment_note TEXT DEFAULT '',
+            act_num TEXT DEFAULT '',
+            act_sent_at TEXT DEFAULT '',
+            act_signed_scan_path TEXT DEFAULT '',
+            paper_requested INTEGER DEFAULT 0,
+            paper_sent_note TEXT DEFAULT '',
+            reminder_count INTEGER DEFAULT 0,
+            escalated_admin INTEGER DEFAULT 0,
+            usage_report_path TEXT DEFAULT '',
+            invoice_file_path TEXT DEFAULT '',
+            act_file_path TEXT DEFAULT ''
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS crm_tasks (
+            task_id TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            org_name TEXT DEFAULT '',
+            created_at TEXT NOT NULL,
+            due_date TEXT NOT NULL,
+            priority TEXT DEFAULT 'Обычный',
+            title TEXT NOT NULL,
+            details TEXT DEFAULT '',
+            status TEXT DEFAULT 'Открыта'
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS price_list_items (
+            item_key TEXT PRIMARY KEY,
+            item_type TEXT NOT NULL,
+            title TEXT NOT NULL,
+            base_price_byn REAL DEFAULT 0.0,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS client_discounts (
+            disc_id TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            item_key TEXT NOT NULL,
+            discount_pct REAL DEFAULT 0.0,
+            valid_from TEXT NOT NULL,
+            valid_to TEXT NOT NULL,
+            doc_mode TEXT DEFAULT 'Доп. соглашение',
+            agreement_num TEXT DEFAULT '',
+            note TEXT DEFAULT ''
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS company_documents (
+            doc_id TEXT PRIMARY KEY,
+            doc_category TEXT NOT NULL,
+            doc_title TEXT NOT NULL,
+            uploaded_at TEXT NOT NULL,
+            file_path TEXT NOT NULL,
+            detected_type TEXT DEFAULT ''
+        )
+        """
+    )
     conn.commit()
     return conn
+
+
+def save_client_report(
+    username: str,
+    module_name: str,
+    report_title: str,
+    farm_name: str = "",
+    adg_before: float = 0.0,
+    adg_after: float = 0.0,
+    risk_before: float = 0.0,
+    risk_after: float = 0.0,
+    econ_effect_byn: float = 0.0,
+    html_content: str = "",
+    summary_dict: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Сохраняет сформированный отчёт/протокол в архив Личного кабинета клиента."""
+    rid = uuid.uuid4().hex[:14]
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    conn = _get_conn()
+    try:
+        conn.execute(
+            """
+            INSERT INTO client_reports
+            (report_id, username, created_at, module_name, farm_name, report_title,
+             adg_before, adg_after, risk_before, risk_after, econ_effect_byn, html_content, summary_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                rid, username, now_iso, module_name, farm_name, report_title,
+                float(adg_before), float(adg_after), float(risk_before), float(risk_after),
+                float(econ_effect_byn), html_content, json.dumps(summary_dict or {}, ensure_ascii=False),
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return rid
+
+
+def fetch_client_reports(username: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        if username:
+            cur = conn.execute(
+                """
+                SELECT report_id, username, created_at, module_name, farm_name, report_title,
+                       adg_before, adg_after, risk_before, risk_after, econ_effect_byn, html_content, summary_json
+                FROM client_reports WHERE username = ? ORDER BY created_at DESC LIMIT ?
+                """,
+                (username, limit),
+            )
+        else:
+            cur = conn.execute(
+                """
+                SELECT report_id, username, created_at, module_name, farm_name, report_title,
+                       adg_before, adg_after, risk_before, risk_after, econ_effect_byn, html_content, summary_json
+                FROM client_reports ORDER BY created_at DESC LIMIT ?
+                """,
+                (limit,),
+            )
+        out = []
+        for r in cur.fetchall():
+            out.append({
+                "report_id": r[0], "username": r[1], "created_at": r[2].replace("T", " "),
+                "module_name": r[3], "farm_name": r[4] or "—", "report_title": r[5],
+                "adg_before": r[6], "adg_after": r[7], "risk_before": r[8], "risk_after": r[9],
+                "econ_effect_byn": r[10], "html_content": r[11] or "",
+                "summary": json.loads(r[12] or "{}"),
+            })
+        return out
+    finally:
+        conn.close()
+
+
+def fetch_user_sessions(username: str, limit: int = 100) -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        cur = conn.execute(
+            """
+            SELECT login_time, last_seen, duration_min, modules_used, actions_used, ip_address
+            FROM user_sessions WHERE username = ? ORDER BY login_time DESC LIMIT ?
+            """,
+            (username, limit),
+        )
+        return [
+            {
+                "login_time": r[0], "last_seen": r[1], "duration_min": r[2],
+                "modules_used": json.loads(r[3] or "[]"),
+                "actions_used": json.loads(r[4] or "[]"),
+                "ip_address": r[5],
+            }
+            for r in cur.fetchall()
+        ]
+    finally:
+        conn.close()
+
+
+def add_client_contract(
+    username: str, org_name: str, unp: str, contract_num: str,
+    contract_date: str, valid_until: str, tariff_name: str,
+    amount_byn: float, paid_status: str, act_info: str = "", doc_file_path: str = "",
+) -> str:
+    cid = uuid.uuid4().hex[:12]
+    conn = _get_conn()
+    try:
+        conn.execute(
+            """
+            INSERT INTO client_contracts
+            (contract_id, username, org_name, unp, contract_num, contract_date, valid_until,
+             tariff_name, amount_byn, paid_status, act_info, doc_file_path)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (cid, username, org_name, unp, contract_num, contract_date, valid_until,
+             tariff_name, float(amount_byn), paid_status, act_info, doc_file_path),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return cid
+
+
+def fetch_client_contracts(username: Optional[str] = None) -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        if username:
+            cur = conn.execute(
+                "SELECT contract_id, username, org_name, unp, contract_num, contract_date, valid_until, tariff_name, amount_byn, paid_status, act_info, doc_file_path FROM client_contracts WHERE username = ? ORDER BY contract_date DESC",
+                (username,),
+            )
+        else:
+            cur = conn.execute(
+                "SELECT contract_id, username, org_name, unp, contract_num, contract_date, valid_until, tariff_name, amount_byn, paid_status, act_info, doc_file_path FROM client_contracts ORDER BY contract_date DESC"
+            )
+        return [
+            {
+                "contract_id": r[0], "username": r[1], "org_name": r[2], "unp": r[3],
+                "contract_num": r[4], "contract_date": r[5], "valid_until": r[6],
+                "tariff_name": r[7], "amount_byn": r[8], "paid_status": r[9],
+                "act_info": r[10], "doc_file_path": r[11],
+            }
+            for r in cur.fetchall()
+        ]
+    finally:
+        conn.close()
+
+
+def create_module_request(username: str, org_name: str, requested_item: str, comment: str = "") -> str:
+    rq_id = uuid.uuid4().hex[:10]
+    now_iso = datetime.now().strftime("%Y-%m-%d %H:%M")
+    conn = _get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO module_requests (req_id, username, org_name, created_at, requested_item, comment, status) VALUES (?, ?, ?, ?, ?, ?, 'Новая заявка')",
+            (rq_id, username, org_name, now_iso, requested_item, comment),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return rq_id
+
+
+def fetch_module_requests() -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        cur = conn.execute(
+            "SELECT req_id, username, org_name, created_at, requested_item, comment, status FROM module_requests ORDER BY created_at DESC"
+        )
+        return [
+            {"req_id": r[0], "username": r[1], "org_name": r[2], "created_at": r[3], "requested_item": r[4], "comment": r[5], "status": r[6]}
+            for r in cur.fetchall()
+        ]
+    finally:
+        conn.close()
+
+
+def update_module_request_status(req_id: str, new_status: str) -> None:
+    conn = _get_conn()
+    try:
+        conn.execute("UPDATE module_requests SET status = ? WHERE req_id = ?", (new_status, req_id))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def _detect_client_ip() -> str:
@@ -173,5 +519,287 @@ def fetch_recent_sessions(limit: int = 30) -> List[Dict[str, Any]]:
                 }
             )
         return out
+    finally:
+        conn.close()
+
+
+def upsert_client_profile(username: str, prof: Dict[str, Any]) -> None:
+    conn = _get_conn()
+    try:
+        contacts_raw = prof.get("contacts_list")
+        contacts_str = json.dumps(contacts_raw, ensure_ascii=False) if isinstance(contacts_raw, list) else str(prof.get("contacts_info", "[]"))
+        unp_clean = str(prof.get("unp", "")).strip()
+        target_users = [username]
+        if unp_clean:
+            cur = conn.execute("SELECT username FROM client_profiles WHERE unp = ?", (unp_clean,))
+            found = [r[0] for r in cur.fetchall()]
+            if found:
+                target_users = list(dict.fromkeys([username] + found))
+        for u_item in target_users:
+            conn.execute(
+                """
+                INSERT INTO client_profiles
+                (username, org_name, unp, legal_address, iban, bic, bank_name, director_name, director_basis, contacts_info, emails, kpi_prefs)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(username) DO UPDATE SET
+                    org_name=excluded.org_name, unp=excluded.unp, legal_address=excluded.legal_address,
+                    iban=excluded.iban, bic=excluded.bic, bank_name=excluded.bank_name,
+                    director_name=excluded.director_name, director_basis=excluded.director_basis,
+                    contacts_info=excluded.contacts_info, emails=excluded.emails, kpi_prefs=excluded.kpi_prefs
+                """,
+                (
+                    u_item, prof.get("org_name", ""), unp_clean, prof.get("legal_address", ""),
+                    prof.get("iban", ""), prof.get("bic", ""), prof.get("bank_name", ""),
+                    prof.get("director_name", ""), prof.get("director_basis", "Устава"),
+                    contacts_str, prof.get("emails", ""),
+                    json.dumps(prof.get("kpi_prefs", ["reports_30d", "econ_30d", "adg_gain", "sessions_30d", "docs_status"]), ensure_ascii=False),
+                ),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def fetch_org_usernames(username: str) -> List[str]:
+    """Возвращает все логины одного юридического лица (объединённые по УНП)."""
+    conn = _get_conn()
+    try:
+        cur = conn.execute("SELECT unp FROM client_profiles WHERE username = ?", (username,))
+        r = cur.fetchone()
+        unp_val = str(r[0]).strip() if (r and r[0]) else ""
+        if not unp_val:
+            return [username]
+        cur2 = conn.execute("SELECT username FROM client_profiles WHERE unp = ?", (unp_val,))
+        res = [x[0] for x in cur2.fetchall()]
+        return res if res else [username]
+    finally:
+        conn.close()
+
+
+def generate_next_contract_code(unp: str, username: str) -> str:
+    """Формирует уникальный код договора РБ: БЭ-<ГГГГ>/<УНП или Код>-<Порядковый №>."""
+    yr = datetime.now().strftime("%Y")
+    org_code = str(unp).strip() if str(unp).strip() else username.upper()
+    conn = _get_conn()
+    try:
+        cur = conn.execute("SELECT COUNT(*) FROM client_contracts")
+        cnt = int(cur.fetchone()[0]) + 1
+        return f"БЭ-{yr}/{org_code}-{cnt:03d}"
+    finally:
+        conn.close()
+
+
+def fetch_client_profile(username: str) -> Dict[str, Any]:
+    conn = _get_conn()
+    try:
+        cur = conn.execute("SELECT * FROM client_profiles WHERE username = ?", (username,))
+        r = cur.fetchone()
+        if not r:
+            return {
+                "username": username, "org_name": "", "unp": "", "legal_address": "",
+                "iban": "", "bic": "", "bank_name": "", "director_name": "",
+                "director_basis": "Устава", "contacts_info": "", "emails": "",
+                "kpi_prefs": ["reports_30d", "econ_30d", "adg_gain", "sessions_30d", "docs_status"],
+            }
+        try:
+            c_list = json.loads(r[9]) if (r[9] and str(r[9]).strip().startswith("[")) else []
+        except Exception:
+            c_list = []
+        return {
+            "username": r[0], "org_name": r[1], "unp": r[2], "legal_address": r[3],
+            "iban": r[4], "bic": r[5], "bank_name": r[6], "director_name": r[7],
+            "director_basis": r[8], "contacts_info": r[9], "contacts_list": c_list, "emails": r[10],
+            "kpi_prefs": json.loads(r[11] or '["reports_30d","econ_30d","adg_gain","sessions_30d","docs_status"]'),
+        }
+    finally:
+        conn.close()
+
+
+def save_price_list_item(item_key: str, item_type: str, title: str, base_price_byn: float) -> None:
+    conn = _get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO price_list_items VALUES (?, ?, ?, ?, ?) ON CONFLICT(item_key) DO UPDATE SET title=excluded.title, base_price_byn=excluded.base_price_byn, updated_at=excluded.updated_at",
+            (item_key, item_type, title, float(base_price_byn), datetime.now().strftime("%Y-%m-%d %H:%M")),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def fetch_price_list() -> Dict[str, Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        cur = conn.execute("SELECT item_key, item_type, title, base_price_byn, updated_at FROM price_list_items")
+        return {r[0]: {"item_type": r[1], "title": r[2], "base_price_byn": r[3], "updated_at": r[4]} for r in cur.fetchall()}
+    finally:
+        conn.close()
+
+
+def save_client_discount(username: str, item_key: str, discount_pct: float, valid_from: str, valid_to: str, doc_mode: str, agreement_num: str = "", note: str = "") -> str:
+    did = uuid.uuid4().hex[:10]
+    conn = _get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO client_discounts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (did, username, item_key, float(discount_pct), valid_from, valid_to, doc_mode, agreement_num, note),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return did
+
+
+def fetch_client_discounts(username: Optional[str] = None) -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        sql = "SELECT * FROM client_discounts " + ("WHERE username = ? OR username = '__ALL__' " if username else "") + "ORDER BY valid_to DESC"
+        cur = conn.execute(sql, (username,) if username else ())
+        return [
+            {
+                "disc_id": r[0], "username": r[1], "item_key": r[2], "discount_pct": r[3],
+                "valid_from": r[4], "valid_to": r[5], "doc_mode": r[6], "agreement_num": r[7], "note": r[8],
+            }
+            for r in cur.fetchall()
+        ]
+    finally:
+        conn.close()
+
+
+def add_contract_revision(username: str, contract_num: str, version_num: int, author_side: str, status: str, contract_text: str, diff_html: str = "", risk_comments: str = "", admin_reply: str = "", file_path: str = "") -> str:
+    rid = uuid.uuid4().hex[:12]
+    conn = _get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO contract_revisions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (rid, username, contract_num, int(version_num), datetime.now().strftime("%Y-%m-%d %H:%M"), author_side, status, contract_text, diff_html, risk_comments, admin_reply, file_path),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return rid
+
+
+def fetch_contract_revisions(username: Optional[str] = None) -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        sql = "SELECT * FROM contract_revisions " + ("WHERE username = ? " if username else "") + "ORDER BY created_at DESC"
+        cur = conn.execute(sql, (username,) if username else ())
+        return [
+            {
+                "rev_id": r[0], "username": r[1], "contract_num": r[2], "version_num": r[3],
+                "created_at": r[4], "author_side": r[5], "status": r[6], "contract_text": r[7],
+                "diff_html": r[8], "risk_comments": r[9], "admin_reply": r[10], "file_path": r[11],
+            }
+            for r in cur.fetchall()
+        ]
+    finally:
+        conn.close()
+
+
+def update_contract_revision(rev_id: str, status: str, admin_reply: str = "") -> None:
+    conn = _get_conn()
+    try:
+        conn.execute("UPDATE contract_revisions SET status = ?, admin_reply = ? WHERE rev_id = ?", (status, admin_reply, rev_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def upsert_monthly_package(pkg: Dict[str, Any]) -> str:
+    pid = pkg.get("pkg_id") or f"{pkg['username']}_{pkg['period_ym']}"
+    conn = _get_conn()
+    try:
+        conn.execute(
+            """
+            INSERT INTO monthly_packages VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(pkg_id) DO UPDATE SET
+                contract_num=excluded.contract_num, invoice_num=excluded.invoice_num, invoice_amount=excluded.invoice_amount,
+                invoice_sent_at=excluded.invoice_sent_at, paid_confirmed=excluded.paid_confirmed, payment_note=excluded.payment_note,
+                act_num=excluded.act_num, act_sent_at=excluded.act_sent_at, act_signed_scan_path=excluded.act_signed_scan_path,
+                paper_requested=excluded.paper_requested, paper_sent_note=excluded.paper_sent_note,
+                reminder_count=excluded.reminder_count, escalated_admin=excluded.escalated_admin,
+                usage_report_path=excluded.usage_report_path, invoice_file_path=excluded.invoice_file_path, act_file_path=excluded.act_file_path
+            """,
+            (
+                pid, pkg["username"], pkg["period_ym"], pkg.get("contract_num", ""), pkg.get("invoice_num", ""),
+                float(pkg.get("invoice_amount", 0.0)), pkg.get("invoice_sent_at", ""), int(pkg.get("paid_confirmed", 0)),
+                pkg.get("payment_note", ""), pkg.get("act_num", ""), pkg.get("act_sent_at", ""),
+                pkg.get("act_signed_scan_path", ""), int(pkg.get("paper_requested", 0)), pkg.get("paper_sent_note", ""),
+                int(pkg.get("reminder_count", 0)), int(pkg.get("escalated_admin", 0)),
+                pkg.get("usage_report_path", ""), pkg.get("invoice_file_path", ""), pkg.get("act_file_path", ""),
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return pid
+
+
+def fetch_monthly_packages(username: Optional[str] = None) -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        sql = "SELECT * FROM monthly_packages " + ("WHERE username = ? " if username else "") + "ORDER BY period_ym DESC"
+        cur = conn.execute(sql, (username,) if username else ())
+        return [
+            {
+                "pkg_id": r[0], "username": r[1], "period_ym": r[2], "contract_num": r[3], "invoice_num": r[4],
+                "invoice_amount": r[5], "invoice_sent_at": r[6], "paid_confirmed": r[7], "payment_note": r[8],
+                "act_num": r[9], "act_sent_at": r[10], "act_signed_scan_path": r[11], "paper_requested": r[12],
+                "paper_sent_note": r[13], "reminder_count": r[14], "escalated_admin": r[15],
+                "usage_report_path": r[16], "invoice_file_path": r[17], "act_file_path": r[18],
+            }
+            for r in cur.fetchall()
+        ]
+    finally:
+        conn.close()
+
+
+def add_crm_task(username: str, org_name: str, due_date: str, priority: str, title: str, details: str = "") -> str:
+    tid = uuid.uuid4().hex[:10]
+    conn = _get_conn()
+    try:
+        conn.execute("INSERT INTO crm_tasks VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Открыта')", (tid, username, org_name, datetime.now().strftime("%Y-%m-%d %H:%M"), due_date, priority, title, details))
+        conn.commit()
+    finally:
+        conn.close()
+    return tid
+
+
+def fetch_crm_tasks(username: Optional[str] = None) -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        sql = "SELECT * FROM crm_tasks " + ("WHERE username = ? " if username else "") + "ORDER BY due_date ASC"
+        cur = conn.execute(sql, (username,) if username else ())
+        return [{"task_id": r[0], "username": r[1], "org_name": r[2], "created_at": r[3], "due_date": r[4], "priority": r[5], "title": r[6], "details": r[7], "status": r[8]} for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def close_crm_task(task_id: str) -> None:
+    conn = _get_conn()
+    try:
+        conn.execute("UPDATE crm_tasks SET status = 'Выполнена' WHERE task_id = ?", (task_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def save_company_document(doc_category: str, doc_title: str, file_path: str, detected_type: str = "") -> str:
+    did = uuid.uuid4().hex[:10]
+    conn = _get_conn()
+    try:
+        conn.execute("INSERT INTO company_documents VALUES (?, ?, ?, ?, ?, ?)", (did, doc_category, doc_title, datetime.now().strftime("%Y-%m-%d %H:%M"), file_path, detected_type))
+        conn.commit()
+    finally:
+        conn.close()
+    return did
+
+
+def fetch_company_documents() -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        cur = conn.execute("SELECT * FROM company_documents ORDER BY uploaded_at DESC")
+        return [{"doc_id": r[0], "doc_category": r[1], "doc_title": r[2], "uploaded_at": r[3], "file_path": r[4], "detected_type": r[5]} for r in cur.fetchall()]
     finally:
         conn.close()

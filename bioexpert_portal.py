@@ -8,7 +8,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from audit_logger import ensure_session_started, log_activity
+from audit_logger import ensure_session_started, log_activity, save_client_report
+from client_cabinet_module import render_client_cabinet_module
 from biochem_module import render_biochem_module
 from ration_builder_module import render_ration_builder_module
 from amr_module import render_amr_module
@@ -113,14 +114,18 @@ st.markdown(
     [role="tab"][aria-selected="true"] * {
         color: #ffffff !important;
     }
-    /* Уровень 1: Плашки выбора модулей в главном меню сайдбара — одинаковые и ровные */
-    [data-testid="stSidebar"] [role="radiogroup"] {
+    /* Уровень 1: Плашки выбора модулей в главном меню сайдбара — строго одинаковые по ширине и высоте */
+    [data-testid="stSidebar"] [role="radiogroup"],
+    [data-testid="stSidebar"] [role="radiogroup"] > div {
         width: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
         gap: 6px !important;
     }
     [data-testid="stSidebar"] [role="radiogroup"] label {
         width: 100% !important;
-        min-height: 42px !important;
+        box-sizing: border-box !important;
+        min-height: 44px !important;
         display: flex !important;
         align-items: center !important;
         background: linear-gradient(90deg, #fff1f2 0%, #ffe4e6 100%);
@@ -128,7 +133,7 @@ st.markdown(
         border-left: 5px solid #8b0000;
         border-radius: 8px;
         padding: 8px 12px !important;
-        margin-bottom: 0 !important;
+        margin: 0 !important;
         transition: all 0.15s ease;
     }
     [data-testid="stSidebar"] [role="radiogroup"] label p {
@@ -193,6 +198,16 @@ st.markdown(
         color: #1e293b !important;
         font-weight: 700 !important;
         font-size: 0.96rem !important;
+    }
+    [data-testid="stAppViewContainer"] [data-testid="stExpander"] [data-testid="stExpander"] summary {
+        background: linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%) !important;
+        border: 1.5px solid #f59e0b !important;
+        border-left: 6px solid #d97706 !important;
+        border-radius: 8px !important;
+    }
+    [data-testid="stAppViewContainer"] [data-testid="stExpander"] [data-testid="stExpander"] summary p {
+        color: #78350f !important;
+        font-weight: 800 !important;
     }
     /* Фиксированный заголовок активного модуля по центру верхней шапки в одну строку */
     .top-sticky-module-title {
@@ -358,7 +373,7 @@ ZCM_ABBREVIATIONS = {
     "Перфузия": "интенсивность кровоснабжения (прохождения крови через капилляры) слизистой кишечника и органов",
     "Гипоосмоляльность": "низкая концентрация солей/сахаров (< 280 мОсм/кг H₂O) — тормозит сычужное створаживание казеина",
     "Гиперосмоляльность": "избыточная концентрация ЗЦМ/солей (> 450 мОсм/кг H₂O) — вытягивает воду из крови в кишечник (неинфекционная осмотическая диарея)",
-    "ОАК": "общий клинический анализ крови (Ht, эритроциты, гемоглобин, MCV/MCH для диагностики вида анемии)",
+    "ОАК": "общий клинический анализ крови в модуле «ОАК КРС» (Ht, эритроциты, гемоглобин, MCV/MCH для диагностики вида анемии)",
     "ИФА": "иммуноферментный анализ (общие колостральные IgG и специфические антитела)",
     "IgG": "иммуноглобулины класса G (колостральные антитела)",
     "КМАФАнМ": "количество мезофильных аэробных и факультативно-анаэробных микроорганизмов",
@@ -455,6 +470,8 @@ render_user_badge_sidebar(CURRENT_USER)
 db, DRUG_DATABASE = init_core_data()
 
 nav_items = []
+if has_access("mod_client_cabinet"):
+    nav_items.append("👤 Личный кабинет")
 if has_access("mod_zcm"):
     nav_items.append("🥛 ЗЦМ и кормление телят")
 if has_access("mod_feed_budget"):
@@ -1749,7 +1766,7 @@ def page_zcm():
                 unsafe_allow_html=True,
                 )
 
-                with st.expander("🔗 Цепочка последствий: Ошибки корма, техники выпойки и воды → Болезни → Потеря будущего молока", expanded=False):
+                with st.expander("🔗 Цепочка последствий: Нарушения в кормлении, рецептуре и технике выпойки → Болезни → Потеря будущего молока", expanded=False):
                     st.markdown(
                         "<div class='rec-callout' style='margin-bottom:10px;'>"
                         "<b>💧 Три разные жидкости в рационе телёнка и правила их выпойки (NASEM, 2021; Constable, 2003/2009; Wilms et al., 2020):</b><br/>"
@@ -1803,7 +1820,7 @@ def page_zcm():
                         "• <b>Потеря 5% ЖМ (~" + f"{round(bw_kg * 0.05, 1)}" + " л):</b> кожная складка на шее расправляется за <b>2–4 сек</b>, глаза запали на 2–3 мм, сосательный рефлекс есть, Ht ≈ 38–40% → <b>выпойка электролита (SID 60–80 мЭкв/л) из соски</b>.<br/>"
                         "• <b>Потеря 8% ЖМ (~" + f"{round(bw_kg * 0.08, 1)}" + " л):</b> кожная складка <b>5–8 сек</b>, слизистые суховатые, телёнок вялый, <b>Ht &gt; 42%</b> (кровь вязкая и плохо идёт в пробирку) → выпойка + <b>подкожные/в/в растворы</b>.<br/>"
                         "• <b>Потеря ≥ 10% ЖМ (≥ " + f"{round(bw_kg * 0.10, 1)}" + " л):</b> складка <b>&gt; 10 сек</b>, холодные уши/ноги, телёнок лежит, <b>Ht &gt; 45%</b> → экстренная <b>в/в капельница</b>.<br/>"
-                        "• <b>Если Ht &lt; 28% (например, 23–26%):</b> это <b>не обезвоживание, а анемия</b> — проверьте сывороточное железо, медь и вит. B₁₂ в модуле <b>🩸 Биохимия крови КРС</b> (и планируемом модуле <b>ОАК</b>)."
+                        "• <b>Если Ht &lt; 28% (например, 23–26%):</b> это <b>не обезвоживание, а анемия</b> — проверьте сывороточное железо, медь и вит. B₁₂ в модуле <b>🩸 Биохимия крови КРС</b> и модуле <b>🔬 ОАК КРС</b>."
                         "</div>",
                         unsafe_allow_html=True,
                     )
@@ -1892,9 +1909,19 @@ def page_zcm():
                     with pd.ExcelWriter(xlsx_buf, engine="openpyxl") as writer:
                         clean_df_export.to_excel(writer, index=False, sheet_name="Сравнение Было-Стало")
 
-                    dl1, dl2 = st.columns(2)
-                    dl1.download_button("📥 Скачать полный отчёт «Было → Стало» (HTML / PDF с логотипом)", data=bs_html_doc.encode("utf-8"), file_name=f"Otchet_Bylo_Stalo_ZCM_{age_days}d.html", mime="text/html", type="primary", use_container_width=True)
-                    dl2.download_button("📊 Выгрузить таблицу сравнения в Excel (.xlsx)", data=xlsx_buf.getvalue(), file_name=f"Sravnenie_Bylo_Stalo_ZCM_{age_days}d.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+                    dl1, dl2, dl3 = st.columns(3)
+                    dl1.download_button("📥 Скачать отчёт «Было → Стало» (HTML / PDF)", data=bs_html_doc.encode("utf-8"), file_name=f"Otchet_Bylo_Stalo_ZCM_{age_days}d.html", mime="text/html", type="primary", use_container_width=True)
+                    dl2.download_button("📊 Выгрузить в Excel (.xlsx)", data=xlsx_buf.getvalue(), file_name=f"Sravnenie_Bylo_Stalo_ZCM_{age_days}d.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+                    if dl3.button("📁 Сохранить в архив Личного кабинета", key="btn_save_bs_to_lk", use_container_width=True):
+                        save_client_report(
+                            username=CURRENT_USER["username"], module_name="🥛 ЗЦМ и кормление телят",
+                            report_title=f"Оптимизация рациона «Было → Стало» ({zcm1_cfg['name']}, {age_days} дн.)",
+                            farm_name=st.session_state.get("zcm_active_sc_title", f"Группа {n_calves} гол. ({age_days} дн.)"),
+                            adg_before=float(bs["adg_g"]), adg_after=float(shown_adg),
+                            risk_before=float(bs["gi_max"]), risk_after=float(_gi_diar_max),
+                            econ_effect_byn=float(d_eff), html_content=bs_html_doc,
+                        )
+                        st.toast("✅ Отчёт «Было → Стало» сохранён в ваш Личный кабинет!")
 
         # --- ОТКЛЮЧАЕМЫЙ БЛОК: ПАМЯТКА-КАЛЬКУЛЯТОР ДЛЯ КОРМОКУХНИ И ТЕЛЯТНИЦЫ ---
         if has_access("zcm_block_feedroom_memo"):
@@ -2314,7 +2341,24 @@ def page_zcm():
 
     with st.sidebar:
         st.markdown("---")
-        if _pa and (_pa["feedings"] != feedings_day or abs(_pa["vol_meal"] - vol_meal_L) > 0.05 or _pa["zcm_g_L"] != dose1_g or _pa["starter_kg"] > starter_kg_day):
+        _pa_ev_chk = _pa["eval"] if _pa else None
+        _pa_adg_chk = _pa_ev_chk.get("effective_adg_g", _pa_ev_chk["pred_adg_g"]) if _pa_ev_chk else shown_adg
+        _pa_eff_chk = _pa_ev_chk.get("net_combined_effect_byn", _pa_ev_chk["total_combined_effect_byn"]) if _pa_ev_chk else eff_byn
+        _cur_is_already_optimal = (
+            shown_adg >= target_adg * 0.97
+            and _gi_diar_max <= 15.0
+            and 13.5 <= r1["mix_dm_pct"] <= r1["max_safe_dm_pct"]
+            and r1["osmolality"] <= r1["max_safe_osm"]
+        )
+        _pa_improves = (
+            _pa is not None
+            and not _cur_is_already_optimal
+            and (_pa_adg_chk > shown_adg + 10 or _pa["gi_max"] < _gi_diar_max - 2.0 or _pa_eff_chk > eff_byn + 20.0)
+            and (_pa["feedings"] != feedings_day or abs(_pa["vol_meal"] - vol_meal_L) > 0.05 or _pa["zcm_g_L"] != dose1_g or _pa["starter_kg"] > starter_kg_day)
+        )
+        if _cur_is_already_optimal and "zcm_before_opt_snapshot" not in st.session_state:
+            st.markdown("<div class='rec-callout' style='font-size:0.83rem; padding:8px 10px;'>✅ <b>Текущий рацион уже оптимален:</b> цель привеса и безопасность ЖКТ выполнены.</div>", unsafe_allow_html=True)
+        elif _pa_improves:
             if st.button(f"✨ Применить оптимальный режим\n({_pa['feedings']} × {_pa['vol_meal']:.2f} л, {_pa['zcm_g_L']} г/л ЗЦМ)", use_container_width=True, key="sb_btn_apply_path_a"):
                 st.session_state["zcm_before_opt_snapshot"] = {
                     "zcm_name": zcm1_cfg["name"],
@@ -2597,7 +2641,9 @@ def page_pbpk():
                 mc_out = db.simulate_monte_carlo(prof_id, ["Liver", "Kidneys", "Muscle", "Skin"], DRUG_DATABASE[mc_d]["kp"], cfgs[mc_d]["dose"], r_code, n_subj, int_h, n_dos, tail_d * 24.0, cfgs[mc_d]["cl_h"], cfgs[mc_d]["cl_r"], cfgs[mc_d]["ka"], cfgs[mc_d]["f"], use_mkt, {k: v for k, v in all_res[mc_d]["mrl"].items() if k != "Milk"})
                 render_centered_table(pd.DataFrame([{"Орган": ORGAN_RU.get(o, o), "50% (сут.)": s["p50"]["WDT_days"], "95% ЕАЭС/ЕС (сут.)": s["p95"]["WDT_days"], "99% США (сут.)": s["p99"]["WDT_days"]} for o, s in mc_out["wdt_population"].items()]))
 
-if "ЗЦМ" in active_section:
+if "Личный кабинет" in active_section:
+    render_client_cabinet_module()
+elif "ЗЦМ" in active_section:
     page_zcm()
 elif "Кормовой бюджет" in active_section:
     render_feed_budget_module()

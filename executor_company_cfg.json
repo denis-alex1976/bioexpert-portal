@@ -1,0 +1,22 @@
+{
+  "org_name": "ООО «Биоэксперт Аналитика»",
+  "unp": "193000000",
+  "legal_address": "220013, г. Минск, ул. Сурганова, д. 1, офис 101",
+  "iban": "BY00ALFA30120000000000270000",
+  "bic": "ALFABY2X",
+  "bank_name": "ЗАО «Альфа-Банк», г. Минск",
+  "director_name": "Пломодялов Денис Александрович",
+  "director_basis": "Устава",
+  "tax_mode": "USN_NO_VAT",
+  "usn_rate_pct": 6.0,
+  "vat_rate_pct": 20.0,
+  "profit_tax_pct": 20.0,
+  "fszn_rate_pct": 35.2,
+  "div_tax_pct": 13.0,
+  "director_salary_byn": 800.0,
+  "smtp_host": "smtp.yandex.ru",
+  "smtp_port": 465,
+  "smtp_user": "",
+  "smtp_pass": "",
+  "admin_email": ""
+}

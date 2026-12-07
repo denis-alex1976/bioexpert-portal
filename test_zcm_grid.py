@@ -119,11 +119,18 @@ def run_full_stress_audit():
                 opt_checks += 1
                 bw = round(41.04 + 0.56 * age, 1)
                 econ = {"is_market_milk": m_cfg["is_market"], "milk_risk": m_cfg["risk"], "feeding_method": "nipple", "mix_temp_c": 39.0, "price_market_milk": 1.35, "price_lowgrade_milk": 0.45, "price_starter_kg": 1.45, "price_live_kg": 9.50, "n_calves": 50, "period_days": 30, "colostrum_brix": 24.0, "colostrum_vol_L": 3.5, "biosecurity_mult": 1.0}
+                base_chk = evaluate_zcm_ration(age, bw, temp, 800.0, m_cfg, zcms[0], 30.0, starters[0][1], 0.20, elec_water_nipple, 0.0, 3, 2.5, econ, "Здоровый (нормальный водно-солевой баланс)")
                 st_pack = find_optimal_feeding_strategies(age, bw, temp, 800.0, m_cfg, zcms[1], starters[0][1], 0.15, elec_water_nipple, 0.0, econ, "Здоровый (нормальный водно-солевой баланс)")
                 pb = st_pack["path_b"]
                 if pb:
                     if pb["feedings"] > 3 or (age >= 42 and pb["daily_milk_L"] > 5.05) or pb["eval"]["osmolality"] > 435.0:
                         failures.append(("OPT", "Нарушение ограничений оптимизатора", age, temp))
+                pa_base = find_optimal_feeding_strategies(age, bw, temp, 800.0, m_cfg, zcms[0], starters[0][1], 0.20, elec_water_nipple, 0.0, econ, "Здоровый (нормальный водно-солевой баланс)")["path_a"]
+                if pa_base and base_chk["effective_adg_g"] >= 800.0:
+                    if age < 42 and pa_base["eval"]["effective_adg_g"] < base_chk["effective_adg_g"] - 30.0:
+                        failures.append(("OPT", "Оптимизатор необоснованно урезал сбалансированный рацион до отъёма", age, temp, base_chk["effective_adg_g"], pa_base["eval"]["effective_adg_g"]))
+                    elif age >= 42 and pa_base["eval"]["effective_adg_g"] < 800.0:
+                        failures.append(("OPT", "Оптимизатор в фазу отъёма (≥42 дн.) опустил привес ниже цели 800 г/сут", age, temp, pa_base["eval"]["effective_adg_g"]))
 
     dt = round(time.time() - t0, 2)
     avg_tech_risk = round(sum(tech_risk_deltas) / max(1, len(tech_risk_deltas)), 1)
