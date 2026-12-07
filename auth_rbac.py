@@ -302,11 +302,8 @@ def render_superadmin_cabinet() -> None:
 
     with sa_tab_users:
         col_create, col_manage = st.columns([1, 1.5])
-        if True:
-            pass
 
-    if True:
-        with col_create:
+    with col_create:
         with st.container(border=True):
             st.subheader("Создать учётную запись")
             new_login = st.text_input("Новый логин (латиницей)", key="sa_new_login").strip()
