@@ -5,7 +5,7 @@
   "iban": "BY00ALFA30120000000000270000",
   "bic": "ALFABY2X",
   "bank_name": "ЗАО «Альфа-Банк», г. Минск",
-  "director_name": "Пломодялов Денис Александрович",
+  "director_name": "",
   "director_basis": "Устава",
   "tax_mode": "USN_NO_VAT",
   "usn_rate_pct": 6.0,
@@ -18,5 +18,6 @@
   "smtp_port": 465,
   "smtp_user": "",
   "smtp_pass": "",
-  "admin_email": ""
+  "admin_email": "",
+  "bank_address": "г. Минск, ул. Сурганова, 43-47"
 }

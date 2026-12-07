@@ -577,9 +577,9 @@ def fetch_org_usernames(username: str) -> List[str]:
 
 
 def generate_next_contract_code(unp: str, username: str) -> str:
-    """Формирует уникальный код договора РБ: БЭ-<ГГГГ>/<УНП или Код>-<Порядковый №>."""
+    """Формирует уникальный код договора РБ: БЭ-<ГГГГ>/<УНП>-<Порядковый №>."""
     yr = datetime.now().strftime("%Y")
-    org_code = str(unp).strip() if str(unp).strip() else username.upper()
+    org_code = str(unp).strip() if str(unp).strip() else ("000000000" if username == "superadmin" else username.upper())
     conn = _get_conn()
     try:
         cur = conn.execute("SELECT COUNT(*) FROM client_contracts")

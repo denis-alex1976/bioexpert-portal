@@ -178,10 +178,11 @@ def has_access(feature_key: str) -> bool:
         return False
     if user.get("role") == "superadmin":
         return True
-    # Пока договор не подписан и не оплачен (и не включён демо-режим), открыт только Личный кабинет и оформление
     if not user.get("contract_paid_active", False):
-        if feature_key in ("mod_client_cabinet", "ui_show_sidebar_logo", "ui_show_watermark"):
+        if feature_key in ("ui_show_sidebar_logo", "ui_show_watermark"):
             return True
+        if feature_key == "mod_client_cabinet":
+            return "mod_client_cabinet" in user.get("features", [])
         return False
     return feature_key in user.get("features", [])
 
