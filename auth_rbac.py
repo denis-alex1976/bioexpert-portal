@@ -12,6 +12,11 @@ BRANDING_DIR = Path("branding_assets")
 FEATURE_CATALOG: Dict[str, Dict[str, str]] = {
     # 1. Модули платформы
     "mod_client_cabinet": {"cat": "1. Модули платформы", "label": "Модуль «👤 Личный кабинет клиента (архив отчётов, дашборд, договора)»"},
+    "lk_func_kpi": {"cat": "1.1 Опции Личного кабинета", "label": "Функция ЛК: Показатели работы и экономический эффект (KPI)"},
+    "lk_func_contract": {"cat": "1.1 Опции Личного кабинета", "label": "Функция ЛК: Карточка реквизитов, Договор и Скидки"},
+    "lk_func_subusers": {"cat": "1.1 Опции Личного кабинета", "label": "Функция ЛК: Управление аккаунтами юрлица (до 2-х базовых)"},
+    "lk_func_docs": {"cat": "1.1 Опции Личного кабинета", "label": "Функция ЛК: Счета, Акты и Реестр документов"},
+    "lk_func_archive": {"cat": "1.1 Опции Личного кабинета", "label": "Функция ЛК: Архив расчётных отчётов"},
     "mod_pbpk": {"cat": "1. Модули платформы", "label": "Модуль «Биоэксперт: PBPK и расчёт ПДК (MRL)»"},
     "mod_zcm": {"cat": "1. Модули платформы", "label": "Модуль «Биоэксперт: ЗЦМ и кормление телят»"},
     "mod_feed_budget": {"cat": "1. Модули платформы", "label": "Модуль «Биоэксперт: Кормовой бюджет и экономика стада»"},
@@ -302,11 +307,14 @@ def render_superadmin_cabinet() -> None:
             "🧾 Налоги, Расходы и Прибыль",
             "⚖️ Договоры, Шлюз и Правки",
             "📦 Пакеты, Почта и Реестр",
+            "📚 Шаблоны и Архив бланков",
             "📊 Журнал входов и аналитика",
         ],
         key="sa_sidebar_nav_sec",
     )
     st.markdown(f"<div class='top-sticky-module-title'>⚙️ Кабинет Суперадмина — {sa_sec}</div>", unsafe_allow_html=True)
+    if st.session_state.get("rbac_save_notice"):
+        st.success(st.session_state.pop("rbac_save_notice"))
 
     if sa_sec == "👥 Пользователи и права":
         col_create, col_manage = st.columns([1, 1.5])
@@ -458,8 +466,11 @@ def render_superadmin_cabinet() -> None:
                 users_db[target_uname]["single_session_lock"] = single_sess_in
                 users_db[target_uname]["contract_paid_active"] = paid_act_in
                 users_db[target_uname]["features"] = updated_feats
-                save_users_db(users_db)
-                st.success(f"Настройки для `{target_uname}` сохранены ({len(updated_feats)} из {len(ALL_FEATURE_KEYS)} активны).")
+                try:
+                    save_users_db(users_db)
+                    st.session_state["rbac_save_notice"] = f"✅ Настройки для `{target_uname}` успешно сохранены в базе ({len(updated_feats)} из {len(ALL_FEATURE_KEYS)} опций активны)."
+                except Exception as _save_e:
+                    st.error(f"❌ Ошибка сохранения настроек для `{target_uname}`: {_save_e}")
                 st.rerun()
 
     elif sa_sec == "📊 Журнал входов и аналитика":
@@ -540,17 +551,20 @@ def render_superadmin_cabinet() -> None:
 
     elif sa_sec == "🏷️ Прейскурант № 1 и Скидки":
         import pandas as pd
-        from datetime import datetime as _dt_pl
-        from audit_logger import add_crm_task, fetch_client_contracts, fetch_client_discounts, fetch_client_profile, fetch_price_list, save_client_discount, save_price_list_item, upsert_doc_registry
-        from doc_workflow_engine import CLIENT_ARCHIVES_DIR, COMPANY_DOCS_DIR, build_docx_bytes, build_pdf_bytes, get_effective_price_list, load_executor_cfg, render_add_agreement_text, render_pricelist_doc_text, save_executor_cfg
+        from datetime import datetime as _dt_pl, timedelta as _td_pl
+        from audit_logger import add_crm_task, archive_document_item, fetch_client_contracts, fetch_client_discounts, fetch_client_profile, fetch_price_list, save_client_discount, save_price_list_item, upsert_doc_registry
+        from doc_workflow_engine import CLIENT_ARCHIVES_DIR, COMPANY_DOCS_DIR, build_docx_bytes, build_pdf_bytes, get_effective_price_list, load_executor_cfg, render_add_agreement_text, render_pricelist_doc_text, render_printable_html, save_executor_cfg
 
         ex_cfg = load_executor_cfg()
         plist_cur = get_effective_price_list(fetch_price_list(), FEATURE_CATALOG)
+        active_sale = set(ex_cfg.get("active_sale_items") or ["mod_zcm", "extra_user_seat"])
         st.subheader(f"🏷️ Прейскурант отпускных цен № {ex_cfg.get('pricelist_num', '1')} (действует с {ex_cfg.get('pricelist_approved_date') or 'не утверждён'})")
 
         pc_top1, pc_top2 = st.columns([1, 2])
         ex_cfg["pricelist_num"] = pc_top1.text_input("Номер Прейскуранта:", value=ex_cfg.get("pricelist_num", "1"))
-        if pc_top2.button("✅ Согласовать и утвердить Прейскурант № 1 от текущей даты (сформировать Приложение № 1 .docx / .pdf)", type="primary", use_container_width=True):
+        if pc_top2.button("✅ Согласовать и утвердить Прейскурант № 1 от текущей даты (с архивацией старого и выгрузкой .docx / .pdf)", type="primary", use_container_width=True):
+            if ex_cfg.get("pricelist_approved_date"):
+                archive_document_item("Прейскурант", f"Прейскурант № {ex_cfg['pricelist_num']} от {ex_cfg['pricelist_approved_date']}", render_pricelist_doc_text(ex_cfg, plist_cur), "Заменён новой редакцией")
             today_str = _dt_pl.now().strftime("%d.%m.%Y")
             ex_cfg["pricelist_approved_date"] = today_str
             save_executor_cfg(ex_cfg)
@@ -565,21 +579,32 @@ def render_superadmin_cabinet() -> None:
                 if u_v.get("role") != "superadmin":
                     cp = fetch_client_profile(u_k)
                     upsert_doc_registry({"username": u_k, "org_name": cp.get("org_name", u_k), "unp": cp.get("unp", ""), "doc_type": "Приложение № 1 (Прейскурант)", "doc_num": f"№ {ex_cfg['pricelist_num']}", "doc_date": today_str, "edo_status": "Утверждён и направлен клиенту", "paper_status": "Ожидает включения в почтовый пакет", "copies_count": 2, "file_path": str(pdf_p)})
-            st.success(f"✅ Прейскурант № {ex_cfg['pricelist_num']} от {today_str} утверждён в .docx и .pdf и разослан в Реестры всех клиентов!")
+            st.success(f"✅ Прейскурант № {ex_cfg['pricelist_num']} от {today_str} утверждён в .docx и .pdf и направлен клиентам!")
             st.rerun()
 
         pl_txt_now = render_pricelist_doc_text(ex_cfg, plist_cur)
-        dl_p1, dl_p2 = st.columns(2)
-        dl_p1.download_button("📥 Скачать Прейскурант № 1 (Word .docx)", data=build_docx_bytes("Прейскурант № 1", pl_txt_now), file_name=f"Preiskurant_{ex_cfg.get('pricelist_num','1')}.docx", use_container_width=True)
-        dl_p2.download_button("📄 Скачать Прейскурант № 1 (PDF .pdf)", data=build_pdf_bytes("Прейскурант № 1", pl_txt_now), file_name=f"Preiskurant_{ex_cfg.get('pricelist_num','1')}.pdf", use_container_width=True)
+        dl_p1, dl_p2, dl_p3 = st.columns(3)
+        dl_p1.download_button("📥 Скачать Word (.docx)", data=build_docx_bytes("Прейскурант № 1", pl_txt_now), file_name=f"Preiskurant_{ex_cfg.get('pricelist_num','1')}.docx", use_container_width=True)
+        dl_p2.download_button("📄 Скачать PDF (.pdf)", data=build_pdf_bytes("Прейскурант № 1", pl_txt_now), file_name=f"Preiskurant_{ex_cfg.get('pricelist_num','1')}.pdf", mime="application/pdf", use_container_width=True)
+        dl_p3.download_button("🖨️ Распечатать (HTML)", data=render_printable_html("Прейскурант № 1", pl_txt_now).encode("utf-8"), file_name=f"Preiskurant_{ex_cfg.get('pricelist_num','1')}.html", mime="text/html", use_container_width=True)
 
+        st.markdown("**Отметьте галочками позиции, готовые к продаже (только они попадут в коммерческий Прейскурант):**")
+        new_active_sale = []
         for ik, imeta in plist_cur.items():
-            pc1, pc2, pc3 = st.columns([2.5, 1, 0.8])
-            pc1.markdown(f"**{imeta['title']}**")
-            new_p = pc2.number_input("База без НДС (BYN/мес)", 0.0, 10000.0, float(imeta["base_price_byn"]), 5.0, key=f"pl_p_{ik}")
+            pc0, pc1, pc2, pc3 = st.columns([0.5, 2.2, 1, 0.8])
+            if pc0.checkbox("В продаже", value=(ik in active_sale), key=f"pl_act_{ik}", label_visibility="collapsed"):
+                new_active_sale.append(ik)
+            pc1.markdown(f"**{imeta['title']}** {'🟢 *в продаже*' if ik in active_sale else '⚪ *в разработке*'}")
+            new_p = pc2.number_input("База без НДС (BYN)", 0.0, 10000.0, float(imeta["base_price_byn"]), 10.0, key=f"pl_p_{ik}")
             if pc3.button("Сохранить", key=f"pl_btn_{ik}"):
+                archive_document_item("Цена Прейскуранта", imeta["title"], f"Старая цена: {imeta['base_price_byn']} BYN -> Новая: {new_p} BYN", "Изменение цены")
                 save_price_list_item(ik, imeta["item_type"], imeta["title"], new_p)
                 st.rerun()
+        if st.button("💾 Сохранить состав продаваемых модулей в Прейскуранте", key="sa_save_sale_items"):
+            ex_cfg["active_sale_items"] = new_active_sale
+            save_executor_cfg(ex_cfg)
+            st.success(f"✅ В коммерческий Прейскурант включено позиций: {len(new_active_sale)} шт.")
+            st.rerun()
 
         st.markdown("---")
         st.subheader("🎁 Согласование и утверждение скидки (автогенерация пакета документов)")
@@ -617,74 +642,86 @@ def render_superadmin_cabinet() -> None:
 
     elif sa_sec == "🧾 Налоги, Расходы и Прибыль":
         import pandas as pd
-        from audit_logger import fetch_monthly_packages
-        from doc_workflow_engine import load_executor_cfg, save_executor_cfg
+        from audit_logger import fetch_monthly_packages, fetch_staff_members, upsert_staff_member
+        from doc_workflow_engine import calc_rb_payroll_from_net, load_executor_cfg, save_executor_cfg
 
         ex_cfg = load_executor_cfg()
-        st.subheader("🧾 Детальный калькулятор затрат за месяц, налогов и чистой прибыли (РБ)")
+        st.subheader("👷 1. Штат, Аутсорс и Разовый наём (обратный расчёт от суммы на руки)")
+        with st.expander("➕ Добавить / обновить сотрудника, аутсорс или разового специалиста", expanded=False):
+            hc1, hc2, hc3 = st.columns([1.4, 1.3, 1.1])
+            h_fio = hc1.text_input("ФИО специалиста *:", key="hr_fio")
+            h_role = hc2.text_input("Должность / вид услуг *:", key="hr_role")
+            h_type = hc3.selectbox("Форма занятости:", ["Штат", "Аутсорс (ежемесячный ГПХ)", "Разовый наём (ГПХ)"], key="hr_type")
+            hc4, hc5, hc6, hc7 = st.columns(4)
+            h_rate = hc4.selectbox("Ставка:", [1.0, 0.75, 0.5, 0.25], index=0, key="hr_rate")
+            h_net = hc5.number_input("База НА РУКИ за 1.0 ставку (BYN):", 0.0, 50000.0, 1000.0, 50.0, key="hr_net")
+            h_bon = hc6.number_input("Премия НА РУКИ (+BYN):", 0.0, 20000.0, 0.0, 25.0, key="hr_bon")
+            h_pen = hc7.number_input("Депремирование / удержание (−BYN):", 0.0, 20000.0, 0.0, 25.0, key="hr_pen")
+            hv1, hv2 = st.columns(2)
+            h_vac = hv1.number_input("Остаток дней отпуска:", 0, 60, 24, 1, key="hr_vac")
+            h_sick = hv2.number_input("Дней больничного в текущем мес.:", 0, 31, 0, 1, key="hr_sick")
+            if st.button("💾 Добавить в расчёт ФОТ и налоговой базы", type="primary", key="hr_add_btn") and h_fio.strip():
+                upsert_staff_member({"full_name": h_fio.strip(), "role_title": h_role.strip() or "Специалист", "emp_type": h_type, "rate_share": h_rate, "base_net_byn": h_net, "bonus_net_byn": h_bon, "penalty_net_byn": h_pen, "vacation_days_left": h_vac, "sick_days_month": h_sick, "active": 1})
+                st.success(f"✅ Специалист `{h_fio}` добавлен в расчёт ФОТ и налоговой базы!")
+                st.rerun()
+
+        staff_list = fetch_staff_members(True)
+        tot_net_staff = tot_gross_staff = tot_fszn_staff = tot_cost_staff = 0.0
+        if staff_list:
+            s_rows = []
+            for sm in staff_list:
+                c_p = calc_rb_payroll_from_net(sm["base_net_byn"], sm["rate_share"], sm["bonus_net_byn"], sm["penalty_net_byn"], sm["emp_type"], float(ex_cfg.get("fszn_rate_pct", 34.6)))
+                tot_net_staff += c_p["net_hand"]; tot_gross_staff += c_p["gross"]; tot_fszn_staff += c_p["fszn_company"]; tot_cost_staff += c_p["total_cost"]
+                s_rows.append({"ФИО": sm["full_name"], "Должность": sm["role_title"], "Тип": sm["emp_type"], "Ставка": sm["rate_share"], "На руки (BYN)": c_p["net_hand"], "Начислено (BYN)": c_p["gross"], "ПН 13% + 1%": round(c_p["income_tax_13"] + c_p["fszn_worker_1"], 2), "ФСЗН+страх наним.": c_p["fszn_company"], "Затраты в базу (BYN)": c_p["total_cost"], "Отпуск (дн.)": sm["vacation_days_left"], "Больн. (дн.)": sm["sick_days_month"]})
+            st.dataframe(pd.DataFrame(s_rows), use_container_width=True, hide_index=True)
+
+        st.markdown("---")
+        st.subheader("🧾 2. Детальный расчёт расходов, налогов и чистой прибыли за месяц (РБ)")
         all_pkgs = fetch_monthly_packages()
         rev_fact = sum(float(p["invoice_amount"]) for p in all_pkgs if p["paid_confirmed"])
-        rev_sim = st.number_input("Плановая или фактическая выручка за месяц (BYN):", 0.0, 500000.0, max(rev_fact, 5000.0), 500.0, key="sa_tax_rev")
-
-        st.markdown("**1. Постоянные ежемесячные расходы компании (BYN/мес):**")
+        rev_sim = st.number_input("Выручка за месяц (BYN):", 0.0, 500000.0, max(rev_fact, 5000.0), 500.0, key="sa_tax_rev")
         ex1, ex2, ex3, ex4 = st.columns(4)
         ex_cfg["rent_byn"] = ex1.number_input("Аренда офиса / юр. адреса", 0.0, 20000.0, float(ex_cfg.get("rent_byn", 350.0)), 10.0)
         ex_cfg["utilities_byn"] = ex2.number_input("Коммуналка, связь, интернет", 0.0, 10000.0, float(ex_cfg.get("utilities_byn", 90.0)), 10.0)
-        ex_cfg["hosting_byn"] = ex3.number_input("Серверы / облачный хостинг РБ", 0.0, 10000.0, float(ex_cfg.get("hosting_byn", 65.0)), 10.0)
-        ex_cfg["accounting_byn"] = ex4.number_input("Бухгалтерское обслуживание", 0.0, 10000.0, float(ex_cfg.get("accounting_byn", 200.0)), 10.0)
+        ex_cfg["hosting_byn"] = ex3.number_input("Серверы / хостинг РБ", 0.0, 10000.0, float(ex_cfg.get("hosting_byn", 65.0)), 10.0)
+        ex_cfg["accounting_byn"] = ex4.number_input("Бухгалтерия (аутсорс)", 0.0, 10000.0, float(ex_cfg.get("accounting_byn", 200.0)), 10.0)
         ex5, ex6, ex7 = st.columns(3)
-        ex_cfg["bank_rko_byn"] = ex5.number_input("Банковское РКО и эквайринг", 0.0, 5000.0, float(ex_cfg.get("bank_rko_byn", 55.0)), 5.0)
-        ex_cfg["director_salary_byn"] = ex6.number_input("Начисленный ФОТ (з/п до налогов)", 0.0, 50000.0, float(ex_cfg.get("director_salary_byn", 800.0)), 50.0)
-        ex_cfg["other_exp_byn"] = ex7.number_input("Прочие расходы (канцтовары, почта)", 0.0, 10000.0, float(ex_cfg.get("other_exp_byn", 50.0)), 10.0)
+        ex_cfg["bank_rko_byn"] = ex5.number_input("Банковское РКО", 0.0, 5000.0, float(ex_cfg.get("bank_rko_byn", 55.0)), 5.0)
+        ex_cfg["other_exp_byn"] = ex6.number_input("Прочие расходы", 0.0, 10000.0, float(ex_cfg.get("other_exp_byn", 50.0)), 10.0)
+        ex_cfg["fszn_rate_pct"] = ex7.number_input("ФСЗН + Белгосстрах (%)", 0.0, 50.0, float(ex_cfg.get("fszn_rate_pct", 34.6)), 0.1)
 
-        st.markdown("**2. Ручная настройка ставок налогов и взносов (%):**")
-        tx1, tx2, tx3, tx4, tx5 = st.columns(5)
-        ex_cfg["usn_rate_pct"] = tx1.number_input("УСН (%)", 0.0, 30.0, float(ex_cfg.get("usn_rate_pct", 6.0)), 0.5)
-        ex_cfg["vat_rate_pct"] = tx2.number_input("НДС (%)", 0.0, 30.0, float(ex_cfg.get("vat_rate_pct", 20.0)), 1.0)
-        ex_cfg["profit_tax_pct"] = tx3.number_input("Налог на прибыль (%)", 0.0, 35.0, float(ex_cfg.get("profit_tax_pct", 20.0)), 1.0)
-        ex_cfg["fszn_rate_pct"] = tx4.number_input("ФСЗН + Белгосстрах (%)", 0.0, 50.0, float(ex_cfg.get("fszn_rate_pct", 35.2)), 0.1)
-        ex_cfg["div_tax_pct"] = tx5.number_input("Налог на дивиденды (%)", 0.0, 25.0, float(ex_cfg.get("div_tax_pct", 13.0)), 1.0)
-        if st.button("💾 Сохранить ставки расходов и налогов", key="sa_save_tax_rates"):
-            save_executor_cfg(ex_cfg)
-            st.success("✅ Ставки расходов и налогов сохранены!")
-
-        sal = float(ex_cfg["director_salary_byn"])
-        fszn = round(sal * float(ex_cfg["fszn_rate_pct"]) / 100.0, 2)
         opex = round(float(ex_cfg["rent_byn"]) + float(ex_cfg["utilities_byn"]) + float(ex_cfg["hosting_byn"]) + float(ex_cfg["accounting_byn"]) + float(ex_cfg["bank_rko_byn"]) + float(ex_cfg["other_exp_byn"]), 2)
-        tot_costs = round(opex + sal + fszn, 2)
-
-        usn_tax = round(rev_sim * float(ex_cfg["usn_rate_pct"]) / 100.0, 2)
+        tot_costs = round(opex + tot_cost_staff, 2)
+        usn_tax = round(rev_sim * float(ex_cfg.get("usn_rate_pct", 6.0)) / 100.0, 2)
         prof_usn = max(0.0, round(rev_sim - usn_tax - tot_costs, 2))
-        div_tax_usn = round(prof_usn * float(ex_cfg["div_tax_pct"]) / 100.0, 2)
-        hand_usn = round((prof_usn - div_tax_usn) + sal * 0.86, 2)
+        div_tax_usn = round(prof_usn * float(ex_cfg.get("div_tax_pct", 13.0)) / 100.0, 2)
+        hand_usn = round((prof_usn - div_tax_usn) + tot_net_staff, 2)
 
-        vat_r = float(ex_cfg["vat_rate_pct"])
+        vat_r = float(ex_cfg.get("vat_rate_pct", 20.0))
         vat_out = round(rev_sim * vat_r / (100.0 + vat_r), 2)
         prof_base_osn = max(0.0, round(rev_sim - vat_out - tot_costs, 2))
-        prof_tax_osn = round(prof_base_osn * float(ex_cfg["profit_tax_pct"]) / 100.0, 2)
+        prof_tax_osn = round(prof_base_osn * float(ex_cfg.get("profit_tax_pct", 20.0)) / 100.0, 2)
         net_prof_osn = max(0.0, round(prof_base_osn - prof_tax_osn, 2))
-        div_tax_osn = round(net_prof_osn * float(ex_cfg["div_tax_pct"]) / 100.0, 2)
-        hand_osn = round((net_prof_osn - div_tax_osn) + sal * 0.86, 2)
+        div_tax_osn = round(net_prof_osn * float(ex_cfg.get("div_tax_pct", 13.0)) / 100.0, 2)
+        hand_osn = round((net_prof_osn - div_tax_osn) + tot_net_staff, 2)
 
-        st.markdown("**3. Пошаговая расшифровка формирования прибыли и налогов за месяц:**")
-        df_fin = pd.DataFrame([
-            {"Статья расчёта": "1. Поступившая выручка от клиентов (BYN)", "УСН без НДС": f"{rev_sim:.2f}", "ОСН с НДС": f"{rev_sim:.2f}"},
-            {"Статья расчёта": f"2. Исходящий НДС ({vat_r:.0f}% из выручки)", "УСН без НДС": "0.00 (освобождено)", "ОСН с НДС": f"−{vat_out:.2f}"},
+        st.dataframe(pd.DataFrame([
+            {"Статья расчёта": "1. Выручка от клиентов (BYN)", "УСН без НДС": f"{rev_sim:.2f}", "ОСН с НДС": f"{rev_sim:.2f}"},
+            {"Статья расчёта": f"2. Исходящий НДС ({vat_r:.0f}%)", "УСН без НДС": "0.00", "ОСН с НДС": f"−{vat_out:.2f}"},
             {"Статья расчёта": "3. Хозрасходы (аренда, коммуналка, сервер, бухгалтер, РКО, прочее)", "УСН без НДС": f"−{opex:.2f}", "ОСН с НДС": f"−{opex:.2f}"},
-            {"Статья расчёта": f"4. ФОТ ({sal:.2f}) + взносы ФСЗН/страх ({fszn:.2f})", "УСН без НДС": f"−{sal + fszn:.2f}", "ОСН с НДС": f"−{sal + fszn:.2f}"},
-            {"Статья расчёта": f"5. Налог с выручки УСН ({ex_cfg['usn_rate_pct']:.1f}%) / Налог на прибыль ({ex_cfg['profit_tax_pct']:.0f}%)", "УСН без НДС": f"−{usn_tax:.2f}", "ОСН с НДС": f"−{prof_tax_osn:.2f}"},
-            {"Статья расчёта": "6. Чистая прибыль к распределению на дивиденды", "УСН без НДС": f"{prof_usn:.2f}", "ОСН с НДС": f"{net_prof_osn:.2f}"},
-            {"Статья расчёта": f"7. Подоходный налог с дивидендов ({ex_cfg['div_tax_pct']:.0f}%)", "УСН без НДС": f"−{div_tax_usn:.2f}", "ОСН с НДС": f"−{div_tax_osn:.2f}"},
-            {"Статья расчёта": "8. ИТОГО ЧИСТЫМИ НА РУКИ (дивиденды + чистая з/п 86%)", "УСН без НДС": f"{hand_usn:.2f} BYN", "ОСН с НДС": f"{hand_osn:.2f} BYN"},
-        ])
-        st.dataframe(df_fin, use_container_width=True, hide_index=True)
+            {"Статья расчёта": f"4. ФОТ штат/аутсорс ({tot_gross_staff:.2f}) + ФСЗН/страх ({tot_fszn_staff:.2f})", "УСН без НДС": f"−{tot_cost_staff:.2f}", "ОСН с НДС": f"−{tot_cost_staff:.2f}"},
+            {"Статья расчёта": "5. Налог УСН (6%) / Налог на прибыль ОСН (20%)", "УСН без НДС": f"−{usn_tax:.2f}", "ОСН с НДС": f"−{prof_tax_osn:.2f}"},
+            {"Статья расчёта": "6. Чистая прибыль к распределению", "УСН без НДС": f"{prof_usn:.2f}", "ОСН с НДС": f"{net_prof_osn:.2f}"},
+            {"Статья расчёта": "7. Налог с дивидендов (13%)", "УСН без НДС": f"−{div_tax_usn:.2f}", "ОСН с НДС": f"−{div_tax_osn:.2f}"},
+            {"Статья расчёта": "8. ИТОГО ЧИСТЫМИ НА РУКИ (дивиденды + чистая ЗП штата)", "УСН без НДС": f"{hand_usn:.2f} BYN", "ОСН с НДС": f"{hand_osn:.2f} BYN"},
+        ]), use_container_width=True, hide_index=True)
 
         st.markdown(
-            "#### 📅 Календарь обязательных налоговых сроков РБ\n"
-            "• **Ежемесячно (не позднее дня выплаты заработной платы):** уплата обязательных страховых взносов в ФСЗН (34% за счёт организации + 1% из з/п сотрудника).\n"
-            "• **Ежемесячно (не позднее дня выплаты заработной платы):** перечисление в бюджет подоходного налога с физических лиц (13% с начисленной з/п).\n"
-            "• **Ежеквартально (не позднее 1-го числа месяца, следующего за отчётным кварталом):** уплата страховых взносов в Белгосстрах (0,1%–0,6% от ФОТ).\n"
-            "• **Ежеквартально (декларация до 20-го числа, уплата налога до 22-го числа):** расчёт и уплата налога при УСН (либо НДС и налога на прибыль при ОСН) — до **22 апреля**, **22 июля**, **22 октября** и **22 января**.\n"
+            "#### 📅 Календарь обязательных налоговых сроков РБ\n\n"
+            "• **Ежемесячно (не позднее дня выплаты заработной платы):** уплата обязательных страховых взносов в ФСЗН (34% за счёт организации + 1% из з/п сотрудника).\n\n"
+            "• **Ежемесячно (не позднее дня выплаты заработной платы):** перечисление в бюджет подоходного налога с физических лиц (13% с начисленной з/п).\n\n"
+            "• **Ежеквартально (не позднее 1-го числа месяца, следующего за отчётным кварталом):** уплата страховых взносов в Белгосстрах (0,1%–0,6% от ФОТ).\n\n"
+            "• **Ежеквартально (декларация до 20-го числа, уплата налога до 22-го числа):** расчёт и уплата налога при УСН (либо НДС и налога на прибыль при ОСН) — до **22 апреля**, **22 июля**, **22 октября** и **22 января**.\n\n"
             "• **При распределении дивидендов (не позднее дня перечисления дивидендов учредителю):** удержание и уплата подоходного налога с дивидендов (13%)."
         )
         st.markdown("---")
@@ -814,3 +851,46 @@ def render_superadmin_cabinet() -> None:
             if missing_origs:
                 st.warning(f"🔔 **Сигнал контроля:** не закрыто электронных сканов или бумажных оригиналов: **{len(missing_origs)} док.**")
             st.dataframe(pd.DataFrame([{"Клиент": r["org_name"] or r["username"], "УНП": r["unp"], "Документ": r["doc_type"], "№": r["doc_num"], "Дата": r["doc_date"], "ЭДО (скан)": r["edo_status"], "Бумажный оригинал": r["paper_status"], "Экз.": r["copies_count"], "Трек почты": r["postal_track"] or "—"} for r in reg_all]), use_container_width=True, hide_index=True)
+
+
+    elif sa_sec == "📚 Шаблоны и Архив бланков":
+        import pandas as pd
+        from audit_logger import archive_document_item, fetch_archived_items, fetch_price_list
+        from doc_workflow_engine import build_docx_bytes, build_pdf_bytes, get_effective_price_list, get_templates_library, load_executor_cfg, render_printable_html
+
+        ex_cfg = load_executor_cfg()
+        plist_cur = get_effective_price_list(fetch_price_list(), FEATURE_CATALOG)
+        tpl_lib = get_templates_library(ex_cfg, plist_cur)
+
+        tab_act_tpl, tab_arch_tpl = st.tabs(["📄 АКТУАЛЬНЫЕ ШАБЛОНЫ ДОКУМЕНТОВ (WORD / PDF / ПЕЧАТЬ)", "🗄️ АРХИВ НЕАКТУАЛЬНЫХ И ЗАМЕНЁННЫХ ДОКУМЕНТОВ"])
+        with tab_act_tpl:
+            cats = list(dict.fromkeys(v["cat"] for v in tpl_lib.values()))
+            for cat_name in cats:
+                st.markdown(f"#### 📂 {cat_name}")
+                for tk, tmeta in tpl_lib.items():
+                    if tmeta["cat"] != cat_name:
+                        continue
+                    with st.expander(f"📝 {tmeta['title']}", expanded=False):
+                        st.text_area("Текст шаблона:", value=tmeta["text"], height=220, key=f"tpl_v_{tk}")
+                        b1, b2, b3, b4 = st.columns(4)
+                        b1.download_button("📥 Word (.docx)", data=build_docx_bytes(tmeta["title"], tmeta["text"]), file_name=f"{tk}.docx", use_container_width=True, key=f"dl_w_{tk}")
+                        b2.download_button("📄 PDF (.pdf)", data=build_pdf_bytes(tmeta["title"], tmeta["text"]), file_name=f"{tk}.pdf", mime="application/pdf", use_container_width=True, key=f"dl_p_{tk}")
+                        b3.download_button("🖨️ Печать (HTML)", data=render_printable_html(tmeta["title"], tmeta["text"]).encode("utf-8"), file_name=f"{tk}.html", mime="text/html", use_container_width=True, key=f"dl_h_{tk}")
+                        if b4.button("🗄️ В архив", key=f"arc_btn_{tk}", use_container_width=True):
+                            archive_document_item(cat_name, tmeta["title"], tmeta["text"], "Перемещено в архив Суперадмином")
+                            st.success("Перемещено в архив!")
+                            st.rerun()
+
+        with tab_arch_tpl:
+            arch_list = fetch_archived_items()
+            if not arch_list:
+                st.info("Архив заменённых шаблонов, прейскурантов и скидок пока пуст.")
+            else:
+                st.dataframe(pd.DataFrame([{"Дата архивации": a["archived_at"], "Категория": a["category"], "Документ": a["title"], "Причина": a["reason"]} for a in arch_list]), use_container_width=True, hide_index=True)
+                sel_a = st.selectbox("Выберите архивный документ для просмотра, выгрузки или печати:", range(len(arch_list)), format_func=lambda i: f"{arch_list[i]['archived_at']} | {arch_list[i]['title']}")
+                a_obj = arch_list[sel_a]
+                st.text_area("Содержимое архивного документа:", value=a_obj["content_text"], height=220, key=f"arc_txt_{a_obj['arch_id']}")
+                ab1, ab2, ab3 = st.columns(3)
+                ab1.download_button("📥 Архив Word (.docx)", data=build_docx_bytes(a_obj["title"], a_obj["content_text"]), file_name=f"archive_{a_obj['arch_id']}.docx", use_container_width=True)
+                ab2.download_button("📄 Архив PDF (.pdf)", data=build_pdf_bytes(a_obj["title"], a_obj["content_text"]), file_name=f"archive_{a_obj['arch_id']}.pdf", mime="application/pdf", use_container_width=True)
+                ab3.download_button("🖨️ Печать архива (HTML)", data=render_printable_html(a_obj["title"], a_obj["content_text"]).encode("utf-8"), file_name=f"archive_{a_obj['arch_id']}.html", mime="text/html", use_container_width=True)

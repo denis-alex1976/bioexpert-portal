@@ -194,13 +194,18 @@ def render_client_cabinet_module() -> None:
                     st.success("✅ Все реквизиты и контакты сохранены и объединены по УНП организации!")
                     st.rerun()
 
-        with st.expander(f"👥 2. Дополнительные аккаунты специалистов юрлица ({len(org_logins)} из 3 создано)", expanded=False):
-            st.caption("После подписания и оплаты договора вы можете создать до 2 дополнительных рабочих аккаунтов (например, для главного ветврача и главного зоотехника) с общим УНП и архивом.")
-            st.markdown("**Активные аккаунты вашей организации:** " + ", ".join(f"`{x}`" for x in org_logins))
+        org_code_lbl = f"К-{unp_cur}" if unp_cur else f"К-{uname.upper()}"
+        coded_accs = [f"`{org_code_lbl}-А{idx+1:02d}` ({x})" for idx, x in enumerate(org_logins)]
+        with st.expander(f"👥 2. Аккаунты специалистов юрлица (Код предприятия: {org_code_lbl} | {len(org_logins)} из 2 базовых)", expanded=False):
+            st.caption("Базовый тариф включает 2 штатных аккаунта специалистов юрлица с общим УНП и архивом. Дополнительные аккаунты подключаются за доп. плату по Прейскуранту (100 BYN/мес, по стартовой акции −50% = 50 BYN/мес).")
+            st.markdown("**Зарегистрированные аккаунты организации:** " + ", ".join(coded_accs))
             if not user.get("contract_paid_active", False) and user.get("role") != "superadmin":
-                st.info("🔒 Создание 2 дополнительных аккаунтов откроется автоматически после подтверждения договора и оплаты.")
-            elif len(org_logins) >= 3:
-                st.success("✅ Созданы все 3 штатных аккаунта по договору юрлица.")
+                st.info("🔒 Создание 2-го штатного аккаунта откроется автоматически после подтверждения договора и оплаты.")
+            elif len(org_logins) >= 2:
+                st.success("✅ Созданы все 2 штатных аккаунта по базовому договору юрлица.")
+                if st.button("➕ Запросить дополнительный аккаунт специалиста (+1 рабочее место сверх 2-х)", key="lk_req_extra_seat"):
+                    create_module_request(uname, org_name, "Дополнительный аккаунт специалиста юрлица (сверх 2-х базовых)", f"Код предприятия: {org_code_lbl}, текущих аккаунтов: {len(org_logins)}")
+                    st.success("✅ Заявка на дополнительный аккаунт отправлена Исполнителю!")
             else:
                 tc1, tc2, tc3 = st.columns(3)
                 sub_fio = tc1.text_input("ФИО специалиста полностью *:", key="sub_u_fio")
@@ -265,7 +270,7 @@ def render_client_cabinet_module() -> None:
             st.dataframe(pd.DataFrame([{"№ Договора": c["contract_num"], "Дата": c["contract_date"], "Действует до": c["valid_until"], "Условия": "Годовой (автопролонгация)", "Статус": c["paid_status"]} for c in contracts]), use_container_width=True, hide_index=True)
 
         st.markdown("#### 📤 4. Загрузка подписанного скана договора ИЛИ договора с вашими правками")
-        up_c_file = st.file_uploader("Загрузите скан договора (PDF/JPG/PNG) или файл с правками юриста (.docx):", type=["pdf", "jpg", "jpeg", "png", "docx"], key="lk_up_contract")
+        up_c_file = st.file_uploader("Загрузите скан договора (PDF/JPG/PNG), контейнер ЭЦП (.p7s/.sig) или правки (.docx):", type=["pdf", "jpg", "jpeg", "png", "docx", "p7s", "sig"], key="lk_up_contract")
         if up_c_file is not None and st.button("📨 Отправить документ Исполнителю", key="lk_send_contract"):
             arch_dir = CLIENT_ARCHIVES_DIR / uname / datetime.now().strftime("%Y-%m")
             arch_dir.mkdir(parents=True, exist_ok=True)
@@ -347,7 +352,7 @@ def render_client_cabinet_module() -> None:
                 upsert_monthly_package(cur_pkg)
                 add_crm_task(uname, org_name, datetime.now().strftime("%Y-%m-%d"), "Обычный", f"Отправить почтой оригиналы за {cur_pkg['period_ym']}", f"Адрес: {prof.get('legal_address')}")
                 st.rerun()
-            up_act_scan = st.file_uploader(f"Загрузить подписанный скан Акта за {cur_pkg['period_ym']}:", type=["pdf", "jpg", "jpeg", "png"], key=f"up_act_{cur_pkg['pkg_id']}")
+            up_act_scan = st.file_uploader(f"Загрузить подписанный скан Акта или ЭЦП (.p7s/.sig) за {cur_pkg['period_ym']}:", type=["pdf", "jpg", "jpeg", "png", "p7s", "sig"], key=f"up_act_{cur_pkg['pkg_id']}")
             if up_act_scan is not None and st.button("💾 Прикрепить подписанный Акт", key=f"btn_act_{cur_pkg['pkg_id']}"):
                 arch_d = CLIENT_ARCHIVES_DIR / uname / cur_pkg["period_ym"]
                 arch_d.mkdir(parents=True, exist_ok=True)

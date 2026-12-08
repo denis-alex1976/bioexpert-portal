@@ -213,6 +213,36 @@ def _get_conn() -> sqlite3.Connection:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS staff_payroll (
+            emp_id TEXT PRIMARY KEY,
+            full_name TEXT NOT NULL,
+            role_title TEXT NOT NULL,
+            emp_type TEXT DEFAULT 'Штат',
+            rate_share REAL DEFAULT 1.0,
+            base_net_byn REAL DEFAULT 0.0,
+            bonus_net_byn REAL DEFAULT 0.0,
+            penalty_net_byn REAL DEFAULT 0.0,
+            hire_date TEXT DEFAULT '',
+            vacation_days_left INTEGER DEFAULT 24,
+            sick_days_month INTEGER DEFAULT 0,
+            active INTEGER DEFAULT 1
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS archived_items (
+            arch_id TEXT PRIMARY KEY,
+            category TEXT NOT NULL,
+            title TEXT NOT NULL,
+            archived_at TEXT NOT NULL,
+            reason TEXT DEFAULT '',
+            content_text TEXT NOT NULL
+        )
+        """
+    )
     conn.commit()
     return conn
 
@@ -885,3 +915,69 @@ def has_signed_contract_for_invoice(username: str) -> Tuple[bool, str, str]:
     if sent_c:
         return False, sent_c[0]["doc_date"], f"Счёт не может быть выставлен без подписанного договора. Договор № {sent_c[0]['doc_num']} отправлен {sent_c[0]['sent_at'] or sent_c[0]['doc_date']} на адрес: {sent_c[0]['sent_emails'] or 'не указан'}."
     return False, "", "Счёт не может быть выставлен: Договор ещё не сформирован и не отправлен клиенту."
+
+
+def upsert_staff_member(rec: Dict[str, Any]) -> None:
+    eid = rec.get("emp_id") or uuid.uuid4().hex[:10]
+    conn = _get_conn()
+    try:
+        conn.execute(
+            """
+            INSERT INTO staff_payroll (emp_id, full_name, role_title, emp_type, rate_share, base_net_byn, bonus_net_byn, penalty_net_byn, hire_date, vacation_days_left, sick_days_month, active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(emp_id) DO UPDATE SET
+                full_name=excluded.full_name, role_title=excluded.role_title, emp_type=excluded.emp_type,
+                rate_share=excluded.rate_share, base_net_byn=excluded.base_net_byn, bonus_net_byn=excluded.bonus_net_byn,
+                penalty_net_byn=excluded.penalty_net_byn, vacation_days_left=excluded.vacation_days_left,
+                sick_days_month=excluded.sick_days_month, active=excluded.active
+            """,
+            (
+                eid, rec["full_name"], rec["role_title"], rec.get("emp_type", "Штат"),
+                float(rec.get("rate_share", 1.0)), float(rec.get("base_net_byn", 0.0)),
+                float(rec.get("bonus_net_byn", 0.0)), float(rec.get("penalty_net_byn", 0.0)),
+                rec.get("hire_date", ""), int(rec.get("vacation_days_left", 24)),
+                int(rec.get("sick_days_month", 0)), int(rec.get("active", 1)),
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def fetch_staff_members(only_active: bool = True) -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        sql = "SELECT * FROM staff_payroll " + ("WHERE active = 1 " if only_active else "") + "ORDER BY emp_type, full_name"
+        cur = conn.execute(sql)
+        return [
+            {
+                "emp_id": r[0], "full_name": r[1], "role_title": r[2], "emp_type": r[3],
+                "rate_share": float(r[4]), "base_net_byn": float(r[5]), "bonus_net_byn": float(r[6]),
+                "penalty_net_byn": float(r[7]), "hire_date": r[8], "vacation_days_left": int(r[9]),
+                "sick_days_month": int(r[10]), "active": int(r[11]),
+            }
+            for r in cur.fetchall()
+        ]
+    finally:
+        conn.close()
+
+
+def archive_document_item(category: str, title: str, content_text: str, reason: str = "") -> None:
+    conn = _get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO archived_items (arch_id, category, title, archived_at, reason, content_text) VALUES (?, ?, ?, ?, ?, ?)",
+            (uuid.uuid4().hex[:12], category, title, datetime.now().strftime("%Y-%m-%d %H:%M"), reason, content_text),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def fetch_archived_items() -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        cur = conn.execute("SELECT arch_id, category, title, archived_at, reason, content_text FROM archived_items ORDER BY archived_at DESC")
+        return [{"arch_id": r[0], "category": r[1], "title": r[2], "archived_at": r[3], "reason": r[4], "content_text": r[5]} for r in cur.fetchall()]
+    finally:
+        conn.close()
