@@ -6,6 +6,11 @@
     "blocked": false,
     "features": [
       "mod_client_cabinet",
+      "lk_func_kpi",
+      "lk_func_contract",
+      "lk_func_subusers",
+      "lk_func_docs",
+      "lk_func_archive",
       "mod_pbpk",
       "mod_zcm",
       "mod_feed_budget",
@@ -70,8 +75,8 @@
       "rb_func_jsonl_io"
     ],
     "stealth_blocked": false,
-    "active_session_token": "9b4753cd2505e6960ae18306",
-    "active_session_ping": "2026-12-08T15:46:04"
+    "active_session_token": "a86f8a89cdab72c73248001e",
+    "active_session_ping": "2026-12-08T18:39:34"
   },
   "Sarafanova_test": {
     "role": "user",
@@ -80,13 +85,40 @@
     "blocked": false,
     "features": [
       "mod_zcm",
+      "ui_show_sidebar_logo",
+      "ui_show_watermark",
       "zcm_block_milk_base",
-      "zcm_func_refractometer"
+      "zcm_func_milk_grade",
+      "zcm_func_milk_fat_prot",
+      "zcm_func_refractometer",
+      "zcm_block_raw_sources",
+      "zcm_block_starter",
+      "zcm_block_electrolyte",
+      "zcm_func_auto_optimize",
+      "zcm_block_osmolality",
+      "zcm_block_syndromes_matrix",
+      "zcm_block_expert_conclusion",
+      "zcm_block_full_optimizer",
+      "zcm_tab_economy",
+      "zcm_tab_growth_phys",
+      "zcm_tab_summary_conclusion",
+      "zcm_block_dmi_weaning",
+      "zcm_block_feedroom_memo",
+      "zcm_func_print_report",
+      "zcm_block_quick_scenarios",
+      "zcm_func_biosecurity",
+      "zcm_func_age_range",
+      "zcm_block_colostrum",
+      "zcm_block_weaning_schedule",
+      "zcm_block_farm_history"
     ],
     "sidebar_logo": "branding_assets\\Sarafanova_test_sidebar_ЛогоДП.png",
     "watermark_logo": "branding_assets\\Sarafanova_test_watermark_ЛогоДП.png",
-    "stealth_blocked": true,
+    "stealth_blocked": false,
     "expires_at": "",
-    "single_session_lock": true
+    "single_session_lock": true,
+    "contract_paid_active": true,
+    "active_session_token": "a9887f34ec0c7cd0e70215a3",
+    "active_session_ping": "2026-12-08T17:35:18"
   }
 }
