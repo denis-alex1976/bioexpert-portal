@@ -310,8 +310,8 @@ def render_superadmin_cabinet() -> None:
 
     if sa_sec == "👥 Пользователи и права":
         col_create, col_manage = st.columns([1, 1.5])
-
-    with col_create:
+    if sa_sec == "👥 Пользователи и права":
+      with col_create:
         with st.container(border=True):
             st.subheader("Создать учётную запись")
             new_login = st.text_input("Новый логин (латиницей)", key="sa_new_login").strip()
@@ -354,7 +354,8 @@ def render_superadmin_cabinet() -> None:
                     st.success(f"Создан `{new_login}`! Личный кабинет сформирован автоматически (рабочие модули откроются после оплаты/демо). Пароль: `{chosen_password}`")
                     st.session_state.pop("sa_gen_pass", None)
 
-    with col_manage:
+    if sa_sec == "👥 Пользователи и права":
+      with col_manage:
         with st.container(border=True):
             st.subheader("Настройка прав, логотипов, блокировки и пароля")
             target_uname = st.selectbox("Выберите учётную запись", list(users_db.keys()))
