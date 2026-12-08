@@ -3,7 +3,7 @@ import sqlite3
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import streamlit as st
 
 AUDIT_DB_PATH = Path("portal_audit.db")
@@ -189,6 +189,27 @@ def _get_conn() -> sqlite3.Connection:
             uploaded_at TEXT NOT NULL,
             file_path TEXT NOT NULL,
             detected_type TEXT DEFAULT ''
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS document_registry (
+            reg_id TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            org_name TEXT DEFAULT '',
+            unp TEXT DEFAULT '',
+            doc_type TEXT NOT NULL,
+            doc_num TEXT NOT NULL,
+            doc_date TEXT NOT NULL,
+            sent_at TEXT DEFAULT '',
+            sent_emails TEXT DEFAULT '',
+            edo_status TEXT DEFAULT 'Сформирован',
+            paper_status TEXT DEFAULT 'Не требуется',
+            copies_count INTEGER DEFAULT 2,
+            postal_track TEXT DEFAULT '',
+            file_path TEXT DEFAULT '',
+            notes TEXT DEFAULT ''
         )
         """
     )
@@ -803,3 +824,64 @@ def fetch_company_documents() -> List[Dict[str, Any]]:
         return [{"doc_id": r[0], "doc_category": r[1], "doc_title": r[2], "uploaded_at": r[3], "file_path": r[4], "detected_type": r[5]} for r in cur.fetchall()]
     finally:
         conn.close()
+
+
+def upsert_doc_registry(rec: Dict[str, Any]) -> str:
+    rid = rec.get("reg_id") or uuid.uuid4().hex[:12]
+    conn = _get_conn()
+    try:
+        conn.execute(
+            """
+            INSERT INTO document_registry
+            (reg_id, username, org_name, unp, doc_type, doc_num, doc_date, sent_at, sent_emails, edo_status, paper_status, copies_count, postal_track, file_path, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(reg_id) DO UPDATE SET
+                sent_at=excluded.sent_at, sent_emails=excluded.sent_emails, edo_status=excluded.edo_status,
+                paper_status=excluded.paper_status, copies_count=excluded.copies_count,
+                postal_track=excluded.postal_track, file_path=excluded.file_path, notes=excluded.notes
+            """,
+            (
+                rid, rec["username"], rec.get("org_name", ""), rec.get("unp", ""),
+                rec["doc_type"], rec["doc_num"], rec["doc_date"], rec.get("sent_at", ""),
+                rec.get("sent_emails", ""), rec.get("edo_status", "Сформирован"),
+                rec.get("paper_status", "Ожидается оригинал почтой"), int(rec.get("copies_count", 2)),
+                rec.get("postal_track", ""), rec.get("file_path", ""), rec.get("notes", ""),
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return rid
+
+
+def fetch_doc_registry(username: Optional[str] = None) -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        sql = "SELECT * FROM document_registry " + ("WHERE username = ? " if username else "") + "ORDER BY doc_date DESC"
+        cur = conn.execute(sql, (username,) if username else ())
+        return [
+            {
+                "reg_id": r[0], "username": r[1], "org_name": r[2], "unp": r[3],
+                "doc_type": r[4], "doc_num": r[5], "doc_date": r[6], "sent_at": r[7],
+                "sent_emails": r[8], "edo_status": r[9], "paper_status": r[10],
+                "copies_count": r[11], "postal_track": r[12], "file_path": r[13], "notes": r[14],
+            }
+            for r in cur.fetchall()
+        ]
+    finally:
+        conn.close()
+
+
+def has_signed_contract_for_invoice(username: str) -> Tuple[bool, str, str]:
+    """Проверяет ворота: есть ли подписанный скан договора (или разрешение руководителя на счёт без договора). Возвращает (можно_выставлять_счёт, дата_основания, причина)."""
+    docs = fetch_doc_registry(username)
+    signed_c = [d for d in docs if d["doc_type"] == "Договор" and "Подписан" in d["edo_status"]]
+    if signed_c:
+        return True, signed_c[0]["doc_date"], f"Подписан скан договора № {signed_c[0]['doc_num']} от {signed_c[0]['doc_date']}"
+    approved_no_c = [d for d in docs if d["doc_type"] == "Договор" and "Согласовано без договора" in d["edo_status"]]
+    if approved_no_c:
+        return True, approved_no_c[0]["doc_date"], f"Исключение согласовано руководителем ({approved_no_c[0]['notes']})"
+    sent_c = [d for d in docs if d["doc_type"] == "Договор"]
+    if sent_c:
+        return False, sent_c[0]["doc_date"], f"Счёт не может быть выставлен без подписанного договора. Договор № {sent_c[0]['doc_num']} отправлен {sent_c[0]['sent_at'] or sent_c[0]['doc_date']} на адрес: {sent_c[0]['sent_emails'] or 'не указан'}."
+    return False, "", "Счёт не может быть выставлен: Договор ещё не сформирован и не отправлен клиенту."

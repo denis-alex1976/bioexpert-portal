@@ -290,18 +290,25 @@ def render_user_badge_sidebar(current_user: Dict[str, Any]) -> None:
     st.sidebar.markdown("---")
 
 def render_superadmin_cabinet() -> None:
-    st.markdown("<div class='top-sticky-module-title'>⚙️ Кабинет Суперадмина: Доступ, Прейскурант, Договоры и CRM</div>", unsafe_allow_html=True)
     users_db = load_users_db()
     BRANDING_DIR.mkdir(exist_ok=True)
+    st.sidebar.markdown("### ⚙️ Разделы Суперадмина")
+    sa_sec = st.sidebar.radio(
+        "Выберите раздел управления:",
+        [
+            "👥 Пользователи и права",
+            "🏢 Реквизиты ООО и Архив",
+            "🏷️ Прейскурант № 1 и Скидки",
+            "🧾 Налоги, Расходы и Прибыль",
+            "⚖️ Договоры, Шлюз и Правки",
+            "📦 Пакеты, Почта и Реестр",
+            "📊 Журнал входов и аналитика",
+        ],
+        key="sa_sidebar_nav_sec",
+    )
+    st.markdown(f"<div class='top-sticky-module-title'>⚙️ Кабинет Суперадмина — {sa_sec}</div>", unsafe_allow_html=True)
 
-    sa_tab_users, sa_tab_price, sa_tab_docs, sa_tab_arch = st.tabs([
-        "👥 ПОЛЬЗОВАТЕЛИ И ПРАВА",
-        "🏷️ ПРЕЙСКУРАНТ, СКИДКИ И НАЛОГИ РБ",
-        "⚖️ ДОГОВОРЫ, ПРАВКИ И ЕЖЕМЕСЯЧНЫЕ ПАКЕТЫ",
-        "🗂️ АРХИВ ДОКУМЕНТОВ ООО И АНАЛИТИКА",
-    ])
-
-    with sa_tab_users:
+    if sa_sec == "👥 Пользователи и права":
         col_create, col_manage = st.columns([1, 1.5])
 
     with col_create:
@@ -454,8 +461,7 @@ def render_superadmin_cabinet() -> None:
                 st.success(f"Настройки для `{target_uname}` сохранены ({len(updated_feats)} из {len(ALL_FEATURE_KEYS)} активны).")
                 st.rerun()
 
-    with sa_tab_arch:
-      with st.container(border=True):
+    elif sa_sec == "📊 Журнал входов и аналитика":
         st.subheader("📊 Журнал входов и аналитика интереса пользователей (30 последних сессий)")
         from audit_logger import fetch_recent_sessions
         import pandas as pd
@@ -466,8 +472,6 @@ def render_superadmin_cabinet() -> None:
         else:
             df_log = pd.DataFrame(sessions_data)
             st.dataframe(df_log, use_container_width=True, hide_index=True)
-
-            # Сводная аналитика интереса по модулям
             mod_counts: Dict[str, int] = {}
             for row in sessions_data:
                 if row["Использованные модули"] != "—":
@@ -475,218 +479,337 @@ def render_superadmin_cabinet() -> None:
                         mod_counts[m] = mod_counts.get(m, 0) + 1
             if mod_counts:
                 st.markdown("**Рейтинг востребованности модулей (по последним 30 входам):**")
-                df_rank = pd.DataFrame(
-                    [{"Модуль платформы": k, "Количество сессий": v} for k, v in sorted(mod_counts.items(), key=lambda x: -x[1])]
-                )
-                st.dataframe(df_rank, use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame([{"Модуль платформы": k, "Количество сессий": v} for k, v in sorted(mod_counts.items(), key=lambda x: -x[1])]), use_container_width=True, hide_index=True)
 
-    with sa_tab_docs:
-      with st.container(border=True):
-        st.subheader("💼 Коммерческий CRM: Договора, бухгалтерия клиентов и заявки на модули")
-        from audit_logger import add_client_contract, fetch_client_contracts, fetch_module_requests, update_module_request_status
+    elif sa_sec == "🏢 Реквизиты ООО и Архив":
         import pandas as pd
+        from audit_logger import fetch_company_documents, save_company_document
+        from doc_workflow_engine import COMPANY_DOCS_DIR, detect_scanned_doc_category, load_executor_cfg, save_executor_cfg
+        ex_cfg = load_executor_cfg()
 
-        reqs = fetch_module_requests()
-        if reqs:
-            st.markdown("**📩 Заявки клиентов из Личного кабинета на подключение модулей и мостов:**")
-            st.dataframe(pd.DataFrame(reqs), use_container_width=True, hide_index=True)
-            rq1, rq2, rq3 = st.columns([2, 1.5, 1])
-            sel_rq_id = rq1.selectbox("Выберите заявку:", [r["req_id"] for r in reqs], format_func=lambda i: next(f"{x['created_at']} | {x['org_name']} — {x['requested_item']} [{x['status']}]" for x in reqs if x["req_id"] == i))
-            new_rq_st = rq2.selectbox("Новый статус заявки:", ["Новая заявка", "Выставлен счёт", "Подключено", "Отклонено"])
-            if rq3.button("Обновить статус", use_container_width=True):
-                update_module_request_status(sel_rq_id, new_rq_st)
-                st.rerun()
+        st.subheader("🏢 Карточка Исполнителя, полномочия подписанта и ответственное лицо")
+        ec1, ec2, ec3 = st.columns([2, 1, 1])
+        ex_cfg["org_name"] = ec1.text_input("Наименование Исполнителя *:", value=ex_cfg.get("org_name", ""))
+        ex_cfg["unp"] = ec2.text_input("УНП *:", value=ex_cfg.get("unp", ""))
+        ex_cfg["okpo"] = ec3.text_input("ОКПО (при наличии):", value=ex_cfg.get("okpo", ""))
 
-        with st.expander("➕ Зарегистрировать договор, акт или счёт в Личный кабинет клиента"):
-            dc1, dc2, dc3 = st.columns(3)
-            c_user = dc1.selectbox("Клиент (логин):", list(users_db.keys()), key="crm_c_user")
-            c_num = dc2.text_input("Номер договора / счёта:", placeholder="№ 14-БЭ/2026", key="crm_c_num")
-            c_unp = dc3.text_input("УНП клиента:", placeholder="190000000", key="crm_c_unp")
-            dc4, dc5, dc6 = st.columns(3)
-            c_date = dc4.text_input("Дата договора (ГГГГ-ММ-ДД):", value="2026-12-06", key="crm_c_date")
-            c_valid = dc5.text_input("Действует до (ГГГГ-ММ-ДД):", value="2027-12-06", key="crm_c_valid")
-            c_amt = dc6.number_input("Сумма договора (BYN):", 0.0, 200000.0, 1500.0, 50.0, key="crm_c_amt")
-            dc7, dc8 = st.columns(2)
-            c_tariff = dc7.text_input("Тариф / Модули:", value="МТФ Стандарт (ЗЦМ + Личный кабинет)", key="crm_c_tar")
-            c_paid = dc8.selectbox("Статус оплаты и актов:", ["Оплачен (Акт подписан)", "Оплачен (Ожидает акт)", "Выставлен счёт", "Демо-доступ 14 дн."], key="crm_c_paid")
-            c_act = st.text_input("Примечание бухгалтерии (номер акта, платёжки):", key="crm_c_act")
-            c_doc = st.file_uploader("Прикрепить скан договора / счёта / акта (PDF, DOCX, XLSX, PNG):", type=["pdf", "docx", "xlsx", "png", "jpg"], key="crm_c_doc")
-            if st.button("💾 Добавить договор в Личный кабинет клиента", type="primary"):
-                if c_num.strip():
-                    saved_doc_p = ""
-                    if c_doc is not None:
-                        BRANDING_DIR.mkdir(exist_ok=True)
-                        dest_doc = BRANDING_DIR / f"doc_{c_user}_{c_doc.name}"
-                        dest_doc.write_bytes(c_doc.read())
-                        saved_doc_p = str(dest_doc)
-                    add_client_contract(c_user, users_db[c_user].get("full_name", c_user), c_unp.strip(), c_num.strip(), c_date.strip(), c_valid.strip(), c_tariff.strip(), c_amt, c_paid, c_act.strip(), saved_doc_p)
-                    st.success(f"Договор {c_num} добавлен в Личный кабинет `{c_user}`!")
-                    st.rerun()
+        ec4, ec5 = st.columns([2.2, 1.3])
+        ex_cfg["legal_address"] = ec4.text_input("Юридический адрес *:", value=ex_cfg.get("legal_address", ""))
+        ex_cfg["phone_fax"] = ec5.text_input("Телефон / факс:", value=ex_cfg.get("phone_fax", ""))
 
-        all_contracts = fetch_client_contracts()
-        if all_contracts:
-            st.markdown("**📋 Реестр всех заключённых договоров платформы:**")
-            st.dataframe(pd.DataFrame(all_contracts).drop(columns=["contract_id", "doc_file_path"], errors="ignore"), use_container_width=True, hide_index=True)
+        ec6, ec7, ec8, ec9 = st.columns([1.4, 1.2, 1.4, 0.8])
+        ex_cfg["iban"] = ec6.text_input("Расчётный счёт (IBAN) *:", value=ex_cfg.get("iban", ""))
+        ex_cfg["bank_name"] = ec7.text_input("Наименование банка *:", value=ex_cfg.get("bank_name", ""))
+        ex_cfg["bank_address"] = ec8.text_input("Адрес банка *:", value=ex_cfg.get("bank_address", ""))
+        ex_cfg["bic"] = ec9.text_input("БИК *:", value=ex_cfg.get("bic", ""))
 
-    with sa_tab_price:
-      with st.container(border=True):
-        st.subheader("🏷️ Единый Прейскурант № 1, скидки и ручной налоговый калькулятор (РБ)")
-        from audit_logger import fetch_client_discounts, fetch_monthly_packages, fetch_price_list, save_client_discount, save_price_list_item
-        from doc_workflow_engine import DEFAULT_PRICES_BYN, calculate_client_tariff_breakdown, get_effective_price_list, load_executor_cfg, save_executor_cfg
+        sp1, sp2, sp3 = st.columns([1.1, 1.5, 1.4])
+        ex_cfg["signer_role"] = sp1.text_input("Должность подписанта:", value=ex_cfg.get("signer_role", "Директор"))
+        ex_cfg["director_name"] = sp2.text_input("ФИО подписанта (пусто = под заполнение):", value=ex_cfg.get("director_name", ""))
+        ex_cfg["director_basis"] = sp3.radio("Действует на основании:", ["Устава", "Доверенности"], index=1 if "доверенност" in str(ex_cfg.get("director_basis", "")).lower() else 0, horizontal=True)
+        if ex_cfg["director_basis"] == "Доверенности":
+            pd1, pd2 = st.columns(2)
+            ex_cfg["poa_num"] = pd1.text_input("Номер доверенности:", value=ex_cfg.get("poa_num", ""), placeholder="№ 13")
+            ex_cfg["poa_date"] = pd2.text_input("Дата доверенности:", value=ex_cfg.get("poa_date", ""), placeholder="06.10.2025")
+
+        ap1, ap2 = st.columns(2)
+        ex_cfg["approver_login"] = ap1.selectbox("Ответственное лицо для согласования договоров/скидок/счетов:", list(users_db.keys()), index=list(users_db.keys()).index(ex_cfg.get("approver_login", "superadmin")) if ex_cfg.get("approver_login") in users_db else 0)
+        ex_cfg["admin_email"] = ap2.text_input("Официальный e-mail Исполнителя:", value=ex_cfg.get("admin_email", ""))
+
+        if st.button("💾 Сохранить реквизиты и полномочия Исполнителя", type="primary", key="sa_save_ex_cfg"):
+            save_executor_cfg(ex_cfg)
+            st.success("✅ Реквизиты Исполнителя, адрес банка и основание полномочий сохранены!")
+            st.rerun()
+
+        st.markdown("---")
+        st.subheader("🗂️ Архив учредительных и разрешительных документов ООО")
+        up_exec_doc = st.file_uploader("Загрузить скан документа ООО (Устав, Свидетельство ЕГР, Уведомление УСН, Доверенность):", type=["pdf", "jpg", "jpeg", "png", "docx"], key="sa_up_exdoc")
+        if up_exec_doc is not None and st.button("💾 Распознать и сохранить в архив ООО", key="sa_save_exdoc"):
+            cat_dir, det_lbl = detect_scanned_doc_category(up_exec_doc.name)
+            dest_dir = COMPANY_DOCS_DIR / cat_dir
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            dest_f = dest_dir / up_exec_doc.name
+            dest_f.write_bytes(up_exec_doc.read())
+            save_company_document(cat_dir, up_exec_doc.name, str(dest_f), det_lbl)
+            st.success(f"✅ Документ распознан как «{det_lbl}» и сохранён в `{dest_f}`!")
+            st.rerun()
+        ex_docs = fetch_company_documents()
+        if ex_docs:
+            st.dataframe(pd.DataFrame(ex_docs).drop(columns=["doc_id"], errors="ignore"), use_container_width=True, hide_index=True)
+
+    elif sa_sec == "🏷️ Прейскурант № 1 и Скидки":
+        import pandas as pd
+        from datetime import datetime as _dt_pl
+        from audit_logger import add_crm_task, fetch_client_contracts, fetch_client_discounts, fetch_client_profile, fetch_price_list, save_client_discount, save_price_list_item, upsert_doc_registry
+        from doc_workflow_engine import CLIENT_ARCHIVES_DIR, COMPANY_DOCS_DIR, build_docx_bytes, build_pdf_bytes, get_effective_price_list, load_executor_cfg, render_add_agreement_text, render_pricelist_doc_text, save_executor_cfg
 
         ex_cfg = load_executor_cfg()
-        plist_cur = get_effective_price_list(fetch_price_list())
+        plist_cur = get_effective_price_list(fetch_price_list(), FEATURE_CATALOG)
+        st.subheader(f"🏷️ Прейскурант отпускных цен № {ex_cfg.get('pricelist_num', '1')} (действует с {ex_cfg.get('pricelist_approved_date') or 'не утверждён'})")
 
-        with st.expander("🏢 Реквизиты Исполнителя, система налогообложения и ручная настройка ставок (%)", expanded=False):
-            ec1, ec2, ec3 = st.columns([2, 1, 1.5])
-            ex_cfg["org_name"] = ec1.text_input("Наименование Исполнителя:", value=ex_cfg.get("org_name", ""))
-            ex_cfg["unp"] = ec2.text_input("УНП Исполнителя:", value=ex_cfg.get("unp", ""))
-            ex_cfg["director_name"] = ec3.text_input("Директор Исполнителя:", value=ex_cfg.get("director_name", ""))
-            ec4, ec5, ec6 = st.columns([2, 1.5, 1])
-            ex_cfg["legal_address"] = ec4.text_input("Юр. адрес Исполнителя:", value=ex_cfg.get("legal_address", ""))
-            ex_cfg["iban"] = ec5.text_input("IBAN Исполнителя:", value=ex_cfg.get("iban", ""))
-            ex_cfg["bic"] = ec6.text_input("БИК банка:", value=ex_cfg.get("bic", ""))
-            ex_cfg["bank_name"] = st.text_input("Банк Исполнителя:", value=ex_cfg.get("bank_name", ""))
+        pc_top1, pc_top2 = st.columns([1, 2])
+        ex_cfg["pricelist_num"] = pc_top1.text_input("Номер Прейскуранта:", value=ex_cfg.get("pricelist_num", "1"))
+        if pc_top2.button("✅ Согласовать и утвердить Прейскурант № 1 от текущей даты (сформировать Приложение № 1 .docx / .pdf)", type="primary", use_container_width=True):
+            today_str = _dt_pl.now().strftime("%d.%m.%Y")
+            ex_cfg["pricelist_approved_date"] = today_str
+            save_executor_cfg(ex_cfg)
+            pl_txt = render_pricelist_doc_text(ex_cfg, plist_cur)
+            pl_dir = COMPANY_DOCS_DIR / "02_Прейскуранты_и_Приказы"
+            pl_dir.mkdir(parents=True, exist_ok=True)
+            docx_p = pl_dir / f"Preiskurant_{ex_cfg['pricelist_num']}_{today_str}.docx"
+            pdf_p = pl_dir / f"Preiskurant_{ex_cfg['pricelist_num']}_{today_str}.pdf"
+            docx_p.write_bytes(build_docx_bytes(f"Прейскурант № {ex_cfg['pricelist_num']}", pl_txt))
+            pdf_p.write_bytes(build_pdf_bytes(f"Прейскурант № {ex_cfg['pricelist_num']}", pl_txt))
+            for u_k, u_v in users_db.items():
+                if u_v.get("role") != "superadmin":
+                    cp = fetch_client_profile(u_k)
+                    upsert_doc_registry({"username": u_k, "org_name": cp.get("org_name", u_k), "unp": cp.get("unp", ""), "doc_type": "Приложение № 1 (Прейскурант)", "doc_num": f"№ {ex_cfg['pricelist_num']}", "doc_date": today_str, "edo_status": "Утверждён и направлен клиенту", "paper_status": "Ожидает включения в почтовый пакет", "copies_count": 2, "file_path": str(pdf_p)})
+            st.success(f"✅ Прейскурант № {ex_cfg['pricelist_num']} от {today_str} утверждён в .docx и .pdf и разослан в Реестры всех клиентов!")
+            st.rerun()
 
-            tax_lbl = st.radio("Режим налогообложения Исполнителя:", ["УСН без НДС (упрощённая система)", "ОСН с НДС (общая система)"], index=0 if ex_cfg.get("tax_mode") == "USN_NO_VAT" else 1, horizontal=True)
-            ex_cfg["tax_mode"] = "USN_NO_VAT" if tax_lbl.startswith("УСН") else "OSN_VAT_20"
+        pl_txt_now = render_pricelist_doc_text(ex_cfg, plist_cur)
+        dl_p1, dl_p2 = st.columns(2)
+        dl_p1.download_button("📥 Скачать Прейскурант № 1 (Word .docx)", data=build_docx_bytes("Прейскурант № 1", pl_txt_now), file_name=f"Preiskurant_{ex_cfg.get('pricelist_num','1')}.docx", use_container_width=True)
+        dl_p2.download_button("📄 Скачать Прейскурант № 1 (PDF .pdf)", data=build_pdf_bytes("Прейскурант № 1", pl_txt_now), file_name=f"Preiskurant_{ex_cfg.get('pricelist_num','1')}.pdf", use_container_width=True)
 
-            st.markdown("**Ручная настройка процентных ставок налогов и взносов (%):**")
-            tx1, tx2, tx3, tx4, tx5 = st.columns(5)
-            ex_cfg["usn_rate_pct"] = tx1.number_input("Ставка УСН (%)", 0.0, 30.0, float(ex_cfg.get("usn_rate_pct", 6.0)), 0.5)
-            ex_cfg["vat_rate_pct"] = tx2.number_input("Ставка НДС (%)", 0.0, 30.0, float(ex_cfg.get("vat_rate_pct", 20.0)), 1.0)
-            ex_cfg["profit_tax_pct"] = tx3.number_input("Налог на прибыль (%)", 0.0, 35.0, float(ex_cfg.get("profit_tax_pct", 20.0)), 1.0)
-            ex_cfg["fszn_rate_pct"] = tx4.number_input("ФСЗН + страх. (%)", 0.0, 50.0, float(ex_cfg.get("fszn_rate_pct", 35.2)), 0.1)
-            ex_cfg["div_tax_pct"] = tx5.number_input("Налог дивиденды (%)", 0.0, 25.0, float(ex_cfg.get("div_tax_pct", 13.0)), 1.0)
-            ex_cfg["director_salary_byn"] = st.number_input("Плановый ФОТ директора/сотрудников в месяц (BYN):", 0.0, 50000.0, float(ex_cfg.get("director_salary_byn", 800.0)), 50.0)
-
-            if st.button("💾 Сохранить реквизиты и налоговые ставки", type="primary", key="sa_save_ex_cfg"):
-                save_executor_cfg(ex_cfg)
-                st.success("✅ Настройки Исполнителя и процентные ставки сохранены!")
+        for ik, imeta in plist_cur.items():
+            pc1, pc2, pc3 = st.columns([2.5, 1, 0.8])
+            pc1.markdown(f"**{imeta['title']}**")
+            new_p = pc2.number_input("База без НДС (BYN/мес)", 0.0, 10000.0, float(imeta["base_price_byn"]), 5.0, key=f"pl_p_{ik}")
+            if pc3.button("Сохранить", key=f"pl_btn_{ik}"):
+                save_price_list_item(ik, imeta["item_type"], imeta["title"], new_p)
                 st.rerun()
 
-        with st.expander("📋 Единый Прейскурант № 1 (базовые цены модулей и мостов без НДС)", expanded=False):
-            for ik, imeta in plist_cur.items():
-                pc1, pc2, pc3 = st.columns([2.5, 1, 0.8])
-                pc1.markdown(f"**{imeta['title']}**")
-                new_p = pc2.number_input("База без НДС (BYN/мес)", 0.0, 10000.0, float(imeta["base_price_byn"]), 5.0, key=f"pl_p_{ik}")
-                if pc3.button("Сохранить", key=f"pl_btn_{ik}"):
-                    save_price_list_item(ik, imeta["item_type"], imeta["title"], new_p)
-                    st.rerun()
+        st.markdown("---")
+        st.subheader("🎁 Согласование и утверждение скидки (автогенерация пакета документов)")
+        sd1, sd2, sd3 = st.columns([1.3, 1.7, 1])
+        d_user = sd1.selectbox("Клиент (или для всех):", ["__ALL__"] + [u for u in users_db if u != "superadmin"], format_func=lambda u: "🌟 Общая акция для всех" if u == "__ALL__" else u, key="sa_d_user")
+        d_item = sd2.selectbox("Модуль / Мост:", ["__ALL_ITEMS__"] + list(plist_cur.keys()), format_func=lambda k: "Все модули и мосты" if k == "__ALL_ITEMS__" else plist_cur[k]["title"], key="sa_d_item")
+        d_pct = sd3.number_input("Скидка (%):", 1.0, 90.0, 15.0, 1.0, key="sa_d_pct")
+        sd4, sd5, sd6 = st.columns(3)
+        d_from = sd4.text_input("Действует ОТ (ГГГГ-ММ-ДД):", value="2026-12-08", key="sa_d_from")
+        d_to = sd5.text_input("Действует ДО (ГГГГ-ММ-ДД):", value="2027-03-31", key="sa_d_to")
+        d_mode = sd6.selectbox("Документ-основание:", ["Дополнительное соглашение", "Счёт-протокол (акционный)"], key="sa_d_mode")
+        d_num = st.text_input("Номер Доп. соглашения / Приказа об акции:", value="ДС-1", key="sa_d_num")
+        if st.button("✅ Согласовать и утвердить скидку + сформировать пакет документов", type="primary", key="sa_d_save"):
+            today_iso = _dt_pl.now().strftime("%Y-%m-%d")
+            save_client_discount(d_user, d_item, d_pct, d_from.strip(), d_to.strip(), d_mode, d_num.strip())
+            targets = [u for u in users_db if u != "superadmin"] if d_user == "__ALL__" else [d_user]
+            item_lbl = "Все модули и мосты" if d_item == "__ALL_ITEMS__" else plist_cur[d_item]["title"]
+            disc_desc = f"Скидка {d_pct:.0f}% на «{item_lbl}» в период с {d_from} по {d_to} ({d_mode} № {d_num})."
+            for tu in targets:
+                cp = fetch_client_profile(tu)
+                c_list = fetch_client_contracts(tu)
+                c_num_ref = c_list[0]["contract_num"] if c_list else "основному Договору"
+                c_dt_ref = c_list[0]["contract_date"] if c_list else today_iso
+                agr_txt = render_add_agreement_text(d_num, today_iso, c_num_ref, c_dt_ref, ex_cfg, cp, disc_desc)
+                ad = CLIENT_ARCHIVES_DIR / tu / _dt_pl.now().strftime("%Y-%m")
+                ad.mkdir(parents=True, exist_ok=True)
+                p_pdf = ad / f"DopSoglashenie_{d_num}_{tu}.pdf"
+                p_doc = ad / f"DopSoglashenie_{d_num}_{tu}.docx"
+                p_pdf.write_bytes(build_pdf_bytes(f"Доп. соглашение № {d_num}", agr_txt))
+                p_doc.write_bytes(build_docx_bytes(f"Доп. соглашение № {d_num}", agr_txt))
+                upsert_doc_registry({"username": tu, "org_name": cp.get("org_name", tu), "unp": cp.get("unp", ""), "doc_type": d_mode, "doc_num": d_num, "doc_date": today_iso, "sent_at": today_iso, "sent_emails": cp.get("emails", ""), "edo_status": "Утверждено, ожидается скан от клиента", "paper_status": "Ожидается оригинал почтой", "copies_count": 2, "file_path": str(p_pdf), "notes": disc_desc})
+                add_crm_task(tu, cp.get("org_name", tu), today_iso, "Высокий", f"Получить скан и оригинал {d_mode} № {d_num}", disc_desc)
+            st.success(f"✅ Скидка утверждена! Автоматически сформированы .docx и .pdf для {len(targets)} контрагент(ов), записаны в Реестр и поставлены задачи!")
+            st.rerun()
 
-        with st.expander("🎁 Назначить скидку (Доп. соглашение или Счёт-протокол акционный)", expanded=False):
-            sd1, sd2, sd3 = st.columns([1.3, 1.7, 1])
-            d_user = sd1.selectbox("Клиент (или для всех):", ["__ALL__"] + list(users_db.keys()), format_func=lambda u: "🌟 Общая акция для всех" if u == "__ALL__" else u, key="sa_d_user")
-            d_item = sd2.selectbox("Модуль / Мост:", ["__ALL_ITEMS__"] + list(plist_cur.keys()), format_func=lambda k: "Все модули и мосты" if k == "__ALL_ITEMS__" else plist_cur[k]["title"], key="sa_d_item")
-            d_pct = sd3.number_input("Скидка (%):", 1.0, 90.0, 15.0, 1.0, key="sa_d_pct")
-            sd4, sd5, sd6 = st.columns(3)
-            d_from = sd4.text_input("Действует ОТ (ГГГГ-ММ-ДД):", value="2026-12-01", key="sa_d_from")
-            d_to = sd5.text_input("Действует ДО (ГГГГ-ММ-ДД):", value="2027-03-31", key="sa_d_to")
-            d_mode = sd6.selectbox("Документ-основание:", ["Доп. соглашение (основной)", "Счёт-протокол (временный/акция)"], key="sa_d_mode")
-            d_num = st.text_input("Номер Доп. соглашения / приказа об акции:", value="ДС-1", key="sa_d_num")
-            if st.button("✅ Активировать скидку", type="primary", key="sa_d_save"):
-                save_client_discount(d_user, d_item, d_pct, d_from.strip(), d_to.strip(), d_mode, d_num.strip())
-                st.success("Скидка активирована и автоматически применится при расчёте счетов и договоров!")
-                st.rerun()
+    elif sa_sec == "🧾 Налоги, Расходы и Прибыль":
+        import pandas as pd
+        from audit_logger import fetch_monthly_packages
+        from doc_workflow_engine import load_executor_cfg, save_executor_cfg
 
-        with st.expander("🧾 Калькулятор налогов, чистой прибыли и календарь выплат (РБ)", expanded=False):
-            all_pkgs = fetch_monthly_packages()
-            rev_fact = sum(float(p["invoice_amount"]) for p in all_pkgs if p["paid_confirmed"])
-            rev_sim = st.number_input("Выручка за месяц для расчёта (BYN, авто из оплат или вручную):", 0.0, 500000.0, max(rev_fact, 5000.0), 500.0, key="sa_tax_rev")
-            sal = float(ex_cfg.get("director_salary_byn", 800.0))
-            fszn_amt = round(sal * float(ex_cfg.get("fszn_rate_pct", 35.2)) / 100.0, 2)
-            usn_r = float(ex_cfg.get("usn_rate_pct", 6.0))
-            vat_r = float(ex_cfg.get("vat_rate_pct", 20.0))
-            prof_r = float(ex_cfg.get("profit_tax_pct", 20.0))
-            div_r = float(ex_cfg.get("div_tax_pct", 13.0))
+        ex_cfg = load_executor_cfg()
+        st.subheader("🧾 Детальный калькулятор затрат за месяц, налогов и чистой прибыли (РБ)")
+        all_pkgs = fetch_monthly_packages()
+        rev_fact = sum(float(p["invoice_amount"]) for p in all_pkgs if p["paid_confirmed"])
+        rev_sim = st.number_input("Плановая или фактическая выручка за месяц (BYN):", 0.0, 500000.0, max(rev_fact, 5000.0), 500.0, key="sa_tax_rev")
 
-            usn_tax = round(rev_sim * usn_r / 100.0, 2)
-            profit_before_div_usn = max(0.0, rev_sim - usn_tax - sal - fszn_amt)
-            net_hand_usn = round(profit_before_div_usn * (1.0 - div_r / 100.0) + sal * 0.86, 2)
+        st.markdown("**1. Постоянные ежемесячные расходы компании (BYN/мес):**")
+        ex1, ex2, ex3, ex4 = st.columns(4)
+        ex_cfg["rent_byn"] = ex1.number_input("Аренда офиса / юр. адреса", 0.0, 20000.0, float(ex_cfg.get("rent_byn", 350.0)), 10.0)
+        ex_cfg["utilities_byn"] = ex2.number_input("Коммуналка, связь, интернет", 0.0, 10000.0, float(ex_cfg.get("utilities_byn", 90.0)), 10.0)
+        ex_cfg["hosting_byn"] = ex3.number_input("Серверы / облачный хостинг РБ", 0.0, 10000.0, float(ex_cfg.get("hosting_byn", 65.0)), 10.0)
+        ex_cfg["accounting_byn"] = ex4.number_input("Бухгалтерское обслуживание", 0.0, 10000.0, float(ex_cfg.get("accounting_byn", 200.0)), 10.0)
+        ex5, ex6, ex7 = st.columns(3)
+        ex_cfg["bank_rko_byn"] = ex5.number_input("Банковское РКО и эквайринг", 0.0, 5000.0, float(ex_cfg.get("bank_rko_byn", 55.0)), 5.0)
+        ex_cfg["director_salary_byn"] = ex6.number_input("Начисленный ФОТ (з/п до налогов)", 0.0, 50000.0, float(ex_cfg.get("director_salary_byn", 800.0)), 50.0)
+        ex_cfg["other_exp_byn"] = ex7.number_input("Прочие расходы (канцтовары, почта)", 0.0, 10000.0, float(ex_cfg.get("other_exp_byn", 50.0)), 10.0)
 
-            vat_out = round(rev_sim * vat_r / (100.0 + vat_r), 2)
-            prof_tax = round(max(0.0, rev_sim - vat_out - sal - fszn_amt) * prof_r / 100.0, 2)
-            net_hand_osn = round(max(0.0, rev_sim - vat_out - sal - fszn_amt - prof_tax) * (1.0 - div_r / 100.0) + sal * 0.86, 2)
+        st.markdown("**2. Ручная настройка ставок налогов и взносов (%):**")
+        tx1, tx2, tx3, tx4, tx5 = st.columns(5)
+        ex_cfg["usn_rate_pct"] = tx1.number_input("УСН (%)", 0.0, 30.0, float(ex_cfg.get("usn_rate_pct", 6.0)), 0.5)
+        ex_cfg["vat_rate_pct"] = tx2.number_input("НДС (%)", 0.0, 30.0, float(ex_cfg.get("vat_rate_pct", 20.0)), 1.0)
+        ex_cfg["profit_tax_pct"] = tx3.number_input("Налог на прибыль (%)", 0.0, 35.0, float(ex_cfg.get("profit_tax_pct", 20.0)), 1.0)
+        ex_cfg["fszn_rate_pct"] = tx4.number_input("ФСЗН + Белгосстрах (%)", 0.0, 50.0, float(ex_cfg.get("fszn_rate_pct", 35.2)), 0.1)
+        ex_cfg["div_tax_pct"] = tx5.number_input("Налог на дивиденды (%)", 0.0, 25.0, float(ex_cfg.get("div_tax_pct", 13.0)), 1.0)
+        if st.button("💾 Сохранить ставки расходов и налогов", key="sa_save_tax_rates"):
+            save_executor_cfg(ex_cfg)
+            st.success("✅ Ставки расходов и налогов сохранены!")
 
-            tc1, tc2, tc3 = st.columns(3)
-            tc1.metric(f"Налог УСН ({usn_r:.1f}%)", f"{usn_tax:,.2f} BYN".replace(",", " "), f"ФСЗН+страх: {fszn_amt:.2f} BYN")
-            tc2.metric("Чистыми на руки (УСН без НДС)", f"{net_hand_usn:,.2f} BYN".replace(",", " "), "С учётом дивидендов и з/п")
-            tc3.metric(f"Чистыми на руки (ОСН с НДС {vat_r:.0f}%)", f"{net_hand_osn:,.2f} BYN".replace(",", " "), f"Разница: {net_hand_usn - net_hand_osn:+.2f} BYN")
+        sal = float(ex_cfg["director_salary_byn"])
+        fszn = round(sal * float(ex_cfg["fszn_rate_pct"]) / 100.0, 2)
+        opex = round(float(ex_cfg["rent_byn"]) + float(ex_cfg["utilities_byn"]) + float(ex_cfg["hosting_byn"]) + float(ex_cfg["accounting_byn"]) + float(ex_cfg["bank_rko_byn"]) + float(ex_cfg["other_exp_byn"]), 2)
+        tot_costs = round(opex + sal + fszn, 2)
 
-            st.info(
-                "📅 **Календарь обязательных налоговых сроков РБ:**\n"
-                "• **Ежемесячно (в день выплаты з/п):** уплата ФСЗН (34% + 1%) и подоходного налога (13%).\n"
-                "• **Ежеквартально (декларация до 20-го, уплата до 22-го числа):** за I кв. — до **22 апреля**, за II кв. — до **22 июля**, за III кв. — до **22 октября**, за IV кв. — до **22 января**.\n"
-                "• **Рекомендация по переходу на ОСН (с НДС):** пока годовая выручка ниже лимита НК РБ для УСН и клиенты (СПК/ОАО) не требуют входной НДС к вычету, **УСН без НДС экономит вам "
-                f"{max(0.0, net_hand_usn - net_hand_osn):.2f} BYN/мес**."
-            )
+        usn_tax = round(rev_sim * float(ex_cfg["usn_rate_pct"]) / 100.0, 2)
+        prof_usn = max(0.0, round(rev_sim - usn_tax - tot_costs, 2))
+        div_tax_usn = round(prof_usn * float(ex_cfg["div_tax_pct"]) / 100.0, 2)
+        hand_usn = round((prof_usn - div_tax_usn) + sal * 0.86, 2)
 
-    with sa_tab_docs:
-      with st.container(border=True):
-        with st.expander("⚖️ Согласование правок договоров клиентов (Принять / Встречная редакция / Отклонить)", expanded=True):
-            from audit_logger import add_contract_revision, fetch_contract_revisions, update_contract_revision
-            all_revs = fetch_contract_revisions()
-            pending_revs = [r for r in all_revs if "На согласовании" in r["status"]]
-            if not pending_revs:
-                st.info("Договоров с новыми правками от клиентов на согласовании нет.")
+        vat_r = float(ex_cfg["vat_rate_pct"])
+        vat_out = round(rev_sim * vat_r / (100.0 + vat_r), 2)
+        prof_base_osn = max(0.0, round(rev_sim - vat_out - tot_costs, 2))
+        prof_tax_osn = round(prof_base_osn * float(ex_cfg["profit_tax_pct"]) / 100.0, 2)
+        net_prof_osn = max(0.0, round(prof_base_osn - prof_tax_osn, 2))
+        div_tax_osn = round(net_prof_osn * float(ex_cfg["div_tax_pct"]) / 100.0, 2)
+        hand_osn = round((net_prof_osn - div_tax_osn) + sal * 0.86, 2)
+
+        st.markdown("**3. Пошаговая расшифровка формирования прибыли и налогов за месяц:**")
+        df_fin = pd.DataFrame([
+            {"Статья расчёта": "1. Поступившая выручка от клиентов (BYN)", "УСН без НДС": f"{rev_sim:.2f}", "ОСН с НДС": f"{rev_sim:.2f}"},
+            {"Статья расчёта": f"2. Исходящий НДС ({vat_r:.0f}% из выручки)", "УСН без НДС": "0.00 (освобождено)", "ОСН с НДС": f"−{vat_out:.2f}"},
+            {"Статья расчёта": "3. Хозрасходы (аренда, коммуналка, сервер, бухгалтер, РКО, прочее)", "УСН без НДС": f"−{opex:.2f}", "ОСН с НДС": f"−{opex:.2f}"},
+            {"Статья расчёта": f"4. ФОТ ({sal:.2f}) + взносы ФСЗН/страх ({fszn:.2f})", "УСН без НДС": f"−{sal + fszn:.2f}", "ОСН с НДС": f"−{sal + fszn:.2f}"},
+            {"Статья расчёта": f"5. Налог с выручки УСН ({ex_cfg['usn_rate_pct']:.1f}%) / Налог на прибыль ({ex_cfg['profit_tax_pct']:.0f}%)", "УСН без НДС": f"−{usn_tax:.2f}", "ОСН с НДС": f"−{prof_tax_osn:.2f}"},
+            {"Статья расчёта": "6. Чистая прибыль к распределению на дивиденды", "УСН без НДС": f"{prof_usn:.2f}", "ОСН с НДС": f"{net_prof_osn:.2f}"},
+            {"Статья расчёта": f"7. Подоходный налог с дивидендов ({ex_cfg['div_tax_pct']:.0f}%)", "УСН без НДС": f"−{div_tax_usn:.2f}", "ОСН с НДС": f"−{div_tax_osn:.2f}"},
+            {"Статья расчёта": "8. ИТОГО ЧИСТЫМИ НА РУКИ (дивиденды + чистая з/п 86%)", "УСН без НДС": f"{hand_usn:.2f} BYN", "ОСН с НДС": f"{hand_osn:.2f} BYN"},
+        ])
+        st.dataframe(df_fin, use_container_width=True, hide_index=True)
+
+        st.markdown(
+            "#### 📅 Календарь обязательных налоговых сроков РБ\n"
+            "• **Ежемесячно (не позднее дня выплаты заработной платы):** уплата обязательных страховых взносов в ФСЗН (34% за счёт организации + 1% из з/п сотрудника).\n"
+            "• **Ежемесячно (не позднее дня выплаты заработной платы):** перечисление в бюджет подоходного налога с физических лиц (13% с начисленной з/п).\n"
+            "• **Ежеквартально (не позднее 1-го числа месяца, следующего за отчётным кварталом):** уплата страховых взносов в Белгосстрах (0,1%–0,6% от ФОТ).\n"
+            "• **Ежеквартально (декларация до 20-го числа, уплата налога до 22-го числа):** расчёт и уплата налога при УСН (либо НДС и налога на прибыль при ОСН) — до **22 апреля**, **22 июля**, **22 октября** и **22 января**.\n"
+            "• **При распределении дивидендов (не позднее дня перечисления дивидендов учредителю):** удержание и уплата подоходного налога с дивидендов (13%)."
+        )
+        st.markdown("---")
+        st.markdown(
+            "*Расшифровка сокращений и аббревиатур:*  \n"
+            "*• **УСН** — упрощённая система налогообложения (глава 32 Налогового кодекса Республики Беларусь).*  \n"
+            "*• **ОСН** — общая система налогообложения (с уплатой НДС и налога на прибыль).*  \n"
+            "*• **НДС** — налог на добавленную стоимость.*  \n"
+            "*• **ФОТ** — фонд оплаты труда (начисленная заработная плата до удержания налогов).*  \n"
+            "*• **ФСЗН** — Фонд социальной защиты населения Министерства труда и социальной защиты Республики Беларусь.*  \n"
+            "*• **РКО** — расчётно-кассовое обслуживание в банке.*  \n"
+            "*• **BYN** — официальная денежная единица Республики Беларусь (белорусский рубль).*  \n"
+            "*• **УНП** — учётный номер плательщика.*  \n"
+            "*• **ОКПО** — Общегосударственный классификатор предприятий и организаций.*  \n"
+            "*• **IBAN** — международный номер банковского счёта.*  \n"
+            "*• **БИК** — банковский идентификационный код.*  \n"
+            "*• **ЭДО / ЭЦП** — электронный документооборот / электронная цифровая подпись.*"
+        )
+
+    elif sa_sec == "⚖️ Договоры, Шлюз и Правки":
+        import pandas as pd
+        from datetime import datetime as _dt_gw
+        from audit_logger import add_contract_revision, add_crm_task, fetch_client_profile, fetch_contract_revisions, fetch_doc_registry, has_signed_contract_for_invoice, update_contract_revision, upsert_doc_registry
+        from doc_workflow_engine import CLIENT_ARCHIVES_DIR, detect_scanned_doc_category
+
+        st.subheader("📥 Единый шлюз загрузки сканов и оригиналов (автораспределение и снятие блокеров)")
+        gw_u = st.selectbox("Контрагент (логин):", [u for u in users_db if u != "superadmin"] or list(users_db.keys()), key="sa_gw_u")
+        gw_file = st.file_uploader("Загрузите скан договора, акта, доп. соглашения, платёжки или квитанции Белпочты:", type=["pdf", "jpg", "jpeg", "png", "docx"], key="sa_gw_file")
+        gw_track = st.text_input("Номер документа / трек-код почтового отправления (при наличии):", key="sa_gw_track")
+        if gw_file is not None and st.button("🚀 Загрузить в шлюз и запустить автоматический процесс", type="primary", key="sa_gw_run"):
+            cat_d, det_lbl = detect_scanned_doc_category(gw_file.name)
+            cp = fetch_client_profile(gw_u)
+            today_iso = _dt_gw.now().strftime("%Y-%m-%d")
+            ad = CLIENT_ARCHIVES_DIR / gw_u / _dt_gw.now().strftime("%Y-%m")
+            ad.mkdir(parents=True, exist_ok=True)
+            sp = ad / f"{cat_d}_{gw_file.name}"
+            sp.write_bytes(gw_file.read())
+            if cat_d == "Договор":
+                upsert_doc_registry({"username": gw_u, "org_name": cp.get("org_name", gw_u), "unp": cp.get("unp", ""), "doc_type": "Договор", "doc_num": gw_track or f"БЭ-{today_iso}", "doc_date": today_iso, "edo_status": "Подписан скан (ЭДО)", "paper_status": "Ожидается оригинал почтой", "copies_count": 2, "file_path": str(sp), "notes": f"Скан загружен {today_iso} — открыто право выставления Счёта"})
+                add_crm_task(gw_u, cp.get("org_name", gw_u), today_iso, "Высокий", "Выставить Счёт на оплату (подписанный договор получен)", f"Файл: {sp.name}")
+            elif cat_d == "Оплата":
+                users_db[gw_u]["contract_paid_active"] = True
+                save_users_db(users_db)
+                upsert_doc_registry({"username": gw_u, "org_name": cp.get("org_name", gw_u), "unp": cp.get("unp", ""), "doc_type": "Платёжное поручение", "doc_num": gw_track or "ПП", "doc_date": today_iso, "edo_status": "Оплата подтверждена", "paper_status": "Не требуется", "copies_count": 1, "file_path": str(sp)})
+            elif cat_d == "Почта":
+                upsert_doc_registry({"username": gw_u, "org_name": cp.get("org_name", gw_u), "unp": cp.get("unp", ""), "doc_type": "Почтовая квитанция", "doc_num": gw_track or "Квитанция", "doc_date": today_iso, "edo_status": "Отправлено почтой", "paper_status": "Квитанция прикреплена", "copies_count": 1, "postal_track": gw_track, "file_path": str(sp)})
             else:
-                sel_rv_i = st.selectbox("Выберите договор с правками:", range(len(pending_revs)), format_func=lambda i: f"v{pending_revs[i]['version_num']} | Клиент: {pending_revs[i]['username']} | Договор № {pending_revs[i]['contract_num']}")
-                rv_obj = pending_revs[sel_rv_i]
-                st.warning(f"**Анализ рисков (юридических, бухгалтерских и финансовых):**\n\n{rv_obj['risk_comments']}")
-                st.markdown(rv_obj["diff_html"], unsafe_allow_html=True)
-                counter_txt = st.text_area("Комментарий или встречная редакция спорного пункта для клиента:", key=f"sa_cnt_{rv_obj['rev_id']}")
-                rc_b1, rc_b2, rc_b3 = st.columns(3)
-                if rc_b1.button("✅ Принять правки клиента", key=f"rv_ok_{rv_obj['rev_id']}", use_container_width=True):
-                    update_contract_revision(rv_obj["rev_id"], "Принято Исполнителем", counter_txt or "Правки согласованы.")
-                    st.rerun()
-                if rc_b2.button("✏️ Предложить встречную редакцию", key=f"rv_cnt_{rv_obj['rev_id']}", use_container_width=True):
-                    update_contract_revision(rv_obj["rev_id"], "Направлена встречная редакция", counter_txt)
-                    add_contract_revision(rv_obj["username"], rv_obj["contract_num"], rv_obj["version_num"] + 1, "Исполнитель (встречная редакция)", "На согласовании клиента", rv_obj["contract_text"], "", "", counter_txt)
-                    st.rerun()
-                if rc_b3.button("❌ Отклонить (вернуть наш шаблон)", key=f"rv_rej_{rv_obj['rev_id']}", use_container_width=True):
-                    update_contract_revision(rv_obj["rev_id"], "Отклонено (действует шаблон Исполнителя)", counter_txt or "Правки не приняты по финансово-бухгалтерским причинам.")
-                    st.rerun()
+                upsert_doc_registry({"username": gw_u, "org_name": cp.get("org_name", gw_u), "unp": cp.get("unp", ""), "doc_type": det_lbl, "doc_num": gw_track or gw_file.name, "doc_date": today_iso, "edo_status": "Подписан скан (ЭДО)", "paper_status": "Оригинал получен", "copies_count": 2, "file_path": str(sp)})
+            st.success(f"✅ Шлюз распознал документ как «{det_lbl}», сохранил в архив и обновил Реестр!")
+            st.rerun()
 
-        with st.expander("📦 Ежемесячное закрытие пакетов (Счёт + Акт + Отчёт) и светофор недосдач", expanded=False):
-            from audit_logger import fetch_client_profile, upsert_monthly_package
-            from doc_workflow_engine import CLIENT_ARCHIVES_DIR, build_invoice_and_act_html
-            pk_c1, pk_c2, pk_c3 = st.columns(3)
-            pk_user = pk_c1.selectbox("Клиент для закрытия месяца:", [u for u in users_db if u != "superadmin"] or list(users_db.keys()), key="sa_pk_u")
-            pk_ym = pk_c2.text_input("Период (ГГГГ-ММ):", value="2026-12", key="sa_pk_ym")
-            pk_paid = pk_c3.checkbox("Оплата поступила на р/с", value=True, key="sa_pk_paid")
-            if st.button("🚀 Сформировать пакет месяца (Счёт-протокол + Акт) в архив клиента", type="primary", key="sa_pk_gen"):
-                c_prof = fetch_client_profile(pk_user)
-                u_f = users_db[pk_user].get("features", [])
-                t_c = calculate_client_tariff_breakdown(u_f, FEATURE_CATALOG, plist_cur, fetch_client_discounts(pk_user), ex_cfg.get("tax_mode", "USN_NO_VAT"))
-                inv_n, act_n, c_n = f"СЧ-{pk_user.upper()}-{pk_ym}", f"АКТ-{pk_user.upper()}-{pk_ym}", f"{pk_user.upper()}-2026"
-                arch_d = CLIENT_ARCHIVES_DIR / pk_user / pk_ym
-                arch_d.mkdir(parents=True, exist_ok=True)
-                inv_p, act_p = arch_d / f"Schet_{pk_ym}.html", arch_d / f"Akt_{pk_ym}.html"
-                inv_p.write_text(build_invoice_and_act_html("INVOICE", inv_n, f"{pk_ym}-05", pk_ym, c_n, ex_cfg, c_prof, t_c), encoding="utf-8")
-                act_p.write_text(build_invoice_and_act_html("ACT", act_n, f"{pk_ym}-28", pk_ym, c_n, ex_cfg, c_prof, t_c), encoding="utf-8")
-                upsert_monthly_package({"username": pk_user, "period_ym": pk_ym, "contract_num": c_n, "invoice_num": inv_n, "invoice_amount": t_c["total_payable"], "paid_confirmed": 1 if pk_paid else 0, "act_num": act_n, "invoice_file_path": str(inv_p), "act_file_path": str(act_p)})
-                st.success(f"✅ Пакет за {pk_ym} ({t_c['total_payable']:.2f} BYN) сформирован и размещён в архиве клиента!")
+        st.markdown("---")
+        st.subheader("⚡ Исключение для руководителя: Счёт без подписанного договора")
+        ex_u = st.selectbox("Контрагент для предварительного счёта:", [u for u in users_db if u != "superadmin"] or list(users_db.keys()), key="sa_ex_u")
+        ok_inv, dt_inv, msg_inv = has_signed_contract_for_invoice(ex_u)
+        st.info(f"**Статус ворот для `{ex_u}`:** {msg_inv}")
+        if not ok_inv:
+            ex_reason = st.text_input("Причина выставления счёта без договора (согласование руководителя):", placeholder="Согласовано директором (оплата по счёту-протоколу)", key="sa_ex_rsn")
+            if st.button("⚡ Разрешить выставление Счёта без договора (согласование руководителя)", key="sa_ex_btn") and ex_reason.strip():
+                cp = fetch_client_profile(ex_u)
+                t_iso = _dt_gw.now().strftime("%Y-%m-%d")
+                upsert_doc_registry({"username": ex_u, "org_name": cp.get("org_name", ex_u), "unp": cp.get("unp", ""), "doc_type": "Договор", "doc_num": "БЕЗ-ДОГОВОРА", "doc_date": t_iso, "edo_status": "Согласовано без договора руководителем", "paper_status": "По счёту-протоколу", "copies_count": 1, "notes": ex_reason.strip()})
+                st.success("✅ Разрешение зафиксировано в Реестре! Теперь можно сформировать Счёт.")
                 st.rerun()
 
-            all_p = fetch_monthly_packages()
-            if all_p:
-                st.dataframe(pd.DataFrame([{"Клиент": p["username"], "Период": p["period_ym"], "Сумма": f"{p['invoice_amount']:.2f} BYN", "Оплата": "✅" if p["paid_confirmed"] else "❌ Нет", "Скан Акта": "✅" if p["act_signed_scan_path"] else "❌ Нет", "Бумажные": "📨 Запрос" if p["paper_requested"] else "ЭДО"} for p in all_p]), use_container_width=True, hide_index=True)
+        st.markdown("---")
+        st.subheader("⚖️ Согласование правок договоров клиентов")
+        all_revs = fetch_contract_revisions()
+        pending_revs = [r for r in all_revs if "На согласовании" in r["status"]]
+        if not pending_revs:
+            st.info("Договоров с новыми правками от клиентов на согласовании нет.")
+        else:
+            sel_rv_i = st.selectbox("Договор с правками:", range(len(pending_revs)), format_func=lambda i: f"v{pending_revs[i]['version_num']} | {pending_revs[i]['username']} | № {pending_revs[i]['contract_num']}")
+            rv_obj = pending_revs[sel_rv_i]
+            st.warning(rv_obj["risk_comments"])
+            st.markdown(rv_obj["diff_html"], unsafe_allow_html=True)
+            c_rep = st.text_area("Комментарий / встречная редакция:", key=f"sa_cnt_{rv_obj['rev_id']}")
+            b1, b2, b3 = st.columns(3)
+            if b1.button("✅ Принять правки", key=f"rv_ok_{rv_obj['rev_id']}", use_container_width=True): update_contract_revision(rv_obj["rev_id"], "Принято Исполнителем", c_rep or "Согласовано."); st.rerun()
+            if b2.button("✏️ Встречная редакция", key=f"rv_cnt_{rv_obj['rev_id']}", use_container_width=True): update_contract_revision(rv_obj["rev_id"], "Направлена встречная редакция", c_rep); add_contract_revision(rv_obj["username"], rv_obj["contract_num"], rv_obj["version_num"] + 1, "Исполнитель", "На согласовании клиента", rv_obj["contract_text"], "", "", c_rep); st.rerun()
+            if b3.button("❌ Отклонить", key=f"rv_rej_{rv_obj['rev_id']}", use_container_width=True): update_contract_revision(rv_obj["rev_id"], "Отклонено", c_rep or "Отклонено."); st.rerun()
 
-    with sa_tab_arch:
-      with st.container(border=True):
-        with st.expander("🗂️ Архив документов Исполнителя (Устав, УСН, Прейскурант с автоопределением)", expanded=True):
-            from audit_logger import fetch_company_documents, save_company_document
-            from doc_workflow_engine import COMPANY_DOCS_DIR, detect_scanned_doc_category
-            up_exec_doc = st.file_uploader("Загрузить скан документа ООО (Устав, Свидетельство ЕГР, УСН, Прейскурант):", type=["pdf", "jpg", "jpeg", "png", "docx"], key="sa_up_exdoc")
-            if up_exec_doc is not None and st.button("💾 Распознать и сохранить в архив ООО", key="sa_save_exdoc"):
-                cat_dir, det_lbl = detect_scanned_doc_category(up_exec_doc.name)
-                dest_dir = COMPANY_DOCS_DIR / cat_dir
-                dest_dir.mkdir(parents=True, exist_ok=True)
-                dest_f = dest_dir / up_exec_doc.name
-                dest_f.write_bytes(up_exec_doc.read())
-                save_company_document(cat_dir, up_exec_doc.name, str(dest_f), det_lbl)
-                st.success(f"✅ Документ распознан как «{det_lbl}» и сохранён в `{dest_f}`!")
-                st.rerun()
-            ex_docs = fetch_company_documents()
-            if ex_docs:
-                st.dataframe(pd.DataFrame(ex_docs).drop(columns=["doc_id"], errors="ignore"), use_container_width=True, hide_index=True)
+    elif sa_sec == "📦 Пакеты, Почта и Реестр":
+        import pandas as pd
+        from datetime import datetime as _dt_pk
+        from audit_logger import fetch_client_discounts, fetch_client_profile, fetch_doc_registry, fetch_monthly_packages, fetch_price_list, has_signed_contract_for_invoice, upsert_doc_registry, upsert_monthly_package
+        from doc_workflow_engine import CLIENT_ARCHIVES_DIR, build_docx_bytes, build_invoice_and_act_html, build_pdf_bytes, calculate_client_tariff_breakdown, get_effective_price_list, load_executor_cfg
+
+        ex_cfg = load_executor_cfg()
+        plist_cur = get_effective_price_list(fetch_price_list(), FEATURE_CATALOG)
+        st.subheader("📦 Формирование Счёта / Акта (с проверкой ворот подписанного договора)")
+        pk_c1, pk_c2, pk_c3 = st.columns(3)
+        pk_user = pk_c1.selectbox("Клиент:", [u for u in users_db if u != "superadmin"] or list(users_db.keys()), key="sa_pk_u")
+        pk_ym = pk_c2.text_input("Период (ГГГГ-ММ):", value="2026-12", key="sa_pk_ym")
+        pk_paid = pk_c3.checkbox("Оплата поступила", value=False, key="sa_pk_paid")
+        ok_gate, gate_dt, gate_msg = has_signed_contract_for_invoice(pk_user)
+        if not ok_gate:
+            st.error(f"⛔ **Блокировка выставления Счёта:** {gate_msg}")
+        elif st.button("🚀 Сформировать Счёт и Акт (.docx + .pdf + печать) и записать в Реестр", type="primary", key="sa_pk_gen"):
+            cp = fetch_client_profile(pk_user)
+            t_c = calculate_client_tariff_breakdown(users_db[pk_user].get("features", []), FEATURE_CATALOG, plist_cur, fetch_client_discounts(pk_user), ex_cfg.get("tax_mode", "USN_NO_VAT"))
+            t_iso = _dt_pk.now().strftime("%Y-%m-%d")
+            inv_n, act_n, c_n = f"СЧ-{pk_user.upper()}-{pk_ym}", f"АКТ-{pk_user.upper()}-{pk_ym}", f"БЭ-{_dt_pk.now().year}/{cp.get('unp') or pk_user.upper()}-001"
+            ad = CLIENT_ARCHIVES_DIR / pk_user / pk_ym
+            ad.mkdir(parents=True, exist_ok=True)
+            inv_h, inv_t = build_invoice_and_act_html("INVOICE", inv_n, t_iso, pk_ym, c_n, ex_cfg, cp, t_c)
+            act_h, act_t = build_invoice_and_act_html("ACT", act_n, t_iso, pk_ym, c_n, ex_cfg, cp, t_c)
+            (ad / f"Schet_{pk_ym}.html").write_text(inv_h, encoding="utf-8")
+            (ad / f"Schet_{pk_ym}.docx").write_bytes(build_docx_bytes(f"Счёт № {inv_n}", inv_t))
+            inv_pdf = ad / f"Schet_{pk_ym}.pdf"; inv_pdf.write_bytes(build_pdf_bytes(f"Счёт № {inv_n}", inv_t))
+            (ad / f"Akt_{pk_ym}.html").write_text(act_h, encoding="utf-8")
+            (ad / f"Akt_{pk_ym}.docx").write_bytes(build_docx_bytes(f"Акт № {act_n}", act_t))
+            act_pdf = ad / f"Akt_{pk_ym}.pdf"; act_pdf.write_bytes(build_pdf_bytes(f"Акт № {act_n}", act_t))
+            upsert_monthly_package({"username": pk_user, "period_ym": pk_ym, "contract_num": c_n, "invoice_num": inv_n, "invoice_amount": t_c["total_payable"], "paid_confirmed": 1 if pk_paid else 0, "act_num": act_n, "invoice_file_path": str(inv_pdf), "act_file_path": str(act_pdf)})
+            upsert_doc_registry({"username": pk_user, "org_name": cp.get("org_name", pk_user), "unp": cp.get("unp", ""), "doc_type": "Счёт на оплату", "doc_num": inv_n, "doc_date": t_iso, "sent_at": t_iso, "sent_emails": cp.get("emails", ""), "edo_status": "Оплачен" if pk_paid else "Отправлен, ожидает оплаты", "paper_status": "1 экз. для печати", "copies_count": 1, "file_path": str(inv_pdf)})
+            upsert_doc_registry({"username": pk_user, "org_name": cp.get("org_name", pk_user), "unp": cp.get("unp", ""), "doc_type": "Акт сдачи-приёмки", "doc_num": act_n, "doc_date": t_iso, "sent_at": t_iso, "sent_emails": cp.get("emails", ""), "edo_status": "Направлен клиенту", "paper_status": "2 экз. для печати / Ожидается возврат оригинала", "copies_count": 2, "file_path": str(act_pdf)})
+            st.success(f"✅ Пакет за {pk_ym} сформирован в .docx, .pdf и HTML и внесён в Единый Реестр!")
+            st.rerun()
+
+        st.markdown("---")
+        st.subheader("📑 Единый Реестр всех документов и светофор контроля оригиналов")
+        reg_all = fetch_doc_registry()
+        if not reg_all:
+            st.info("Реестр документов пока пуст.")
+        else:
+            missing_origs = [r for r in reg_all if "Ожидается" in r["paper_status"] or "ожидается" in r["edo_status"]]
+            if missing_origs:
+                st.warning(f"🔔 **Сигнал контроля:** не закрыто электронных сканов или бумажных оригиналов: **{len(missing_origs)} док.**")
+            st.dataframe(pd.DataFrame([{"Клиент": r["org_name"] or r["username"], "УНП": r["unp"], "Документ": r["doc_type"], "№": r["doc_num"], "Дата": r["doc_date"], "ЭДО (скан)": r["edo_status"], "Бумажный оригинал": r["paper_status"], "Экз.": r["copies_count"], "Трек почты": r["postal_track"] or "—"} for r in reg_all]), use_container_width=True, hide_index=True)

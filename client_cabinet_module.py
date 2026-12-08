@@ -15,12 +15,15 @@ from audit_logger import (
     fetch_client_reports,
     fetch_contract_revisions,
     fetch_crm_tasks,
+    fetch_doc_registry,
     fetch_monthly_packages,
     fetch_org_usernames,
     fetch_price_list,
     fetch_user_sessions,
     generate_next_contract_code,
+    has_signed_contract_for_invoice,
     upsert_client_profile,
+    upsert_doc_registry,
     upsert_monthly_package,
 )
 from auth_rbac import FEATURE_CATALOG, DEFAULT_ROLE_FEATURES, generate_password, has_access, hash_password, load_users_db, save_users_db
@@ -28,6 +31,7 @@ from doc_workflow_engine import (
     CLIENT_ARCHIVES_DIR,
     analyze_contract_redline,
     build_docx_bytes,
+    build_pdf_bytes,
     calculate_client_tariff_breakdown,
     extract_text_from_uploaded_doc,
     get_effective_price_list,
@@ -80,8 +84,16 @@ def render_client_cabinet_module() -> None:
     active_mods_cnt = sum(1 for k in FEATURE_CATALOG if k.startswith("mod_") and has_access(k))
     unclosed_pkgs = [p for p in packages if not p["paid_confirmed"] or not p["act_signed_scan_path"]]
 
+    ok_inv_gate, _, gate_hint = has_signed_contract_for_invoice(uname)
     if not user.get("contract_paid_active", False) and user.get("role") != "superadmin":
-        st.warning("🔒 **Режим оформления договора и оплаты:** доступ к рабочим модулям и 2 дополнительным аккаунтам специалистов откроется после подписания Договора и поступления оплаты.")
+        step_msg = (
+            "1️⃣ Заполните реквизиты и контактных лиц во вкладке «✍️ Договор и реквизиты»."
+            if not unp_cur else (
+                f"2️⃣ {gate_hint} (после получения скана/оплаты откроются рабочие модули и 2 доп. аккаунта)."
+                if not ok_inv_gate else "3️⃣ Основание для счёта подтверждено — ожидается поступление оплаты по счёту."
+            )
+        )
+        st.info(f"🧭 **Текущий этап оформления:** {step_msg}")
 
     with st.expander("⚙️ Настроить витрину KPI-плиток для руководителя (1, 2 или 3 ряда по 5 плиток)", expanded=False):
         chosen_kpis = st.multiselect(
@@ -135,19 +147,27 @@ def render_client_cabinet_module() -> None:
             p_unp = rc2.text_input("УНП (9 цифр) *:", value=prof.get("unp", ""), key="lk_p_unp")
             p_dir = rc3.text_input("ФИО руководителя полностью *:", value=prof.get("director_name", ""), key="lk_p_dir")
 
-            rc4, rc5, rc6 = st.columns([2, 1.5, 1])
+            rc4, rc5, rc6 = st.columns([2, 1, 1])
             p_addr = rc4.text_input("Юридический адрес *:", value=prof.get("legal_address", ""), key="lk_p_addr")
-            p_iban = rc5.text_input("Расчётный счёт (IBAN) *:", value=prof.get("iban", ""), key="lk_p_iban")
-            p_bic = rc6.text_input("БИК банка *:", value=prof.get("bic", ""), key="lk_p_bic")
+            p_okpo = rc5.text_input("ОКПО (при наличии):", value=prof.get("okpo", ""), key="lk_p_okpo")
+            p_phone = rc6.text_input("Телефон / факс *:", value=prof.get("phone_fax", ""), key="lk_p_phone")
 
-            rc7, rc8 = st.columns([1.4, 1.6])
-            p_bank = rc7.text_input("Наименование банка *:", value=prof.get("bank_name", ""), key="lk_p_bank")
+            bk1, bk2, bk3, bk4 = st.columns([1.4, 1.2, 1.4, 0.8])
+            p_iban = bk1.text_input("Основной р/с (IBAN) *:", value=prof.get("iban", ""), key="lk_p_iban")
+            p_bank = bk2.text_input("Наименование банка *:", value=prof.get("bank_name", ""), key="lk_p_bank")
+            p_bank_addr = bk3.text_input("Адрес банка *:", value=prof.get("bank_address", ""), key="lk_p_bank_addr")
+            p_bic = bk4.text_input("БИК *:", value=prof.get("bic", ""), key="lk_p_bic")
+            p_iban2 = st.text_input("Дополнительный расчётный счёт (при наличии):", value=prof.get("iban_2", ""), key="lk_p_iban2")
+
+            rc7, rc8 = st.columns([1.2, 1.8])
+            p_srole = rc7.text_input("Должность подписанта *:", value=prof.get("signer_role", "Председатель / Директор"), key="lk_p_srole")
             basis_cur = str(prof.get("director_basis", "Устава"))
             basis_type = rc8.radio("Действует на основании *:", ["Устава", "Доверенности"], index=1 if "доверенност" in basis_cur.lower() else 0, horizontal=True, key="lk_basis_type")
+            poa_num = poa_date = ""
             if basis_type == "Доверенности":
                 bd1, bd2 = st.columns(2)
-                poa_num = bd1.text_input("Номер доверенности *:", value="", placeholder="№ 14", key="lk_poa_num")
-                poa_date = bd2.text_input("Дата доверенности *:", value="2026-01-10", key="lk_poa_date")
+                poa_num = bd1.text_input("Номер доверенности *:", value=prof.get("poa_num", ""), placeholder="№ 14", key="lk_poa_num")
+                poa_date = bd2.text_input("Дата доверенности *:", value=prof.get("poa_date", "10.01.2026"), key="lk_poa_date")
                 p_basis = f"Доверенности {poa_num.strip()} от {poa_date.strip()}"
             else:
                 p_basis = "Устава"
@@ -155,34 +175,21 @@ def render_client_cabinet_module() -> None:
             p_emails = st.text_input("E-mail адреса для рассылки счетов, актов и отчётов (через запятую) *:", value=prof.get("emails", ""), placeholder="buh@farm.by, direktor@farm.by", key="lk_p_emails")
 
             st.markdown("**👥 Контактные лица организации и сотрудники с аккаунтами (обязательны все 4 поля в каждой строке):**")
-            c_rows = list(prof.get("contacts_list") or [])
-            if not c_rows:
-                c_rows = [{"fio": p_dir or "", "role": "Руководитель / Ответственный", "phone": "", "email": ""}]
-            df_contacts_in = pd.DataFrame(c_rows).rename(columns={"fio": "ФИО полностью *", "role": "Должность *", "phone": "Телефон *", "email": "E-mail *"})
-            edited_contacts = st.data_editor(df_contacts_in, num_rows="dynamic", use_container_width=True, key="lk_contacts_editor")
+            c_rows = list(prof.get("contacts_list") or [{"fio": p_dir or "", "role": "Руководитель / Ответственный", "phone": p_phone, "email": ""}])
+            edited_contacts = st.data_editor(pd.DataFrame(c_rows).rename(columns={"fio": "ФИО полностью *", "role": "Должность *", "phone": "Телефон *", "email": "E-mail *"}), num_rows="dynamic", use_container_width=True, key="lk_contacts_editor")
 
             if st.button("💾 Проверить и сохранить реквизиты и контактных лиц", type="primary", key="lk_save_prof"):
-                req_fields = [p_org, p_unp, p_dir, p_addr, p_iban, p_bic, p_bank, p_emails]
-                clean_contacts = []
-                contacts_ok = True
+                req_fields = [p_org, p_unp, p_dir, p_addr, p_phone, p_iban, p_bank, p_bank_addr, p_bic, p_srole, p_emails]
+                clean_contacts, contacts_ok = [], True
                 for _, row in edited_contacts.iterrows():
-                    f_v = str(row.get("ФИО полностью *", "")).strip()
-                    r_v = str(row.get("Должность *", "")).strip()
-                    ph_v = str(row.get("Телефон *", "")).strip()
-                    em_v = str(row.get("E-mail *", "")).strip()
+                    f_v, r_v, ph_v, em_v = [str(row.get(k, "")).strip() for k in ("ФИО полностью *", "Должность *", "Телефон *", "E-mail *")]
                     if any([f_v, r_v, ph_v, em_v]):
-                        if not all([f_v, r_v, ph_v, em_v]):
-                            contacts_ok = False
+                        if not all([f_v, r_v, ph_v, em_v]): contacts_ok = False
                         clean_contacts.append({"fio": f_v, "role": r_v, "phone": ph_v, "email": em_v})
                 if not all(str(x).strip() for x in req_fields) or not clean_contacts or not contacts_ok or (basis_type == "Доверенности" and not poa_num.strip()):
-                    st.error("⚠️ Заполните ВСЕ обязательные поля реквизитов, доверенности и все 4 колонки по каждому контактному лицу!")
+                    st.error("⚠️ Заполните ВСЕ обязательные поля реквизитов, адрес банка, доверенность и все 4 колонки по каждому контактному лицу!")
                 else:
-                    prof.update({
-                        "org_name": p_org.strip(), "unp": p_unp.strip(), "director_name": p_dir.strip(),
-                        "legal_address": p_addr.strip(), "iban": p_iban.strip(), "bic": p_bic.strip(),
-                        "bank_name": p_bank.strip(), "director_basis": p_basis, "emails": p_emails.strip(),
-                        "contacts_list": clean_contacts,
-                    })
+                    prof.update({"org_name": p_org.strip(), "unp": p_unp.strip(), "okpo": p_okpo.strip(), "phone_fax": p_phone.strip(), "director_name": p_dir.strip(), "signer_role": p_srole.strip(), "legal_address": p_addr.strip(), "iban": p_iban.strip(), "iban_2": p_iban2.strip(), "bank_name": p_bank.strip(), "bank_address": p_bank_addr.strip(), "bic": p_bic.strip(), "director_basis": p_basis, "poa_num": poa_num.strip(), "poa_date": poa_date.strip(), "emails": p_emails.strip(), "contacts_list": clean_contacts})
                     upsert_client_profile(uname, prof)
                     st.success("✅ Все реквизиты и контакты сохранены и объединены по УНП организации!")
                     st.rerun()
@@ -225,27 +232,33 @@ def render_client_cabinet_module() -> None:
                         upsert_client_profile(sub_log, prof)
                         st.success(f"✅ Создан аккаунт `{sub_log}` для **{sub_fio}**! Пароль для входа: `{new_p}`")
 
-        st.markdown("#### 📄 3. Шаблон договора РБ (общий, с привязкой к Прейскуранту № 1 и автопролонгацией)")
-        plist = get_effective_price_list(fetch_price_list())
-        discs = fetch_client_discounts(uname)
-        t_calc = calculate_client_tariff_breakdown(user.get("features", []), FEATURE_CATALOG, plist, discs, exec_cfg.get("tax_mode", "USN_NO_VAT"))
+        st.markdown("#### 📄 3. Шаблон договора РБ (рамочный, с отсылкой на Прейскурант № 1 и автопролонгацией)")
         c_kind = st.radio("Вид договора:", ["Годовой (с автопролонгацией)", "Разовый"], horizontal=True, key="lk_ckind")
         c_num_str = contracts[0]["contract_num"] if contracts else generate_next_contract_code(unp_cur, uname)
         c_date_str = contracts[0]["contract_date"] if contracts else datetime.now().strftime("%Y-%m-%d")
         c_valid_str = (contracts[0]["valid_until"] if contracts else user.get("expires_at")) or f"{datetime.now().year + 1}-12-31"
 
-        base_contract_txt = render_contract_template_text(c_num_str, c_date_str, "Годовой" if "Годовой" in c_kind else "Разовый", c_valid_str, exec_cfg, prof, t_calc)
-        blank_contract_txt = render_contract_template_text("БЭ-2026/______-___", "«___» _________ 2026 г.", "Годовой", "31.12.2027", exec_cfg, {}, t_calc)
+        base_contract_txt = render_contract_template_text(c_num_str, c_date_str, "Годовой" if "Годовой" in c_kind else "Разовый", c_valid_str, exec_cfg, prof)
+        blank_contract_txt = render_contract_template_text("БЭ-2026/000000000-001", "«___» _________ 2026 г.", "Годовой", "31.12.2027", exec_cfg, {})
 
         with st.expander("👁️ Посмотреть текст шаблона договора прямо на экране", expanded=False):
             view_mode = st.radio("Режим просмотра:", ["Заполненный по вашим реквизитам", "Пустой эталонный бланк для ознакомления"], horizontal=True, key="lk_cview_mode")
             st.text_area("Текст договора:", value=base_contract_txt if view_mode.startswith("Заполненный") else blank_contract_txt, height=340, key="lk_cview_area")
 
-        dc_b1, dc_b2, dc_b3 = st.columns(3)
-        dc_b1.download_button("📥 Скачать заполненный договор (.docx)", data=build_docx_bytes(f"Договор № {c_num_str}", base_contract_txt), file_name=f"Dogovor_{c_num_str.replace('/', '_')}.docx", mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document", type="primary", use_container_width=True)
+        dc_b1, dc_b2, dc_b3, dc_b4 = st.columns(4)
+        dc_b1.download_button("📥 Договор Word (.docx)", data=build_docx_bytes(f"Договор № {c_num_str}", base_contract_txt), file_name=f"Dogovor_{c_num_str.replace('/', '_')}.docx", type="primary", use_container_width=True)
+        dc_b2.download_button("📄 Договор PDF (.pdf)", data=build_pdf_bytes(f"Договор № {c_num_str}", base_contract_txt), file_name=f"Dogovor_{c_num_str.replace('/', '_')}.pdf", mime="application/pdf", use_container_width=True)
         html_c_print = f"<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'></head><body style='font-family:Arial;margin:28px;white-space:pre-wrap;line-height:1.45;'>{base_contract_txt}</body></html>"
-        dc_b2.download_button("🖨️ Скачать для печати / PDF", data=html_c_print.encode("utf-8"), file_name=f"Dogovor_{c_num_str.replace('/', '_')}.html", mime="text/html", use_container_width=True)
-        dc_b3.download_button("📄 Скачать пустой шаблон (.docx)", data=build_docx_bytes("Шаблон Договора", blank_contract_txt), file_name="Shablon_Dogovora_Bioexpert.docx", mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document", use_container_width=True)
+        dc_b3.download_button("🖨️ Печать (HTML)", data=html_c_print.encode("utf-8"), file_name=f"Dogovor_{c_num_str.replace('/', '_')}.html", mime="text/html", use_container_width=True)
+        dc_b4.download_button("📄 Пустой бланк (.pdf)", data=build_pdf_bytes("Шаблон Договора", blank_contract_txt), file_name="Shablon_Dogovora.pdf", mime="application/pdf", use_container_width=True)
+
+        dup_c1, dup_c2 = st.columns([2, 1])
+        dup_mail = dup_c1.text_input("E-mail для отправки / дублирования договора:", value=prof.get("emails", ""), key="lk_dup_mail")
+        if dup_c2.button("📨 Зафиксировать отправку / продублировать", key="lk_dup_btn", use_container_width=True) and dup_mail.strip():
+            t_iso = datetime.now().strftime("%Y-%m-%d")
+            upsert_doc_registry({"username": uname, "org_name": org_name, "unp": unp_cur, "doc_type": "Договор", "doc_num": c_num_str, "doc_date": t_iso, "sent_at": t_iso, "sent_emails": dup_mail.strip(), "edo_status": "Отправлен на согласование, ожидается скан", "paper_status": "Ожидается оригинал почтой", "copies_count": 2})
+            st.success(f"✅ Договор № {c_num_str} зафиксирован как отправленный {t_iso} на адрес {dup_mail.strip()}!")
+            st.rerun()
 
         if contracts:
             st.markdown("**📋 Реестр договоров вашей организации:**")
@@ -310,7 +323,11 @@ def render_client_cabinet_module() -> None:
                 st.download_button("📥 Скачать / Печать (HTML / PDF)", data=reports[sel_i]["html_content"].encode("utf-8"), file_name=f"Report_{reports[sel_i]['report_id']}.html", mime="text/html")
 
     with tab_docs:
-        st.subheader("🧾 Ежемесячные счета, акты выполненных работ и журнал задач")
+        st.subheader("🧾 Ежемесячные счета, акты выполненных работ и Реестр документов")
+        org_reg = fetch_doc_registry(uname)
+        if org_reg:
+            st.markdown("**📑 Реестр всех документов организации (ЭДО и бумажные оригиналы):**")
+            st.dataframe(pd.DataFrame([{"Документ": r["doc_type"], "№": r["doc_num"], "Дата": r["doc_date"], "Отправлен на e-mail": r["sent_emails"] or "—", "Статус ЭДО (скан)": r["edo_status"], "Бумажный оригинал": r["paper_status"], "Экз.": r["copies_count"], "Трек почты": r["postal_track"] or "—"} for r in org_reg]), use_container_width=True, hide_index=True)
         if tasks:
             st.markdown("**🔔 Активные задачи и напоминания по документам:**")
             st.dataframe(pd.DataFrame([{"Срок": t["due_date"], "Приоритет": t["priority"], "Задача": t["title"], "Детали": t["details"]} for t in tasks]), use_container_width=True, hide_index=True)
