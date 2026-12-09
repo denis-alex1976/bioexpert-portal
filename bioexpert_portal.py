@@ -472,6 +472,10 @@ db, DRUG_DATABASE = init_core_data()
 nav_items = []
 if has_access("mod_client_cabinet"):
     nav_items.append("👤 Личный кабинет")
+if has_access("mod_colostrum_bank"):
+    nav_items.append("🧊 Банк молозива")
+if has_access("mod_colostrum_feeding"):
+    nav_items.append("🍼 Выпойка новорождённых телят")
 if has_access("mod_zcm"):
     nav_items.append("🥛 ЗЦМ и кормление телят")
 if has_access("mod_feed_budget"):
@@ -1203,14 +1207,14 @@ def page_zcm():
         else:
             n_calves, period_days, p_mkt, p_low, p_st, p_live = 1, 30, 1.35, 0.45, 1.45, 9.50
 
-        if has_access("zcm_block_colostrum"):
-            with st.expander(st.session_state.get("zcm_dom_salt", "") + next_sb("Молозивный период (0–3 дн.)"), expanded=False):
-                col_brix = st.slider("Качество молозива (% Brix рефрактометр)", 14.0, 32.0, 24.0, 0.5, key="zcm_col_brix")
-                col_vol = st.number_input("Выпойка молозива в первые 2 ч (л)", 1.0, 5.0, 3.5, 0.25, key="zcm_col_vol")
-                if col_brix < 22.0 or col_vol < 3.0:
-                    hint_green(f"⚠️ Дефицит IgG ({col_brix}% Brix, {col_vol} л): риск «иммунной ямы» в 14–35 дн. повышен! Требуется обогатитель молозива.")
-                else:
-                    hint_green(f"Отличный пассивный иммунитет ({col_brix}% Brix ≥ 22%, {col_vol} л) <i>(Godden et al., 2019)</i>.")
+        col_bridge = st.session_state.get("colostrum_to_zcm_bridge")
+        if col_bridge:
+            col_brix = 20.0 if col_bridge.get("fpt_fail_cnt", 0) > 0 else 25.0
+            col_vol = 3.0 if col_bridge.get("gold_hour_pct", 100) < 80 else 4.0
+            st.sidebar.caption(f"🔗 Мост из модуля Выпойки ({col_bridge.get('farm_name')}): Золотой час {col_bridge.get('gold_hour_pct', 100):.0f}%, ср. белок сыворотки {col_bridge.get('avg_serum_tp', 0):.1f} г/дл.")
+        elif has_access("zcm_block_colostrum"):
+            col_lvl = st.sidebar.selectbox("Фон колострального иммунитета (0–3 дн.):", ["🟢 Высокий (≥24% Brix, 3.5–4 л)", "🟡 Средний (21–23% Brix, 3 л)", "🔴 Слабый / иммунная яма (<21% Brix)"], key="zcm_col_lvl_sel")
+            col_brix, col_vol = (25.0, 4.0) if col_lvl.startswith("🟢") else ((22.0, 3.0) if col_lvl.startswith("🟡") else (19.5, 2.5))
         else:
             col_brix, col_vol = 24.0, 3.5
 
@@ -2643,6 +2647,12 @@ def page_pbpk():
 
 if "Личный кабинет" in active_section:
     render_client_cabinet_module()
+elif "Банк молозива" in active_section:
+    from colostrum_bank_module import render_colostrum_bank_module
+    render_colostrum_bank_module()
+elif "Выпойка новорождённых телят" in active_section:
+    from colostrum_feeding_module import render_colostrum_feeding_module
+    render_colostrum_feeding_module()
 elif "ЗЦМ" in active_section:
     page_zcm()
 elif "Кормовой бюджет" in active_section:

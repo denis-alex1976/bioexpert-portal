@@ -56,6 +56,8 @@ DEFAULT_EXECUTOR_CFG: Dict[str, Any] = {
 DEFAULT_PRICES_BYN: Dict[str, Tuple[str, str, float]] = {
     "mod_zcm": ("module", "Модуль «ЗЦМ и кормление телят» (платформа «Биоэксперт»)", 500.0),
     "extra_user_seat": ("addon", "Дополнительный аккаунт специалиста юрлица (сверх 2-х базовых)", 100.0),
+    "mod_colostrum_bank": ("module", "Модуль «Банк молозива, качество и складской учёт»", 260.0),
+    "mod_colostrum_feeding": ("module", "Модуль «Выпойка новорождённых телят и фотоконтроль»", 280.0),
     "mod_biochem": ("module", "Модуль «Биохимия крови КРС»", 300.0),
     "mod_feed_budget": ("module", "Модуль «Кормовой бюджет стада»", 280.0),
     "mod_ration_builder": ("module", "Модуль «Рационы и аудит КРС»", 380.0),
@@ -81,6 +83,8 @@ def save_executor_cfg(cfg: Dict[str, Any]) -> None:
 
 MODULE_PREFIX_MAP: Dict[str, str] = {
     "mod_zcm": "zcm_",
+    "mod_colostrum_bank": "cb_",
+    "mod_colostrum_feeding": "cf_",
     "mod_pbpk": "pbpk_",
     "mod_feed_budget": "fb_",
     "mod_amr": "amr_",
