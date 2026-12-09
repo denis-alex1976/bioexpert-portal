@@ -111,12 +111,50 @@ def _get_conn() -> sqlite3.Connection:
             first_day_l REAL DEFAULT 6.5,
             next_days_l_per_day REAL DEFAULT 5.0,
             reserve_pct REAL DEFAULT 25.0,
-            require_photo_all_steps INTEGER DEFAULT 1
+            require_photo_all_steps INTEGER DEFAULT 1,
+            freezer_vol_l REAL DEFAULT 400.0,
+            fridge_vol_l REAL DEFAULT 300.0,
+            cost_per_l_byn REAL DEFAULT 1.85,
+            sale_price_l_byn REAL DEFAULT 6.50
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS colostrum_sales (
+            sale_id TEXT PRIMARY KEY,
+            farm_name TEXT NOT NULL,
+            sale_date TEXT NOT NULL,
+            buyer_name TEXT NOT NULL,
+            batch_code TEXT NOT NULL,
+            sold_l REAL NOT NULL,
+            price_byn_l REAL NOT NULL,
+            total_byn REAL NOT NULL,
+            responsible_person TEXT DEFAULT ''
+        )
+        """
+    )
+    for _alt_sql in [
+        "ALTER TABLE newborn_calves ADD COLUMN end_weight_kg REAL DEFAULT 0.0",
+        "ALTER TABLE newborn_calves ADD COLUMN end_weight_dt TEXT DEFAULT ''",
+        "ALTER TABLE bank_plan_settings ADD COLUMN freezer_vol_l REAL DEFAULT 400.0",
+        "ALTER TABLE bank_plan_settings ADD COLUMN fridge_vol_l REAL DEFAULT 300.0",
+        "ALTER TABLE bank_plan_settings ADD COLUMN cost_per_l_byn REAL DEFAULT 1.85",
+        "ALTER TABLE bank_plan_settings ADD COLUMN sale_price_l_byn REAL DEFAULT 6.50",
+    ]:
+        try:
+            conn.execute(_alt_sql)
+        except Exception:
+            pass
     conn.commit()
     return conn
+
+
+def fmt_sp(val: float | int, dec: int = 1) -> str:
+    """Форматирует число с пробелами между разрядами (например: 1 134.4)."""
+    if dec == 0:
+        return f"{int(round(val)):,}".replace(",", " ")
+    return f"{float(val):,.{dec}f}".replace(",", " ")
 
 
 def evaluate_colostrum_brix(brix_pct: float, antibiotic_clean: bool = True) -> Tuple[float, str]:
@@ -268,24 +306,28 @@ def get_or_save_bank_plan(farm_name: str, upd: Optional[Dict[str, Any]] = None) 
         if upd:
             conn.execute(
                 """
-                INSERT INTO bank_plan_settings VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO bank_plan_settings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(farm_name) DO UPDATE SET
                     herd_cows=excluded.herd_cows, monthly_calvings=excluded.monthly_calvings,
                     colostrum_days=excluded.colostrum_days, first_day_l=excluded.first_day_l,
                     next_days_l_per_day=excluded.next_days_l_per_day, reserve_pct=excluded.reserve_pct,
-                    require_photo_all_steps=excluded.require_photo_all_steps
+                    require_photo_all_steps=excluded.require_photo_all_steps,
+                    freezer_vol_l=excluded.freezer_vol_l, fridge_vol_l=excluded.fridge_vol_l,
+                    cost_per_l_byn=excluded.cost_per_l_byn, sale_price_l_byn=excluded.sale_price_l_byn
                 """,
                 (
                     farm_name, int(upd["herd_cows"]), int(upd["monthly_calvings"]), int(upd["colostrum_days"]),
                     float(upd["first_day_l"]), float(upd["next_days_l_per_day"]), float(upd["reserve_pct"]),
                     int(upd.get("require_photo_all_steps", 1)),
+                    float(upd.get("freezer_vol_l", 400.0)), float(upd.get("fridge_vol_l", 300.0)),
+                    float(upd.get("cost_per_l_byn", 1.85)), float(upd.get("sale_price_l_byn", 6.50)),
                 ),
             )
             conn.commit()
         cur = conn.execute("SELECT * FROM bank_plan_settings WHERE farm_name = ?", (farm_name,))
         r = cur.fetchone()
         if not r:
-            return {"farm_name": farm_name, "herd_cows": 600, "monthly_calvings": 55, "colostrum_days": 3, "first_day_l": 6.5, "next_days_l_per_day": 5.0, "reserve_pct": 25.0, "require_photo_all_steps": 1}
+            return {"farm_name": farm_name, "herd_cows": 600, "monthly_calvings": 55, "colostrum_days": 3, "first_day_l": 6.5, "next_days_l_per_day": 5.0, "reserve_pct": 25.0, "require_photo_all_steps": 1, "freezer_vol_l": 400.0, "fridge_vol_l": 300.0, "cost_per_l_byn": 1.85, "sale_price_l_byn": 6.50}
         cols = [d[0] for d in cur.description]
         return dict(zip(cols, r))
     finally:
@@ -375,5 +417,64 @@ def update_calf_serum_tp(calf_id: str, tp_gdl: float, brix_s: float = 0.0) -> No
     try:
         conn.execute("UPDATE newborn_calves SET serum_tp_gdl=?, serum_brix_pct=?, fpt_status=? WHERE calf_id=?", (float(tp_gdl), float(brix_s), st_lbl, calf_id))
         conn.commit()
+    finally:
+        conn.close()
+
+def calc_pbpk_colostrum_physiology(bw_kg: float, igg_1st_g: float = 0.0, hours_after_birth: float = 1.5) -> Dict[str, Any]:
+    """Расчёт анатомо-физиологических параметров новорождённого телёнка по РВРК (Lin et al., 2020) и трансфера IgG (Godden et al., 2019)."""
+    bw = max(20.0, float(bw_kg))
+    abomasum_g = round(3.8 * bw, 0)
+    safe_meal_l = round(bw * 0.085, 2)
+    blood_vol_l = round(bw * 0.078, 2)
+    plasma_vol_l = round(blood_vol_l * 0.67, 2)
+    # Эффективность всасывания IgG в кишечнике (AEA): 35% в 1-й час, падает до 5% к 24 ч
+    aea_pct = max(5.0, round(36.0 * (0.91 ** max(0.0, float(hours_after_birth))), 1))
+    est_serum_igg_gl = round((float(igg_1st_g) * (aea_pct / 100.0)) / max(0.5, plasma_vol_l), 1)
+    est_serum_tp_gdl = round(4.2 + est_serum_igg_gl * 0.095, 2)
+    return {
+        "abomasum_g": abomasum_g, "safe_meal_l": safe_meal_l,
+        "blood_vol_l": blood_vol_l, "plasma_vol_l": plasma_vol_l,
+        "aea_pct": aea_pct, "est_serum_igg_gl": est_serum_igg_gl,
+        "est_serum_tp_gdl": est_serum_tp_gdl,
+    }
+
+def build_milk_transition_schedule(bw_kg: float, end_colostrum_day: int, target_milk_l_day: float = 6.5) -> List[Dict[str, Any]]:
+    """Формирует 3-дневную пошаговую схему плавного перехода с переходного молозива на цельное молоко / ЗЦМ."""
+    feedings = 3
+    vol_per_feed = round(min(bw_kg * 0.085, target_milk_l_day / feedings), 2)
+    daily_l = round(vol_per_feed * feedings, 2)
+    return [
+        {"День перехода": f"День {end_colostrum_day + 1} (Переход 1)", "Кратность × Объём": f"{feedings} × {vol_per_feed:.2f} л ({daily_l:.2f} л/сут)", "Переходное молозиво": f"50% ({round(vol_per_feed * 0.5, 2):.2f} л/дачу)", "Цельное молоко / ЗЦМ": f"50% ({round(vol_per_feed * 0.5, 2):.2f} л/дачу)", "Стартер и вода": "Свободная вода + горсть престартера (30–50 г)"},
+        {"День перехода": f"День {end_colostrum_day + 2} (Переход 2)", "Кратность × Объём": f"{feedings} × {vol_per_feed:.2f} л ({daily_l:.2f} л/сут)", "Переходное молозиво": f"25% ({round(vol_per_feed * 0.25, 2):.2f} л/дачу)", "Цельное молоко / ЗЦМ": f"75% ({round(vol_per_feed * 0.75, 2):.2f} л/дачу)", "Стартер и вода": "Свободная вода + престартер 50–80 г/сут"},
+        {"День перехода": f"День {end_colostrum_day + 3} (Полный перевод)", "Кратность × Объём": f"{feedings} × {vol_per_feed:.2f} л ({daily_l:.2f} л/сут)", "Переходное молозиво": "0% (завершено)", "Цельное молоко / ЗЦМ": f"100% ({vol_per_feed:.2f} л/дачу по схеме ЗЦМ)", "Стартер и вода": "Перевод телёнка в расчёт модуля «🥛 ЗЦМ и кормление телят»"},
+    ]
+
+def update_calf_end_weight(calf_id: str, end_wt_kg: float) -> None:
+    conn = _get_conn()
+    try:
+        conn.execute("UPDATE newborn_calves SET end_weight_kg=?, end_weight_dt=? WHERE calf_id=?", (float(end_wt_kg), datetime.now().strftime("%Y-%m-%d"), calf_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+def record_colostrum_sale(farm_name: str, buyer_name: str, batch_code: str, sold_l: float, price_byn_l: float, resp_person: str) -> str:
+    sid = uuid.uuid4().hex[:10]
+    tot = round(float(sold_l) * float(price_byn_l), 2)
+    conn = _get_conn()
+    try:
+        conn.execute("INSERT INTO colostrum_sales VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (sid, farm_name, datetime.now().strftime("%Y-%m-%d"), buyer_name, batch_code, float(sold_l), float(price_byn_l), tot, resp_person))
+        conn.commit()
+    finally:
+        conn.close()
+    update_batch_thaw_or_consume(batch_code, consume_l=sold_l, new_status="Реализовано (продано)")
+    return sid
+
+def fetch_colostrum_sales(farm_name: Optional[str] = None) -> List[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        sql = "SELECT * FROM colostrum_sales " + ("WHERE farm_name = ? " if farm_name else "") + "ORDER BY sale_date DESC"
+        cur = conn.execute(sql, (farm_name,) if farm_name else ())
+        cols = [d[0] for d in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
     finally:
         conn.close()

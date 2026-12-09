@@ -1,4 +1,5 @@
 from datetime import datetime
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 
@@ -6,11 +7,15 @@ from audit_logger import log_activity, save_client_report
 from auth_rbac import has_access
 from colostrum_storage import (
     COLOSTRUM_PHOTOS_DIR,
+    build_milk_transition_schedule,
+    calc_pbpk_colostrum_physiology,
     complete_feeding_step,
     fetch_calves_and_steps,
     fetch_colostrum_batches,
+    fmt_sp,
     get_or_save_bank_plan,
     register_newborn_calf,
+    update_calf_end_weight,
     update_calf_serum_tp,
 )
 from doc_workflow_engine import render_printable_html
@@ -82,7 +87,15 @@ def render_colostrum_feeding_module() -> None:
             cur_calf = calves[sel_c_idx]
             c_steps = [s for s in steps if s["calf_id"] == cur_calf["calf_id"]]
             tot_igg_got = round(sum(float(s["igg_delivered_g"]) for s in c_steps if s["status"] != "Ожидает выпойки"), 1)
-            st.info(f"**Телёнок № {cur_calf['calf_tag']}** | Суммарно получено иммуноглобулинов: **{tot_igg_got:.1f} г IgG** (цель первых 24 ч ≥ 200 г) | Статус крови: **{cur_calf['fpt_status']}**")
+            step1_igg = next((float(s["igg_delivered_g"]) for s in c_steps if int(s["step_num"]) == 1 and s["status"] != "Ожидает выпойки"), 0.0)
+            pbpk_c = calc_pbpk_colostrum_physiology(float(cur_calf["birth_weight_kg"]), step1_igg or tot_igg_got, 1.5)
+
+            st.info(
+                f"**Телёнок № {cur_calf['calf_tag']}** | Получено: **{fmt_sp(tot_igg_got)} г IgG** (цель первых 24 ч ≥ 200 г) | "
+                f"**РВРК (Lin et al., 2020):** сычуг **{fmt_sp(pbpk_c['abomasum_g'], 0)} г** (лимит 1 дачи ≤ **{pbpk_c['safe_meal_l']} л**), "
+                f"ОЦК **{pbpk_c['blood_vol_l']} л**, прогноз IgG сыворотки **{pbpk_c['est_serum_igg_gl']} г/л** (белок ~{pbpk_c['est_serum_tp_gdl']} г/дл) | "
+                f"Факт крови: **{cur_calf['fpt_status']}**"
+            )
 
             df_steps = pd.DataFrame([
                 {
@@ -135,6 +148,28 @@ def render_colostrum_feeding_module() -> None:
                         complete_feeding_step(cur_st["step_id"], b_code_clean, act_vol, act_temp, act_resp.strip(), str(ph_file))
                         st.success(f"✅ Шаг № {cur_st['step_num']} подтверждён в {datetime.now().strftime('%H:%M')} с фотофиксацией!")
                         st.rerun()
+
+            photos_done = [s for s in c_steps if s.get("photo_path") and Path(s["photo_path"]).exists()]
+            if photos_done:
+                with st.expander(f"🖼️ Архив фотофиксации выпоек телёнка № {cur_calf['calf_tag']} ({len(photos_done)} фото)", expanded=False):
+                    p_cols = st.columns(min(4, len(photos_done)))
+                    for idx_p, st_p in enumerate(photos_done):
+                        p_cols[idx_p % len(p_cols)].image(st_p["photo_path"], caption=f"День {st_p['day_num']}, Шаг {st_p['step_num']} ({st_p['actual_dt'].split('T')[-1]}) — {st_p['responsible_person']}", use_container_width=True)
+
+            with st.expander(f"⚖️ Контроль живой массы и 3-дневная схема перехода на молоко / ЗЦМ (после {cur_calf['period_days']}-х сут.)", expanded=False):
+                wt1, wt2, wt3 = st.columns([1.1, 1.1, 1.5])
+                b_wt_f = float(cur_calf["birth_weight_kg"])
+                e_wt_cur = float(cur_calf.get("end_weight_kg") or 0.0)
+                in_end_wt = wt1.number_input("Контрольная масса при переводе (кг):", 20.0, 90.0, e_wt_cur if e_wt_cur > 0 else round(b_wt_f + 0.55 * int(cur_calf["period_days"]), 1), 0.5, key=f"cf_ewt_{cur_calf['calf_id']}")
+                adg_col = round(((in_end_wt - b_wt_f) * 1000.0) / max(1, int(cur_calf["period_days"])), 0)
+                wt2.metric("С/с привес за период", f"{fmt_sp(adg_col, 0)} г/сут", f"Прирост: +{fmt_sp(in_end_wt - b_wt_f)} кг")
+                if wt3.button("💾 Зафиксировать контрольное взвешивание", key=f"cf_ewt_btn_{cur_calf['calf_id']}", use_container_width=True):
+                    update_calf_end_weight(cur_calf["calf_id"], in_end_wt)
+                    st.rerun()
+
+                st.markdown("**🔄 Пошаговый протокол плавного перехода с переходного молозива на цельное молоко / ЗЦМ:**")
+                df_trans = pd.DataFrame(build_milk_transition_schedule(in_end_wt, int(cur_calf["period_days"]), float(plan_cfg["first_day_l"])))
+                st.dataframe(df_trans, use_container_width=True, hide_index=True)
 
     if has_access("cf_block_fpt_refractometer") and calves:
         with st.expander("🩸 3. Контроль пассивного иммунитета в 24–48 ч (рефрактометр сыворотки крови)", expanded=False):

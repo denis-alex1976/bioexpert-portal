@@ -11,6 +11,8 @@
       "lk_func_subusers",
       "lk_func_docs",
       "lk_func_archive",
+      "mod_colostrum_bank",
+      "mod_colostrum_feeding",
       "mod_pbpk",
       "mod_zcm",
       "mod_feed_budget",
@@ -72,11 +74,21 @@
       "rb_lvl_minerals_dcad",
       "rb_mode_biochem_fix",
       "rb_func_custom_feed",
-      "rb_func_jsonl_io"
+      "rb_func_jsonl_io",
+      "cb_block_plan_calc",
+      "cb_block_containers",
+      "cb_block_intake",
+      "cb_block_registry",
+      "cb_func_dry_cow_alert",
+      "cf_block_new_calf",
+      "cf_block_protocol_exec",
+      "cf_block_fpt_refractometer",
+      "cf_block_staff_kpi",
+      "cf_func_zcm_bridge"
     ],
     "stealth_blocked": false,
-    "active_session_token": "72a0a2baf640f6e73d2eb6ad",
-    "active_session_ping": "2026-12-09T21:43:43"
+    "active_session_token": "d7dd58203802593fb512ec93",
+    "active_session_ping": "2026-12-09T23:18:53"
   },
   "Sarafanova_test": {
     "role": "user",
