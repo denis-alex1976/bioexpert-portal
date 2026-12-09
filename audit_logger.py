@@ -209,10 +209,15 @@ def _get_conn() -> sqlite3.Connection:
             copies_count INTEGER DEFAULT 2,
             postal_track TEXT DEFAULT '',
             file_path TEXT DEFAULT '',
-            notes TEXT DEFAULT ''
+            notes TEXT DEFAULT '',
+            amount_byn REAL DEFAULT 0.0
         )
         """
     )
+    try:
+        conn.execute("ALTER TABLE document_registry ADD COLUMN amount_byn REAL DEFAULT 0.0")
+    except Exception:
+        pass
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS staff_payroll (
@@ -863,12 +868,13 @@ def upsert_doc_registry(rec: Dict[str, Any]) -> str:
         conn.execute(
             """
             INSERT INTO document_registry
-            (reg_id, username, org_name, unp, doc_type, doc_num, doc_date, sent_at, sent_emails, edo_status, paper_status, copies_count, postal_track, file_path, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (reg_id, username, org_name, unp, doc_type, doc_num, doc_date, sent_at, sent_emails, edo_status, paper_status, copies_count, postal_track, file_path, notes, amount_byn)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(reg_id) DO UPDATE SET
                 sent_at=excluded.sent_at, sent_emails=excluded.sent_emails, edo_status=excluded.edo_status,
                 paper_status=excluded.paper_status, copies_count=excluded.copies_count,
-                postal_track=excluded.postal_track, file_path=excluded.file_path, notes=excluded.notes
+                postal_track=excluded.postal_track, file_path=excluded.file_path, notes=excluded.notes,
+                amount_byn=excluded.amount_byn
             """,
             (
                 rid, rec["username"], rec.get("org_name", ""), rec.get("unp", ""),
@@ -876,6 +882,7 @@ def upsert_doc_registry(rec: Dict[str, Any]) -> str:
                 rec.get("sent_emails", ""), rec.get("edo_status", "Сформирован"),
                 rec.get("paper_status", "Ожидается оригинал почтой"), int(rec.get("copies_count", 2)),
                 rec.get("postal_track", ""), rec.get("file_path", ""), rec.get("notes", ""),
+                float(rec.get("amount_byn", 0.0)),
             ),
         )
         conn.commit()
@@ -895,6 +902,7 @@ def fetch_doc_registry(username: Optional[str] = None) -> List[Dict[str, Any]]:
                 "doc_type": r[4], "doc_num": r[5], "doc_date": r[6], "sent_at": r[7],
                 "sent_emails": r[8], "edo_status": r[9], "paper_status": r[10],
                 "copies_count": r[11], "postal_track": r[12], "file_path": r[13], "notes": r[14],
+                "amount_byn": float(r[15]) if len(r) > 15 and r[15] is not None else 0.0,
             }
             for r in cur.fetchall()
         ]

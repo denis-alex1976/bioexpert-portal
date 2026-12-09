@@ -305,6 +305,7 @@ def render_superadmin_cabinet() -> None:
             "🏢 Реквизиты ООО и Архив",
             "🏷️ Прейскурант № 1 и Скидки",
             "🧾 Налоги, Расходы и Прибыль",
+            "📈 Аналитика по клиентам и выручке",
             "⚖️ Договоры, Шлюз и Правки",
             "📦 Пакеты, Почта и Реестр",
             "📚 Шаблоны и Архив бланков",
@@ -677,9 +678,20 @@ def render_superadmin_cabinet() -> None:
 
         st.markdown("---")
         st.subheader("🧾 2. Детальный расчёт расходов, налогов и чистой прибыли за месяц (РБ)")
+        from datetime import datetime as _dt_tx
+        from audit_logger import fetch_doc_registry
+        reg_tx = fetch_doc_registry()
         all_pkgs = fetch_monthly_packages()
-        rev_fact = sum(float(p["invoice_amount"]) for p in all_pkgs if p["paid_confirmed"])
-        rev_sim = st.number_input("Выручка за месяц (BYN):", 0.0, 500000.0, max(rev_fact, 5000.0), 500.0, key="sa_tax_rev")
+        months_pool = sorted({d["doc_date"][:7] for d in reg_tx if len(d.get("doc_date", "")) >= 7} | {_dt_tx.now().strftime("%Y-%m")}, reverse=True)
+        sel_ym = st.selectbox("Отчётный месяц (ГГГГ-ММ) для расчёта по загруженным платёжным поручениям:", months_pool, key="sa_tax_ym")
+
+        pp_month = [d for d in reg_tx if d["doc_date"].startswith(sel_ym) and ("Платёж" in d["doc_type"] or "Оплата" in d["edo_status"])]
+        rev_pp_fact = round(sum(float(d.get("amount_byn", 0.0)) for d in pp_month), 2)
+        unclosed_pp = [d for d in pp_month if not any(a["username"] == d["username"] and a["doc_date"].startswith(sel_ym) and "Акт" in a["doc_type"] and "Подписан" in a["edo_status"] for a in reg_tx)]
+        st.info(f"💳 **Фактическая выручка за `{sel_ym}` по загруженным платёжным поручениям:** **{rev_pp_fact:.2f} BYN** ({len(pp_month)} п/п, вкл. предоплату по незакрытым Актам: {len(unclosed_pp)} шт.).")
+        if unclosed_pp:
+            st.warning("⚠️ **Предоплата поступила, но закрывающий Акт ещё не подписан:** " + ", ".join(f"{x['org_name'] or x['username']} ({x['amount_byn']:.2f} BYN)" for x in unclosed_pp))
+        rev_sim = st.number_input("Выручка для расчёта налогов за месяц (BYN — по умолчанию факт по платёжным поручениям):", 0.0, 500000.0, float(rev_pp_fact), 100.0, key=f"sa_tax_rev_{sel_ym}")
         ex1, ex2, ex3, ex4 = st.columns(4)
         ex_cfg["rent_byn"] = ex1.number_input("Аренда офиса / юр. адреса", 0.0, 20000.0, float(ex_cfg.get("rent_byn", 350.0)), 10.0)
         ex_cfg["utilities_byn"] = ex2.number_input("Коммуналка, связь, интернет", 0.0, 10000.0, float(ex_cfg.get("utilities_byn", 90.0)), 10.0)
@@ -750,7 +762,9 @@ def render_superadmin_cabinet() -> None:
         st.subheader("📥 Единый шлюз загрузки сканов и оригиналов (автораспределение и снятие блокеров)")
         gw_u = st.selectbox("Контрагент (логин):", [u for u in users_db if u != "superadmin"] or list(users_db.keys()), key="sa_gw_u")
         gw_file = st.file_uploader("Загрузите скан договора, акта, доп. соглашения, платёжки или квитанции Белпочты:", type=["pdf", "jpg", "jpeg", "png", "docx"], key="sa_gw_file")
-        gw_track = st.text_input("Номер документа / трек-код почтового отправления (при наличии):", key="sa_gw_track")
+        gw_c1, gw_c2 = st.columns([1.4, 1])
+        gw_track = gw_c1.text_input("Номер документа / трек-код почты (при наличии):", key="sa_gw_track")
+        gw_amt = gw_c2.number_input("Сумма документа / платёжного поручения (BYN):", 0.0, 500000.0, 0.0, 50.0, key="sa_gw_amt")
         if gw_file is not None and st.button("🚀 Загрузить в шлюз и запустить автоматический процесс", type="primary", key="sa_gw_run"):
             cat_d, det_lbl = detect_scanned_doc_category(gw_file.name)
             cp = fetch_client_profile(gw_u)
@@ -765,7 +779,7 @@ def render_superadmin_cabinet() -> None:
             elif cat_d == "Оплата":
                 users_db[gw_u]["contract_paid_active"] = True
                 save_users_db(users_db)
-                upsert_doc_registry({"username": gw_u, "org_name": cp.get("org_name", gw_u), "unp": cp.get("unp", ""), "doc_type": "Платёжное поручение", "doc_num": gw_track or "ПП", "doc_date": today_iso, "edo_status": "Оплата подтверждена", "paper_status": "Не требуется", "copies_count": 1, "file_path": str(sp)})
+                upsert_doc_registry({"username": gw_u, "org_name": cp.get("org_name", gw_u), "unp": cp.get("unp", ""), "doc_type": "Платёжное поручение", "doc_num": gw_track or "ПП", "doc_date": today_iso, "edo_status": "Оплата подтверждена", "paper_status": "Не требуется", "copies_count": 1, "file_path": str(sp), "amount_byn": gw_amt})
             elif cat_d == "Почта":
                 upsert_doc_registry({"username": gw_u, "org_name": cp.get("org_name", gw_u), "unp": cp.get("unp", ""), "doc_type": "Почтовая квитанция", "doc_num": gw_track or "Квитанция", "doc_date": today_iso, "edo_status": "Отправлено почтой", "paper_status": "Квитанция прикреплена", "copies_count": 1, "postal_track": gw_track, "file_path": str(sp)})
             else:
@@ -894,3 +908,61 @@ def render_superadmin_cabinet() -> None:
                 ab1.download_button("📥 Архив Word (.docx)", data=build_docx_bytes(a_obj["title"], a_obj["content_text"]), file_name=f"archive_{a_obj['arch_id']}.docx", use_container_width=True)
                 ab2.download_button("📄 Архив PDF (.pdf)", data=build_pdf_bytes(a_obj["title"], a_obj["content_text"]), file_name=f"archive_{a_obj['arch_id']}.pdf", mime="application/pdf", use_container_width=True)
                 ab3.download_button("🖨️ Печать архива (HTML)", data=render_printable_html(a_obj["title"], a_obj["content_text"]).encode("utf-8"), file_name=f"archive_{a_obj['arch_id']}.html", mime="text/html", use_container_width=True)
+
+    elif sa_sec == "📈 Аналитика по клиентам и выручке":
+        import pandas as pd
+        from datetime import datetime as _dt_an
+        from audit_logger import fetch_client_profile, fetch_doc_registry, fetch_price_list
+        from doc_workflow_engine import get_effective_price_list
+
+        st.subheader("📈 Коммерческая аналитика по клиентам, купленным модулям и выручке")
+        reg_docs = fetch_doc_registry()
+        plist_an = get_effective_price_list(fetch_price_list(), FEATURE_CATALOG)
+        months_an = sorted({d["doc_date"][:7] for d in reg_docs if len(d.get("doc_date", "")) >= 7} | {_dt_an.now().strftime("%Y-%m")}, reverse=True)
+        an_ym = st.selectbox("Выберите отчётный месяц (ГГГГ-ММ):", months_an, key="sa_an_ym")
+
+        cli_rows = []
+        mod_rev_map: Dict[str, Dict[str, Any]] = {}
+        tot_rev_m = tot_rev_all = 0.0
+
+        for u_login, u_data in users_db.items():
+            if u_data.get("role") == "superadmin":
+                continue
+            cp = fetch_client_profile(u_login)
+            org_lbl = cp.get("org_name") or u_data.get("full_name", u_login)
+            unp_lbl = cp.get("unp") or "—"
+            u_feats = set(u_data.get("features", []))
+            bought_mods = [plist_an[mk]["title"] for mk in plist_an if mk.startswith("mod_") and mk in u_feats]
+
+            u_pps = [d for d in reg_docs if d["username"] == u_login and ("Платёж" in d["doc_type"] or "Оплата" in d["edo_status"])]
+            rev_m = round(sum(float(d.get("amount_byn", 0.0)) for d in u_pps if d["doc_date"].startswith(an_ym)), 2)
+            rev_all = round(sum(float(d.get("amount_byn", 0.0)) for d in u_pps), 2)
+            tot_rev_m += rev_m; tot_rev_all += rev_all
+
+            has_act_m = any(d["username"] == u_login and d["doc_date"].startswith(an_ym) and "Акт" in d["doc_type"] and "Подписан" in d["edo_status"] for d in reg_docs)
+            act_st = "✅ Закрыт" if has_act_m else ("⚠️ Оплачен, Акт не закрыт" if rev_m > 0 else "—")
+            cli_rows.append({
+                "Предприятие": org_lbl, "Логин": u_login, "УНП": unp_lbl,
+                "Купленные модули": ", ".join(bought_mods) or "Нет активных",
+                "Кол-во модулей": len(bought_mods),
+                f"Выручка за {an_ym} (BYN)": rev_m,
+                "Всего принесено денег (BYN)": rev_all,
+                f"Статус пакета {an_ym}": act_st,
+            })
+            for bm in bought_mods:
+                mod_rev_map.setdefault(bm, {"clients": 0, "rev_m": 0.0, "rev_all": 0.0})
+                mod_rev_map[bm]["clients"] += 1
+                mod_rev_map[bm]["rev_m"] += round(rev_m / max(1, len(bought_mods)), 2)
+                mod_rev_map[bm]["rev_all"] += round(rev_all / max(1, len(bought_mods)), 2)
+
+        k1, k2, k3 = st.columns(3)
+        k1.metric("Активных клиентов (аккаунтов)", f"{len(cli_rows)}")
+        k2.metric(f"Выручка за {an_ym} (по п/п)", f"{tot_rev_m:,.2f} BYN".replace(",", " "))
+        k3.metric("Общая выручка за всё время", f"{tot_rev_all:,.2f} BYN".replace(",", " "))
+
+        if cli_rows:
+            st.markdown("**1. Сводная ведомость по клиентам, модулям и платежам:**")
+            st.dataframe(pd.DataFrame(cli_rows), use_container_width=True, hide_index=True)
+        if mod_rev_map:
+            st.markdown("**2. Доходность по модулям платформы:**")
+            st.dataframe(pd.DataFrame([{"Модуль платформы": k, "Клиентов": v["clients"], f"Выручка {an_ym} (BYN)": round(v["rev_m"], 2), "Всего выручка (BYN)": round(v["rev_all"], 2)} for k, v in mod_rev_map.items()]), use_container_width=True, hide_index=True)

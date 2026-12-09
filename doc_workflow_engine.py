@@ -15,7 +15,7 @@ CLIENT_ARCHIVES_DIR = Path("client_archives")
 EXECUTOR_CFG_PATH = Path("executor_company_cfg.json")
 
 DEFAULT_EXECUTOR_CFG: Dict[str, Any] = {
-    "org_name": "ООО «ДП-Аналитика»",
+    "org_name": "ООО «DP-Аналитика»",
     "unp": "193000000",
     "okpo": "",
     "legal_address": "220013, г. Минск, ул. Сурганова, д. 1, офис 101",
@@ -469,7 +469,7 @@ def render_printable_html(title: str, plain_text: str) -> str:
 
 def get_templates_library(exec_cfg: Dict[str, Any], plist: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, str]]:
     """Возвращает полный каталог всех актуальных шаблонов (Договорные, Уведомления, Кадровые РБ)."""
-    org = exec_cfg.get("org_name", "ООО «ДП-Аналитика»")
+    org = exec_cfg.get("org_name", "ООО «DP-Аналитика»")
     unp = exec_cfg.get("unp", "")
     addr = exec_cfg.get("legal_address", "")
     signer = format_signer_clause(exec_cfg.get("signer_role", "директора"), exec_cfg.get("director_name", ""), exec_cfg.get("director_basis", "Устава"), exec_cfg.get("poa_num", ""), exec_cfg.get("poa_date", ""))
