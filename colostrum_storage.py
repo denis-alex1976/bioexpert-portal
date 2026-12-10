@@ -501,16 +501,16 @@ def estimate_colostrum_nutrition(brix_pct: float) -> Dict[str, float]:
     return {"igg_gl": igg_gl, "dm_pct": dm_pct, "cp_pct": cp_pct, "fat_pct": fat_pct, "me_mj_l": me_mj_l}
 
 def split_milk_into_standard_containers(total_l: float) -> List[Dict[str, Any]]:
-    """Автоматически распределяет удой молозива на стандартные пакеты/бутылки 4,0 л (1-я выпойка) и 2,5 л (повторные дачи)."""
+    """Автоматически распределяет удой молозива на стандартные пакеты 4,0 л (1-я выпойка) и 2,0 л (2-я и 3-я выпойки)."""
     rem = round(float(total_l), 2)
     packs: List[Dict[str, Any]] = []
     n_4l = int(rem // 4.0)
     if n_4l > 0:
-        packs.append({"suffix": "4L", "container_type": "Пакет / бутылка 4,0 л (1-я выпойка «Золотой час»)", "vol_each": 4.0, "count": n_4l, "vol_sum": round(n_4l * 4.0, 1)})
+        packs.append({"suffix": "4L", "container_type": "Пакет 4,0 л (1-я выпойка «Золотой час»)", "vol_each": 4.0, "count": n_4l, "vol_sum": round(n_4l * 4.0, 1)})
         rem = round(rem - n_4l * 4.0, 2)
     if rem >= 0.5:
-        n_25 = max(1, math.ceil(rem / 2.5))
-        packs.append({"suffix": "2.5L", "container_type": "Пакет / бутылка 2,5 л (повторные выпойки)", "vol_each": round(rem / n_25, 2), "count": n_25, "vol_sum": rem})
+        n_2l = max(1, math.ceil(rem / 2.0))
+        packs.append({"suffix": "2L", "container_type": "Пакет 2,0 л (2-я и 3-я выпойки)", "vol_each": round(rem / n_2l, 2), "count": n_2l, "vol_sum": rem})
     return packs
 
 def get_donor_cows_rating(batches: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -641,3 +641,40 @@ def predict_transition_diarrhea_risk(transition_days: int, has_fpt: bool = False
         d_type = "Физиологическая норма (минимальный фоновый риск)"
         reason = "Плавный 3-дневный градиент (66% → 33% → 0%) при 3-кратной сосковой выпойке (38,5 °C) обеспечивает полную ферментативную адаптацию ЖКТ."
     return {"prob_pct": prob_pct, "diarrhea_type": d_type, "reason": reason}
+
+def update_colostrum_batch_fields(batch_id: str, cow_id: str, brix_pct: float, vol_left_l: float, storage_place: str, shelf_cell: str) -> None:
+    igg_gl, grade = evaluate_colostrum_brix(brix_pct, True)
+    conn = _get_conn()
+    try:
+        conn.execute(
+            "UPDATE colostrum_batches SET cow_id=?, brix_pct=?, igg_gl=?, quality_grade=?, volume_left_l=?, storage_place=?, shelf_cell=? WHERE batch_id=?",
+            (cow_id, float(brix_pct), igg_gl, grade, float(vol_left_l), storage_place, shelf_cell, batch_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+def delete_colostrum_batch(batch_id: str) -> None:
+    conn = _get_conn()
+    try:
+        conn.execute("DELETE FROM colostrum_batches WHERE batch_id = ?", (batch_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+def delete_container_stock(cont_id: str) -> None:
+    conn = _get_conn()
+    try:
+        conn.execute("DELETE FROM colostrum_containers WHERE cont_id = ?", (cont_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+def delete_newborn_calf(calf_id: str) -> None:
+    conn = _get_conn()
+    try:
+        conn.execute("DELETE FROM feeding_steps WHERE calf_id = ?", (calf_id,))
+        conn.execute("DELETE FROM newborn_calves WHERE calf_id = ?", (calf_id,))
+        conn.commit()
+    finally:
+        conn.close()

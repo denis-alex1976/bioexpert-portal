@@ -8,6 +8,8 @@ from auth_rbac import has_access
 from colostrum_storage import (
     add_colostrum_batch,
     compute_colostrum_logistics_and_surplus,
+    delete_colostrum_batch,
+    delete_container_stock,
     estimate_colostrum_nutrition,
     evaluate_colostrum_brix,
     fetch_calves_and_steps,
@@ -20,6 +22,7 @@ from colostrum_storage import (
     record_colostrum_sale,
     split_milk_into_standard_containers,
     update_batch_thaw_or_consume,
+    update_colostrum_batch_fields,
     upsert_container_stock,
 )
 from doc_workflow_engine import build_docx_bytes, build_pdf_bytes, render_printable_html
@@ -77,8 +80,41 @@ def render_colostrum_bank_module() -> None:
     calves_all, steps_all = fetch_calves_and_steps(farm_in)
     log_info = compute_colostrum_logistics_and_surplus(batches, calves_all, steps_all, plan_cfg)
 
+    import plotly.graph_objects as go
+    stk_p4 = sum(int(c["stock_qty"]) for c in containers if float(c["volume_l"]) >= 3.5)
+    stk_p2 = sum(int(c["stock_qty"]) for c in containers if 1.5 <= float(c["volume_l"]) < 3.5)
+    need_p4_m = max(1, math.ceil(calv_m * 1.15))
+    need_p2_m = max(1, math.ceil((calv_m * max(2.0, std_per_calf) * 1.15) / 2.0))
+    frz_cap_eff = max(50.0, float(plan_cfg.get("freezer_vol_l", 400.0)) * 0.72)
+
+    pct_gold = min(130, round(gold_l / max(1.0, plan_gold_l) * 100))
+    pct_std = min(130, round(std_l / max(1.0, plan_std_l) * 100)) if plan_std_l > 0 else 100
+    pct_pack = min(130, round((stk_p4 + stk_p2) / max(1, need_p4_m + need_p2_m) * 100))
+    pct_cold = min(130, round(log_info["freezer_l"] / max(1.0, frz_cap_eff) * 100))
+
+    d_left, d_right = st.columns([1.45, 1.15])
+    with d_left:
+        labels_d = ["Загрузка морозильника (%)", "Обеспеченность тарой (4л+2л)", "Стандарт (2,0 л, 22–24,9%)", "Золотой запас (4,0 л, ≥25%)"]
+        vals_d = [pct_cold, pct_pack, pct_std, pct_gold]
+        colors_d = ["#16a34a" if v >= 80 else ("#f59e0b" if v >= 40 else "#dc2626") for v in vals_d]
+        fig_dash = go.Figure(go.Bar(x=vals_d, y=labels_d, orientation="h", marker_color=colors_d, text=[f"{v}%" for v in vals_d], textposition="auto"))
+        fig_dash.add_vline(x=100, line_dash="dash", line_color="#1e293b", annotation_text="Норма 100%")
+        fig_dash.update_layout(title="🧭 Обзор ситуации в Банке молозива (% от целевой нормы)", xaxis=dict(range=[0, 135]), height=250, margin=dict(l=10, r=20, t=38, b=15))
+        st.plotly_chart(fig_dash, use_container_width=True)
+    with d_right:
+        strong_pts, weak_pts = [], []
+        (strong_pts if pct_gold >= 80 else weak_pts).append(f"Золотой запас (4 л): {pct_gold}% ({fmt_sp(gold_l)} из {fmt_sp(plan_gold_l)} л)")
+        (strong_pts if pct_std >= 80 else weak_pts).append(f"Стандарт (2 л): {pct_std}% ({fmt_sp(std_l)} из {fmt_sp(plan_std_l)} л)")
+        (strong_pts if pct_pack >= 80 else weak_pts).append(f"Тара 4л+2л на складе: {stk_p4 + stk_p2} шт. ({pct_pack}%)")
+        if log_info["fridge_l"] > 0:
+            strong_pts.append(f"В холодильнике на ближайшие 48 ч: {fmt_sp(log_info['fridge_l'])} л")
+        if strong_pts:
+            st.success("💪 **Сильные стороны (в норме):**\n" + "\n".join(f"• {x}" for x in strong_pts))
+        if weak_pts:
+            st.warning("⚠️ **Куда обратить внимание сейчас:**\n" + "\n".join(f"• {x}" for x in weak_pts))
+
     if has_access("cb_block_plan_calc"):
-        with st.expander("📊 1. Расчёт потребности по фракциям качества, длительности периода и живая логистика", expanded=True):
+        with st.expander("📊 1. Расчёт потребности по фракциям качества и живая логистика", expanded=False):
             pc1, pc2, pc3, pc4 = st.columns(4)
             p_cows = pc1.number_input("Фуражные коровы + нетели (гол.):", 10, 10000, int(plan_cfg["herd_cows"]), 10, key="cb_p_cows")
             if st.session_state.get("_cb_prev_cows") != p_cows:
@@ -111,27 +147,6 @@ def render_colostrum_bank_module() -> None:
             ])
             st.dataframe(df_frac, use_container_width=True, hide_index=True)
 
-            import plotly.graph_objects as go
-            g1, g2 = st.columns(2)
-            with g1:
-                fig_bar = go.Figure(data=[
-                    go.Bar(name="План с резервом (л)", x=["Золотой запас (≥25%)", "Стандарт (22–24,9%)"], y=[plan_gold_l, plan_std_l], marker_color="#94a3b8"),
-                    go.Bar(name="Факт в Банке (л)", x=["Золотой запас (≥25%)", "Стандарт (22–24,9%)"], y=[gold_l, std_l], marker_color="#16a34a"),
-                    go.Bar(name="Пул излишков (л)", x=["Золотой запас (≥25%)", "Стандарт (22–24,9%)"], y=[log_info["surplus_gold_l"], log_info["surplus_std_l"]], marker_color="#2563eb"),
-                ])
-                fig_bar.update_layout(barmode="group", title="Баланс Банка молозива 1-го удоя (л)", height=290, margin=dict(l=20, r=20, t=40, b=20))
-                st.plotly_chart(fig_bar, use_container_width=True)
-            with g2:
-                days_axis = list(range(0, 31))
-                daily_in_est = round((calv_m / 30.0) * (need_d1_per_calf * 1.15), 2)
-                daily_out_est = round((calv_m / 30.0) * need_d1_per_calf, 2)
-                proj_bal = [round(bank_d1_fact_l + d * (daily_in_est - daily_out_est), 1) for d in days_axis]
-                fig_line = go.Figure()
-                fig_line.add_trace(go.Scatter(x=days_axis, y=proj_bal, mode="lines+markers", name="Прогноз остатка (л)", line=dict(color="#0d9488", width=3)))
-                fig_line.add_hline(y=target_bank_l, line_dash="dash", line_color="#dc2626", annotation_text="Целевой уровень Банка")
-                fig_line.update_layout(title="Прогноз движения запасов Банка на 30 дней", xaxis_title="Дни", yaxis_title="Литры", height=290, margin=dict(l=20, r=20, t=40, b=20))
-                st.plotly_chart(fig_line, use_container_width=True)
-
             st.markdown("**🚚 Оперативный логистический баланс (Холодильник vs Морозильник на ближайшие 24 ч):**")
             lg1, lg2, lg3 = st.columns(3)
             lg1.metric("В Холодильнике (+2…+4 °C, до 48 ч)", f"{fmt_sp(log_info['fridge_l'])} л", f"План на 24 ч (повторн. + перех.): {fmt_sp(log_info['new_calves_need_rest_l'] + log_info['old_calves_pending_24h_l'])} л")
@@ -145,51 +160,62 @@ def render_colostrum_bank_module() -> None:
                 st.warning(f"⏳ **Срок хранения > 12 мес. по {len(log_info['over_12m_batches'])} партиям** ({', '.join(x['batch_code'] for x in log_info['over_12m_batches'])}): IgG сохранены, но возможна прогорклость жира — после проверки органолептики **переведите на 2..5-е сутки выпойки** (утилизация не требуется, если нет прогоркания).")
 
     if has_access("cb_block_containers"):
-        with st.expander("🧴 2. Подбор тары (4,0 л + 2,5 л), расчёт оборудования, расходников и схема полок", expanded=False):
-            frz_cap_eff = max(50.0, float(plan_cfg.get("freezer_vol_l", 400.0)) * 0.72)
+        with st.expander("🧴 2. Подбор тары (4,0 л + 2,0 л), склад пакетов и раздельные схемы Холодильника / Морозильника", expanded=False):
+            _cb_hint("Оптимальная фасовка под 3-кратную выпойку («1 разморозка = 1 выпойка без остатков»): плоские пакеты <b>4,0 л</b> — на 1-ю выпойку («Золотой час»); плоские пакеты <b>2,0 л</b> — на 2-ю и 3-ю выпойки. Плоский пакет компактно ложится на полку, легко переносится и равномерно оттаивает за 15–20 мин при 39–40 °C.")
             frg_cap_eff = max(40.0, float(plan_cfg.get("fridge_vol_l", 300.0)) * 0.65)
             need_freezers = max(1, math.ceil((plan_gold_l + plan_std_l) / frz_cap_eff))
             daily_need_l = round((calv_m / 30.0) * need_per_calf_l, 1)
-            need_fridges = max(1, math.ceil((daily_need_l * 2.0 + plan_trans_l * 0.25) / frg_cap_eff))
-
-            need_p4_m = math.ceil(calv_m * 1.15)
-            need_p25_m = math.ceil((calv_m * max(0.0, need_per_calf_l - 4.0) * 1.15) / 2.5)
-            stk_p4 = sum(int(c["stock_qty"]) for c in containers if float(c["volume_l"]) >= 3.5)
-            stk_p25 = sum(int(c["stock_qty"]) for c in containers if 1.5 <= float(c["volume_l"]) < 3.5)
+            need_fridges = max(1, math.ceil((daily_need_l * 2.0) / frg_cap_eff))
 
             eq1, eq2, eq3, eq4 = st.columns(4)
             eq1.metric("Морозильных камер", f"{need_freezers} шт.", f"По {fmt_sp(plan_cfg.get('freezer_vol_l', 400), 0)} л")
             eq2.metric("Холодильников (+2…+4 °C)", f"{need_fridges} шт.", f"По {fmt_sp(plan_cfg.get('fridge_vol_l', 300), 0)} л")
-            eq3.metric("Пакеты 4,0 л (1-я дача)", f"Факт: {fmt_sp(stk_p4, 0)} шт.", f"Расход/мес: ~{fmt_sp(need_p4_m, 0)} шт.")
-            eq4.metric("Пакеты 2,5 л (повторные)", f"Факт: {fmt_sp(stk_p25, 0)} шт.", f"Расход/мес: ~{fmt_sp(need_p25_m, 0)} шт.")
+            eq3.metric("Пакеты 4,0 л (1-я дача)", f"Факт: {fmt_sp(stk_p4, 0)} шт.", f"План/мес: ~{fmt_sp(need_p4_m, 0)} шт.")
+            eq4.metric("Пакеты 2,0 л (повторные)", f"Факт: {fmt_sp(stk_p2, 0)} шт.", f"План/мес: ~{fmt_sp(need_p2_m, 0)} шт.")
 
             ct1, ct2, ct3, ct4 = st.columns([1.8, 1, 1, 1])
-            c_name = ct1.text_input("Наименование тары *:", placeholder="Пакет 4,0 л (для 1-й выпойки)", key="cb_c_name")
-            c_vol = ct2.number_input("Объём 1 ед. (л):", 0.5, 20.0, 4.0, 0.5, key="cb_c_vol")
-            c_qty = ct3.number_input("Остаток на складе (шт.):", 0, 5000, 60, 5, key="cb_c_qty")
+            c_name = ct1.text_input("Наименование тары *:", placeholder="Пакет 2,0 л (повторная выпойка)", key="cb_c_name")
+            c_vol = ct2.number_input("Объём 1 ед. (л):", 0.5, 20.0, 2.0, 0.5, key="cb_c_vol")
+            c_qty = ct3.number_input("Остаток на складе (шт.):", 0, 5000, 100, 5, key="cb_c_qty")
             if ct4.button("➕ Сохранить тару", use_container_width=True, key="cb_c_add") and c_name.strip():
                 upsert_container_stock(farm_in, c_name.strip(), c_vol, c_qty)
                 st.rerun()
             if containers:
                 st.dataframe(pd.DataFrame([{"Тара для хранения": x["container_name"], "Объём (л)": fmt_sp(x["volume_l"]), "На складе (шт.)": fmt_sp(x["stock_qty"], 0), "Вместимость (л)": fmt_sp(x["volume_l"] * x["stock_qty"])} for x in containers]), use_container_width=True, hide_index=True)
+                del_c1, del_c2 = st.columns([2, 1])
+                sel_del_c = del_c1.selectbox("Удалить ошибочную тару со склада:", range(len(containers)), format_func=lambda i: f"{containers[i]['container_name']} ({containers[i]['volume_l']} л)", key="cb_del_c_sel")
+                if del_c2.button("🗑️ Удалить позицию тары", key="cb_del_c_btn", use_container_width=True):
+                    delete_container_stock(containers[sel_del_c]["cont_id"])
+                    st.rerun()
 
-            st.markdown("**🗺️ Визуальная схема размещения тары в морозильных камерах (FEFO — по сроку годности и качеству):**")
-            sorted_act = sorted(active_b, key=lambda x: x["expires_at"])
-            cells_html = "<div style='display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-top:6px;'>"
-            for idx_cell in range(1, 13):
-                cell_lbl = f"Камера {(idx_cell - 1)//4 + 1} / Полка {(idx_cell - 1)%4 + 1}"
-                if idx_cell <= len(sorted_act):
-                    b_it = sorted_act[idx_cell - 1]
-                    bg = "#dcfce7" if "Золотой" in b_it["quality_grade"] else ("#fef9c3" if "Стандарт" in b_it["quality_grade"] else "#ffedd5")
-                    bd = "#16a34a" if "Золотой" in b_it["quality_grade"] else ("#ca8a04" if "Стандарт" in b_it["quality_grade"] else "#ea580c")
-                    cells_html += f"<div style='background:{bg}; border:1.5px solid {bd}; border-radius:7px; padding:7px; font-size:12px;'><b>{cell_lbl}</b><br/>№ <b>{b_it['batch_code']}</b> ({fmt_sp(b_it['volume_left_l'])} л)<br/>{b_it['quality_grade'].split(' ')[0]} {b_it['brix_pct']}% Brix<br/><small>Годен до: {b_it['expires_at'][:10]}</small></div>"
+            frg_items = [b for b in active_b if "Холодильник" in b.get("storage_place", "")]
+            frz_items = sorted([b for b in active_b if "Морозил" in b.get("storage_place", "")], key=lambda x: x["expires_at"])
+
+            st.markdown("**🌡️ Схема № 1: Холодильник (+2…+4 °C — оперативный буфер до 48 часов):**")
+            h_frg = "<div style='display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:10px;'>"
+            for i_f in range(1, 5):
+                if i_f <= len(frg_items):
+                    bi = frg_items[i_f - 1]
+                    h_frg += f"<div style='background:#e0f2fe; border:1.5px solid #0284c7; border-radius:7px; padding:7px; font-size:12px;'><b>Холодильник / Полка {i_f}</b><br/>№ <b>{bi['batch_code']}</b> ({fmt_sp(bi['volume_left_l'])} л)<br/>{bi['brix_pct']}% Brix | {bi['status']}<br/><small>Использовать до: {bi['expires_at'].replace('T', ' ')}</small></div>"
                 else:
-                    cells_html += f"<div style='background:#f8fafc; border:1px dashed #94a3b8; border-radius:7px; padding:7px; font-size:12px; color:#64748b;'><b>{cell_lbl}</b><br/>⬜ Свободная ячейка<br/><small>Резерв под закладку</small></div>"
-            cells_html += "</div>"
-            st.markdown(cells_html, unsafe_allow_html=True)
+                    h_frg += f"<div style='background:#f8fafc; border:1px dashed #94a3b8; border-radius:7px; padding:7px; font-size:12px; color:#64748b;'><b>Холодильник / Полка {i_f}</b><br/>⬜ Свободно</div>"
+            st.markdown(h_frg + "</div>", unsafe_allow_html=True)
+
+            st.markdown("**❄️ Схема № 2: Морозильные камеры (−18…−20 °C — долгосрочный Банк по FEFO):**")
+            h_frz = "<div style='display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;'>"
+            for i_z in range(1, 9):
+                c_lbl = f"Морозилка {(i_z - 1)//4 + 1} / Полка {(i_z - 1)%4 + 1}"
+                if i_z <= len(frz_items):
+                    bi = frz_items[i_z - 1]
+                    bg = "#dcfce7" if "Золотой" in bi["quality_grade"] else "#fef9c3"
+                    bd = "#16a34a" if "Золотой" in bi["quality_grade"] else "#ca8a04"
+                    h_frz += f"<div style='background:{bg}; border:1.5px solid {bd}; border-radius:7px; padding:7px; font-size:12px;'><b>{c_lbl}</b><br/>№ <b>{bi['batch_code']}</b> ({fmt_sp(bi['volume_left_l'])} л)<br/>{bi['brix_pct']}% Brix | {bi['shelf_cell']}<br/><small>Годен до: {bi['expires_at'][:10]}</small></div>"
+                else:
+                    h_frz += f"<div style='background:#f8fafc; border:1px dashed #94a3b8; border-radius:7px; padding:7px; font-size:12px; color:#64748b;'><b>{c_lbl}</b><br/>⬜ Свободная ячейка</div>"
+            st.markdown(h_frz + "</div>", unsafe_allow_html=True)
 
     if has_access("cb_block_intake"):
-        with st.expander("➕ 3. Приёмка молозива, контроль качества (% Brix / IgG) и закладка в Банк", expanded=True):
+        with st.expander("➕ 3. Приёмка молозива, контроль качества (% Brix / IgG) и закладка в Банк", expanded=False):
             now_s = datetime.now().strftime("%Y-%m-%dT%H:%M")
             default_code = f"МЛ-{datetime.now().strftime('%m%d-%H%M')}"
             in1, in2, in3, in4 = st.columns([1.2, 1.3, 1.1, 0.9])
@@ -214,7 +240,7 @@ def render_colostrum_bank_module() -> None:
                 f"**Автофасовка по регламенту («1 разморозка = 1 выпойка»):** {packs_lbl}"
             )
 
-            cont_opts = ["Авторазбивка: пакеты 4,0 л (1-я дача) + 2,5 л (повторные) (4.0 л)"] + [f"{c['container_name']} ({c['volume_l']} л)" for c in containers]
+            cont_opts = ["Авторазбивка: пакеты 4,0 л (1-я дача) + 2,0 л (повторные) (4.0 л)"] + [f"{c['container_name']} ({c['volume_l']} л)" for c in containers]
             st1, st2, st3, st4 = st.columns([1.4, 1.3, 1.1, 1.2])
             b_cont = st1.selectbox("Используемая тара:", cont_opts, key="cb_b_cont")
             b_place = st2.selectbox("Режим и место хранения:", ["Морозильник (-18..-20°C)", "Холодильник (+2..+4°C, до 48 ч)"], key="cb_b_place")
@@ -292,6 +318,26 @@ def render_colostrum_bank_module() -> None:
                 if th3.button("🌡️ Зафиксировать начало разморозки", key="cb_th_btn", use_container_width=True):
                     update_batch_thaw_or_consume(sel_th_code, consume_l=0.0, new_status="На разморозке (готово к выпойке)", thaw_temp=th_temp)
                     st.success(f"✅ Порция `{sel_th_code}` переведена на разморозку при {th_temp} °C!")
+                    st.rerun()
+
+    if batches:
+            with st.expander("✏️ Исправить ошибку или удалить неверно введённую партию молозива", expanded=False):
+                ed_idx = st.selectbox("Выберите партию для исправления / удаления:", range(len(batches)), format_func=lambda i: f"№ {batches[i]['batch_code']} | Корова {batches[i]['cow_id']} | {batches[i]['brix_pct']}% Brix | {batches[i]['volume_left_l']} л | {batches[i]['storage_place']}", key="cb_ed_idx")
+                eb = batches[ed_idx]
+                ec1, ec2, ec3, ec4 = st.columns([1.1, 0.9, 0.9, 1.4])
+                ed_cow = ec1.text_input("Инв. № коровы:", value=eb["cow_id"], key=f"cb_ed_cow_{eb['batch_id']}")
+                ed_brix = ec2.number_input("% Brix:", 10.0, 40.0, float(eb["brix_pct"]), 0.5, key=f"cb_ed_bx_{eb['batch_id']}")
+                ed_vol = ec3.number_input("Остаток (л):", 0.0, 50.0, float(eb["volume_left_l"]), 0.5, key=f"cb_ed_vl_{eb['batch_id']}")
+                ed_place = ec4.selectbox("Место хранения:", ["Морозильник (-18..-20°C)", "Холодильник (+2..+4°C, до 48 ч)"], index=0 if "Морозил" in eb["storage_place"] else 1, key=f"cb_ed_pl_{eb['batch_id']}")
+                ed_cell = st.text_input("Ячейка / полка:", value=eb["shelf_cell"], key=f"cb_ed_cl_{eb['batch_id']}")
+                eb1, eb2 = st.columns(2)
+                if eb1.button("💾 Сохранить исправления по партии", key=f"cb_ed_save_{eb['batch_id']}", use_container_width=True):
+                    update_colostrum_batch_fields(eb["batch_id"], ed_cow.strip(), ed_brix, ed_vol, ed_place, ed_cell.strip())
+                    st.success("✅ Запись обновлена!")
+                    st.rerun()
+                if eb2.button("🗑️ Удалить ошибочную партию навсегда", key=f"cb_ed_del_{eb['batch_id']}", use_container_width=True):
+                    delete_colostrum_batch(eb["batch_id"])
+                    st.warning("🗑️ Ошибочная партия удалена из базы.")
                     st.rerun()
 
     if has_access("cb_func_dry_cow_alert") and len(batches) >= 3:
