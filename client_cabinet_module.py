@@ -115,7 +115,6 @@ def render_client_cabinet_module() -> None:
         "sessions_30d": ("kpi-ok", "⏱️ Активность в системе (30 дн.)", f"{len(sess_30d)} сессий", f"Время работы: {total_mins_30d} мин."),
         "docs_status": ("kpi-bad" if unclosed_pkgs else "kpi-ok", "📄 Закрытие документов", f"Открыто: {len(unclosed_pkgs)}" if unclosed_pkgs else "Всё закрыто", f"Пакетов в архиве: {len(packages)}"),
         "active_mods": ("kpi-warn", "🧩 Подключённые модули", f"{active_mods_cnt} из 9", "Настройка во вкладке «Модули»"),
-        "pending_tasks": ("kpi-ok" if open_tasks_cnt == 0 else "kpi-warn", "🔔 Незакрытые задачи", f"{open_tasks_cnt} шт.", "Контроль сроков и актов"),
         "team_users": ("kpi-ok", "👥 Аккаунты юрлица", f"{len(org_logins)} из 2", f"УНП: {unp_cur or 'не указан'}"),
         "contract_term": ("kpi-ok" if contracts else "kpi-warn", "📅 Договор и пролонгация", contracts[0]["contract_num"] if contracts else "Не оформлен", f"До {contracts[0]['valid_until']} (автопролонгация)" if contracts else "Требуется заполнить реквизиты"),
         "open_tasks": ("kpi-warn" if tasks else "kpi-ok", "🔔 Незакрытые задачи", f"{len(tasks)} шт.", "Контроль сроков и актов"),
