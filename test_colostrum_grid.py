@@ -36,9 +36,9 @@ def run_colostrum_math_audit() -> None:
                 if len(tr) != 3:
                     errors.append(f"Transition schedule len != 3 for bw={bw}")
 
-    for herd in:
+    for herd in range(200, 2200, 200):
         calv = max(1, round(herd * 0.92 / 12))
-        for days in:
+        for days in range(1, 8):
             for res_pct in [0.0, 15.0, 25.0, 35.0]:
                 checked += 1
                 need_calf = 6.5 + (days - 1) * 5.0
