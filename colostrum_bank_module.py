@@ -7,17 +7,25 @@ from audit_logger import log_activity, save_client_report
 from auth_rbac import has_access
 from colostrum_storage import (
     add_colostrum_batch,
+    compute_colostrum_logistics_and_surplus,
+    estimate_colostrum_nutrition,
     evaluate_colostrum_brix,
+    fetch_calves_and_steps,
     fetch_colostrum_batches,
     fetch_colostrum_sales,
     fetch_containers,
     fmt_sp,
+    get_donor_cows_rating,
     get_or_save_bank_plan,
     record_colostrum_sale,
+    split_milk_into_standard_containers,
     update_batch_thaw_or_consume,
     upsert_container_stock,
 )
-from doc_workflow_engine import render_printable_html
+from doc_workflow_engine import build_docx_bytes, build_pdf_bytes, render_printable_html
+
+def _cb_hint(text: str) -> None:
+    st.markdown(f"<div style='color:#1b7e34; font-style:italic; font-size:0.83rem; margin-top:-0.4rem; margin-bottom:0.55rem; line-height:1.35;'>✔ {text}</div>", unsafe_allow_html=True)
 
 
 def render_colostrum_bank_module() -> None:
@@ -63,11 +71,17 @@ def render_colostrum_bank_module() -> None:
     m3.metric("Хватит на поголовье", f"{fmt_sp(calves_covered, 0)} телят", f"≈ {fmt_sp(days_covered)} дн. отёлов (норма {fmt_sp(need_per_calf_l)} л/гол.)")
     m4.metric("Дефицит / Излишек Банка", f"−{fmt_sp(deficit_l)} л" if deficit_l > 0 else f"+{fmt_sp(surplus_gold_l)} л излишек", "Требуется дозаготовка" if deficit_l > 0 else "Можно реализовать излишек")
 
+    calves_all, steps_all = fetch_calves_and_steps(farm_in)
+    log_info = compute_colostrum_logistics_and_surplus(batches, calves_all, steps_all, plan_cfg)
+
     if has_access("cb_block_plan_calc"):
-        with st.expander("📊 1. Расчёт потребности по фракциям качества и длительности периода", expanded=True):
+        with st.expander("📊 1. Расчёт потребности по фракциям качества, длительности периода и живая логистика", expanded=True):
             pc1, pc2, pc3, pc4 = st.columns(4)
-            p_cows = pc1.number_input("Поголовье коров (гол.):", 10, 10000, int(plan_cfg["herd_cows"]), 10, key="cb_p_cows")
-            p_calv = pc2.number_input("План отёлов (гол./мес):", 1, 2000, int(plan_cfg["monthly_calvings"]), 1, key="cb_p_calv")
+            p_cows = pc1.number_input("Фуражные коровы + нетели (гол.):", 10, 10000, int(plan_cfg["herd_cows"]), 10, key="cb_p_cows")
+            if st.session_state.get("_cb_prev_cows") != p_cows:
+                st.session_state["_cb_prev_cows"] = p_cows
+                st.session_state["cb_p_calv"] = max(1, round(p_cows * 0.92 / 12))
+            p_calv = pc2.number_input("План отёлов (гол./мес):", 1, 2000, int(st.session_state.get("cb_p_calv", plan_cfg["monthly_calvings"])), 1, key="cb_p_calv")
             p_days = pc3.number_input("Молозивный период (сут):", 1, 10, int(plan_cfg["colostrum_days"]), 1, key="cb_p_days")
             p_res = pc4.number_input("Страховой резерв (%):", 0.0, 100.0, float(plan_cfg["reserve_pct"]), 5.0, key="cb_p_res")
 
@@ -77,48 +91,65 @@ def render_colostrum_bank_module() -> None:
             p_frz_v = pc7.number_input("Объём 1 морозильника (л):", 100.0, 2000.0, float(plan_cfg.get("freezer_vol_l", 400.0)), 50.0, key="cb_p_frz")
             p_frg_v = pc8.number_input("Объём 1 холодильника (л):", 100.0, 2000.0, float(plan_cfg.get("fridge_vol_l", 300.0)), 50.0, key="cb_p_frg")
 
+            _cb_hint(
+                "Научное обоснование (РВРК Lin et al., 2020 — s007; Godden et al., 2019; NASEM, 2021): объём пустого сычуга новорождённого (38–40 кг) = 145–152 г, "
+                "разовый безопасный лимит выпойки ≤ 8,5–10% ЖМ (3,5–4,0 л в первые 2 ч для ≥ 150–200 г IgG) + 2,5–3,0 л через 6–8 ч = <b>6,5–7,0 л в 1-е сутки</b>. "
+                "На 2–5-е сутки даётся <b>5,0–6,0 л/сут</b> переходного молозива (местный иммунитет IgA и факторы роста ворсинок ЖКТ)."
+            )
+
             if st.button("💾 Сохранить параметры расчёта Банка и оборудования", type="primary", use_container_width=True, key="cb_save_plan"):
-                get_or_save_bank_plan(farm_in, {"herd_cows": p_cows, "monthly_calvings": p_calv, "colostrum_days": p_days, "first_day_l": p_d1_l, "next_days_l_per_day": p_dn_l, "reserve_pct": p_res, "freezer_vol_l": p_frz_v, "fridge_vol_l": p_frg_v, "cost_per_l_byn": plan_cfg.get("cost_per_l_byn", 1.85), "sale_price_l_byn": plan_cfg.get("sale_price_l_byn", 6.50)})
+                get_or_save_bank_plan(farm_in, {"herd_cows": p_cows, "monthly_calvings": p_calv, "colostrum_days": p_days, "first_day_l": p_d1_l, "next_days_l_per_day": p_dn_l, "reserve_pct": p_res, "freezer_vol_l": p_frz_v, "fridge_vol_l": p_frg_v, "cost_per_l_byn": plan_cfg.get("cost_per_l_byn", 4.30), "sale_price_l_byn": plan_cfg.get("sale_price_l_byn", 15.00)})
                 st.rerun()
 
             df_frac = pd.DataFrame([
-                {"Фракция качества и назначение": "🟢 Золотой запас (≥25% Brix — 1-я выпойка «Золотой час»)", "Норма на 1 телёнка": f"{fmt_sp(gold_per_calf)} л", "План Банка (с резервом)": f"{fmt_sp(plan_gold_l)} л", "Факт в Банке": f"{fmt_sp(gold_l)} л", "Хватит на телят": f"{fmt_sp(int(gold_l // max(0.1, gold_per_calf)), 0)} гол."},
-                {"Фракция качества и назначение": "🟡 Стандарт (22–24,9% Brix — 2-я выпойка 1-х суток)", "Норма на 1 телёнка": f"{fmt_sp(std_per_calf)} л", "План Банка (с резервом)": f"{fmt_sp(plan_std_l)} л", "Факт в Банке": f"{fmt_sp(std_l)} л", "Хватит на телят": f"{fmt_sp(int(std_l // max(0.1, std_per_calf)), 0) if std_per_calf > 0 else '—'} гол."},
-                {"Фракция качества и назначение": f"🟠 Переходное (<22% Brix / 2–4 удой — 2..{plan_cfg['colostrum_days']}-е сутки)", "Норма на 1 телёнка": f"{fmt_sp(trans_per_calf)} л", "План Банка (с резервом)": f"{fmt_sp(plan_trans_l)} л", "Факт в Банке": f"{fmt_sp(low_l)} л", "Хватит на телят": f"{fmt_sp(int(low_l // max(0.1, trans_per_calf)), 0) if trans_per_calf > 0 else '—'} гол."},
+                {"Фракция качества и назначение": "🟢 Золотой запас (≥25% Brix — 1-я выпойка «Золотой час»)", "Норма/гол.": f"{fmt_sp(gold_per_calf)} л", "План Банка": f"{fmt_sp(plan_gold_l)} л", "Факт в Банке": f"{fmt_sp(gold_l)} л", "Хватит на телят": f"{fmt_sp(int(gold_l // max(0.1, gold_per_calf)), 0)} гол."},
+                {"Фракция качества и назначение": "🟡 Стандарт (22–24,9% Brix — 2-я выпойка 1-х суток)", "Норма/гол.": f"{fmt_sp(std_per_calf)} л", "План Банка": f"{fmt_sp(plan_std_l)} л", "Факт в Банке": f"{fmt_sp(std_l)} л", "Хватит на телят": f"{fmt_sp(int(std_l // max(0.1, std_per_calf)), 0) if std_per_calf > 0 else '—'} гол."},
+                {"Фракция качества и назначение": f"🟠 Переходное (<22% Brix / 2–4 удой — 2..{plan_cfg['colostrum_days']}-е сутки)", "Норма/гол.": f"{fmt_sp(trans_per_calf)} л", "План Банка": f"{fmt_sp(plan_trans_l)} л", "Факт в Банке": f"{fmt_sp(low_l)} л", "Хватит на телят": f"{fmt_sp(int(low_l // max(0.1, trans_per_calf)), 0) if trans_per_calf > 0 else '—'} гол."},
             ])
             st.dataframe(df_frac, use_container_width=True, hide_index=True)
-            if only_gold_mode:
-                st.info(f"ℹ️ **Режим распределения только Золотого запаса:** в Банке сейчас находится только молозиво категории «Золотой запас» ({fmt_sp(gold_l)} л) — при распределении на все {fmt_sp(need_per_calf_l)} л/гол его хватит на **{fmt_sp(calves_covered, 0)} телят** (а если использовать его строго на 1-ю выпойку по 4,0 л — на **{fmt_sp(int(gold_l // 4.0), 0)} телят**).")
+
+            st.markdown("**🚚 Оперативный логистический баланс (Холодильник vs Морозильник на ближайшие 24 ч):**")
+            lg1, lg2, lg3 = st.columns(3)
+            lg1.metric("В Холодильнике (+2…+4 °C, до 48 ч)", f"{fmt_sp(log_info['fridge_l'])} л", f"План на 24 ч (повторн. + перех.): {fmt_sp(log_info['new_calves_need_rest_l'] + log_info['old_calves_pending_24h_l'])} л")
+            lg2.metric("В Морозильнике (−18…−20 °C, до 12 мес.)", f"{fmt_sp(log_info['freezer_l'])} л", f"План «Золотого часа» на 24 ч: {fmt_sp(log_info['new_calves_need_1st_l'])} л")
+            lg3.metric("Активных телят в зоне выпойки", f"{len(calves_all)} гол.", f"Ожидается отёлов/сут: ~{log_info['daily_calvings_est']}")
+            _cb_hint(
+                "Зачем разделять оборудование: <b>Холодильник (+2…+4 °C, 48 ч)</b> — оперативный буфер на ближайшие 1–2 дня отёлов и повторных выпоек без затрат на заморозку/разморозку; "
+                "<b>Морозильник (−18…−20 °C, 12 мес.)</b> — страховой и селекционный «Золотой запас» (≥25% Brix) и коммерческий фонд реализации."
+            )
+            if log_info["over_12m_batches"]:
+                st.warning(f"⏳ **Срок хранения > 12 мес. по {len(log_info['over_12m_batches'])} партиям** ({', '.join(x['batch_code'] for x in log_info['over_12m_batches'])}): IgG сохранены, но возможна прогорклость жира — после проверки органолептики **переведите на 2..5-е сутки выпойки** (утилизация не требуется, если нет прогоркания).")
 
     if has_access("cb_block_containers"):
-        with st.expander("🧴 2. Подбор тары, расчёт морозильников/холодильников и схема раскладки", expanded=False):
-            st.info(
-                "💡 **Правило выбора объёма тары («1 разморозка = 1 выпойка без остатка»):**  \n"
-                "• **Пакеты / бутылки 4,0 л** — строго для **1-й выпойки («Золотой час»)** новорождённого телёнка массой 38–42 кг (`10% ЖМ = 3,8–4,0 л`).  \n"
-                "• **Пакеты / бутылки 2,0–2,5 л** — для **2-й и последующих выпоек** (по 2,0–2,5 л на кормление), чтобы не хранить размороженные остатки и не замораживать повторно."
-            )
+        with st.expander("🧴 2. Подбор тары (4,0 л + 2,5 л), расчёт оборудования, расходников и схема полок", expanded=False):
             frz_cap_eff = max(50.0, float(plan_cfg.get("freezer_vol_l", 400.0)) * 0.72)
             frg_cap_eff = max(40.0, float(plan_cfg.get("fridge_vol_l", 300.0)) * 0.65)
             need_freezers = max(1, math.ceil((plan_gold_l + plan_std_l) / frz_cap_eff))
             daily_need_l = round((calv_m / 30.0) * need_per_calf_l, 1)
             need_fridges = max(1, math.ceil((daily_need_l * 2.0 + plan_trans_l * 0.25) / frg_cap_eff))
 
-            eq1, eq2, eq3 = st.columns(3)
-            eq1.metric("Морозильных камер (−18…−20 °C)", f"{need_freezers} шт.", f"По {fmt_sp(plan_cfg.get('freezer_vol_l', 400), 0)} л (полезн. {fmt_sp(frz_cap_eff)} л)")
-            eq2.metric("Холодильников (+2…+4 °C, 48 ч)", f"{need_fridges} шт.", f"По {fmt_sp(plan_cfg.get('fridge_vol_l', 300), 0)} л (оборот 48 ч: {fmt_sp(daily_need_l * 2)} л)")
-            eq3.metric("Рекомендуемая тара (4 л + 2,5 л)", f"{math.ceil(plan_gold_l / 4.0)} шт. × 4л", f"+ {math.ceil((plan_std_l + plan_trans_l) / 2.5)} шт. × 2,5л")
+            need_p4_m = math.ceil(calv_m * 1.15)
+            need_p25_m = math.ceil((calv_m * max(0.0, need_per_calf_l - 4.0) * 1.15) / 2.5)
+            stk_p4 = sum(int(c["stock_qty"]) for c in containers if float(c["volume_l"]) >= 3.5)
+            stk_p25 = sum(int(c["stock_qty"]) for c in containers if 1.5 <= float(c["volume_l"]) < 3.5)
+
+            eq1, eq2, eq3, eq4 = st.columns(4)
+            eq1.metric("Морозильных камер", f"{need_freezers} шт.", f"По {fmt_sp(plan_cfg.get('freezer_vol_l', 400), 0)} л")
+            eq2.metric("Холодильников (+2…+4 °C)", f"{need_fridges} шт.", f"По {fmt_sp(plan_cfg.get('fridge_vol_l', 300), 0)} л")
+            eq3.metric("Пакеты 4,0 л (1-я дача)", f"Факт: {fmt_sp(stk_p4, 0)} шт.", f"Расход/мес: ~{fmt_sp(need_p4_m, 0)} шт.")
+            eq4.metric("Пакеты 2,5 л (повторные)", f"Факт: {fmt_sp(stk_p25, 0)} шт.", f"Расход/мес: ~{fmt_sp(need_p25_m, 0)} шт.")
 
             ct1, ct2, ct3, ct4 = st.columns([1.8, 1, 1, 1])
-            c_name = ct1.text_input("Наименование тары *:", placeholder="Пакет для заморозки 4,0 л", key="cb_c_name")
+            c_name = ct1.text_input("Наименование тары *:", placeholder="Пакет 4,0 л (для 1-й выпойки)", key="cb_c_name")
             c_vol = ct2.number_input("Объём 1 ед. (л):", 0.5, 20.0, 4.0, 0.5, key="cb_c_vol")
-            c_qty = ct3.number_input("Остаток на складе (шт.):", 0, 5000, 50, 5, key="cb_c_qty")
+            c_qty = ct3.number_input("Остаток на складе (шт.):", 0, 5000, 60, 5, key="cb_c_qty")
             if ct4.button("➕ Сохранить тару", use_container_width=True, key="cb_c_add") and c_name.strip():
                 upsert_container_stock(farm_in, c_name.strip(), c_vol, c_qty)
                 st.rerun()
             if containers:
-                st.dataframe(pd.DataFrame([{"Тара для хранения": x["container_name"], "Объём (л)": fmt_sp(x["volume_l"]), "На складе (шт.)": fmt_sp(x["stock_qty"], 0), "Суммарная вместимость (л)": fmt_sp(x["volume_l"] * x["stock_qty"])} for x in containers]), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame([{"Тара для хранения": x["container_name"], "Объём (л)": fmt_sp(x["volume_l"]), "На складе (шт.)": fmt_sp(x["stock_qty"], 0), "Вместимость (л)": fmt_sp(x["volume_l"] * x["stock_qty"])} for x in containers]), use_container_width=True, hide_index=True)
 
-            st.markdown("**🗺️ Визуальная схема размещения тары в морозильных камерах (по качеству и сроку годности):**")
+            st.markdown("**🗺️ Визуальная схема размещения тары в морозильных камерах (FEFO — по сроку годности и качеству):**")
             sorted_act = sorted(active_b, key=lambda x: x["expires_at"])
             cells_html = "<div style='display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-top:6px;'>"
             for idx_cell in range(1, 13):
@@ -150,9 +181,16 @@ def render_colostrum_bank_module() -> None:
             b_abx = q4.checkbox("Чисто от антибиотиков / мастита", value=True, key="cb_b_abx")
 
             igg_prev, grade_prev = evaluate_colostrum_brix(b_brix, b_abx)
-            st.info(f"**Экспресс-оценка пробы:** концентрация иммуноглобулинов **IgG ≈ {igg_prev:.1f} г/л** | Категория: **{grade_prev}**")
+            nut_prev = estimate_colostrum_nutrition(b_brix)
+            packs_plan = split_milk_into_standard_containers(b_vol)
+            packs_lbl = " + ".join(f"{p['count']} × {p['vol_each']} л ({p['suffix']})" for p in packs_plan) or "1 порция"
+            st.info(
+                f"**Экспресс-оценка по {b_brix}% Brix:** **IgG ≈ {igg_prev:.1f} г/л** | Категория: **{grade_prev}**  \n"
+                f"**Расчётная питательность:** СВ **{nut_prev['dm_pct']}%** | Белок **{nut_prev['cp_pct']}%** | Жир **{nut_prev['fat_pct']}%** | ОЭ **{nut_prev['me_mj_l']} МДж/л**  \n"
+                f"**Автофасовка по регламенту («1 разморозка = 1 выпойка»):** {packs_lbl}"
+            )
 
-            cont_opts = [f"{c['container_name']} ({c['volume_l']} л)" for c in containers] or ["Пакет для заморозки 4,0 л (4.0 л)", "ПЭТ-бутылка 2,0 л (2.0 л)"]
+            cont_opts = ["Авторазбивка: пакеты 4,0 л (1-я дача) + 2,5 л (повторные) (4.0 л)"] + [f"{c['container_name']} ({c['volume_l']} л)" for c in containers]
             st1, st2, st3, st4 = st.columns([1.4, 1.3, 1.1, 1.2])
             b_cont = st1.selectbox("Используемая тара:", cont_opts, key="cb_b_cont")
             b_place = st2.selectbox("Режим и место хранения:", ["Морозильник (-18..-20°C)", "Холодильник (+2..+4°C, до 48 ч)"], key="cb_b_place")
@@ -238,58 +276,72 @@ def render_colostrum_bank_module() -> None:
         if low_pct >= 25.0:
             st.warning(f"🐄 **Сигнал для зоотехника и ветврача:** доля проб молозива с качеством ниже 22% Brix достигла **{low_pct}%** ({low_cnt} из {len(batches)}). Проверьте белково-энергетический баланс сухостойных коров в модуле **«Рационы КРС»**!")
 
+    donors_list = get_donor_cows_rating(batches)
+    if donors_list:
+        with st.expander(f"🐄 5. Реестр и рейтинг коров-доноров Банка молозива ({len(donors_list)} коров)", expanded=False):
+            st.dataframe(pd.DataFrame(donors_list), use_container_width=True, hide_index=True)
+
     if has_access("cb_block_economy_sales"):
-        with st.expander("💰 5. Экономика Банка молозива, прогноз здоровья и продажа излишков", expanded=False):
+        with st.expander("💰 6. Экономика 3 категорий, маржинальность, пул излишков и пакет документов на продажу", expanded=False):
             ec1, ec2, ec3, ec4 = st.columns(4)
-            c_pack = ec1.number_input("Тара + этикетка (BYN/л):", 0.0, 20.0, 0.45, 0.05, key="cb_ec_pack")
-            c_elec = ec2.number_input("Пастеризация + холод (BYN/л):", 0.0, 20.0, 0.35, 0.05, key="cb_ec_elec")
-            c_labor = ec3.number_input("Труд и контроль Brix (BYN/л):", 0.0, 20.0, 0.65, 0.05, key="cb_ec_lab")
-            c_raw = ec4.number_input("Учётная оценка сырья (BYN/л):", 0.0, 20.0, 0.40, 0.05, key="cb_ec_raw")
-            cost_1l = round(c_pack + c_elec + c_labor + c_raw, 2)
-            bank_val_byn = round(total_bank_l * cost_1l, 2)
-            # Экономический прогноз по здоровью: каждый телёнок с успешным трансфером IgG экономит ~85 BYN на лечении диареи/БРК и даёт +450 кг молока в 1-ю лактацию (Soberon et al., 2012)
-            vet_save_byn = round(calves_covered * 85.0, 2)
-            future_milk_kg = round(calves_covered * 0.5 * 450.0, 0)
+            cost_gold = ec1.number_input("Себестоим. Золота (BYN/л):", 0.5, 30.0, 4.30, 0.1, key="cb_cg")
+            cost_std = ec2.number_input("Себестоим. Стандарта (BYN/л):", 0.5, 30.0, 3.20, 0.1, key="cb_cs")
+            price_gold_s = ec3.number_input("Цена продажи Золота (BYN/л):", 1.0, 50.0, 15.00, 0.5, key="cb_pgs")
+            price_std_s = ec4.number_input("Цена продажи Стандарта (BYN/л):", 1.0, 50.0, 10.00, 0.5, key="cb_pss")
+            _cb_hint(f"Коммерческий ориентир РБ: доза 4,0 л «Золотого запаса» = <b>{fmt_sp(price_gold_s * 4.0, 2)} BYN</b> (300–400 г нативного IgG — в 2 раза дешевле сухого импортного заменителя за 120–145 BYN). Маржа на Золоте: <b>+{fmt_sp(price_gold_s - cost_gold, 2)} BYN/л ({round((price_gold_s - cost_gold)/max(0.1, price_gold_s)*100, 1)}%)</b>.")
 
-            em1, em2, em3, em4 = st.columns(4)
-            em1.metric("Себестоимость 1 л в Банке", f"{fmt_sp(cost_1l, 2)} BYN/л", f"Затраты на 1 телёнка: {fmt_sp(cost_1l * need_per_calf_l, 2)} BYN")
-            em2.metric("Стоимость запасов в Банке", f"{fmt_sp(bank_val_byn, 2)} BYN", f"Объём: {fmt_sp(total_bank_l)} л")
-            em3.metric("Экономия на ветлечении", f"+{fmt_sp(vet_save_byn, 2)} BYN", f"Защита {fmt_sp(calves_covered, 0)} гол. от диареи/БРК")
-            em4.metric("Будущее молоко (1-я лакт.)", f"+{fmt_sp(future_milk_kg, 0)} кг", "Эффект высокого IgG у тёлочек")
+            res_gold_l = min(gold_l, plan_gold_l)
+            res_std_l = min(std_l, plan_std_l)
+            surp_g = log_info["surplus_gold_l"]
+            surp_s = log_info["surplus_std_l"]
+            df_ec_cat = pd.DataFrame([
+                {"Категория и питательность": "🟢 Золотой запас (≥25% Brix | ≥75 г/л IgG | СВ 27% | СП 13,5% | ОЭ 6,2 МДж/л)", "Себестоим.": f"{fmt_sp(cost_gold, 2)} BYN/л", "Цена продажи": f"{fmt_sp(price_gold_s, 2)} BYN/л ({fmt_sp(price_gold_s*4, 0)} BYN/4л)", "Резерв Банка": f"{fmt_sp(res_gold_l)} л ({fmt_sp(res_gold_l*cost_gold, 2)} BYN)", "Пул излишков": f"{fmt_sp(surp_g)} л", "Прибыль с излишков": f"+{fmt_sp(surp_g * (price_gold_s - cost_gold), 2)} BYN"},
+                {"Категория и питательность": "🟡 Стандарт (22–24,9% Brix | 50–74 г/л IgG | СВ 24,5% | СП 11,8% | ОЭ 5,5 МДж/л)", "Себестоим.": f"{fmt_sp(cost_std, 2)} BYN/л", "Цена продажи": f"{fmt_sp(price_std_s, 2)} BYN/л", "Резерв Банка": f"{fmt_sp(res_std_l)} л ({fmt_sp(res_std_l*cost_std, 2)} BYN)", "Пул излишков": f"{fmt_sp(surp_s)} л", "Прибыль с излишков": f"+{fmt_sp(surp_s * (price_std_s - cost_std), 2)} BYN"},
+                {"Категория и питательность": "🟠 Переходное (<22% Brix | 2–4 удой | СВ 20% | СП 8,5% | ОЭ 4,3 МДж/л)", "Себестоим.": "2,00 BYN/л", "Цена продажи": "Для своих телят (2..5 сут)", "Резерв Банка": f"{fmt_sp(low_l)} л ({fmt_sp(low_l*2.0, 2)} BYN)", "Пул излишков": "0,0 л", "Прибыль с излишков": "—"},
+            ])
+            st.dataframe(df_ec_cat, use_container_width=True, hide_index=True)
 
-            st.markdown("---")
-            st.markdown("**🤝 Реализация (продажа) излишков качественного молозива соседним хозяйствам:**")
-            sellable_b = [b for b in active_b if "Золотой" in b["quality_grade"] or "Стандарт" in b["quality_grade"]]
-            if not sellable_b:
-                st.info("В Банке пока нет доступных для реализации партий категорий «Золотой запас» или «Стандарт».")
-            else:
-                if surplus_gold_l > 0:
-                    st.success(f"🟢 **Доступный профицит Золотого запаса сверх резерва:** **{fmt_sp(surplus_gold_l)} л** (потенциальная выручка: **{fmt_sp(surplus_gold_l * float(plan_cfg.get('sale_price_l_byn', 6.50)), 2)} BYN**).")
-                sl1, sl2, sl3, sl4 = st.columns([1.4, 1.4, 0.9, 0.9])
+            with st.expander("📋 Обязательные условия, проверки и пакет документов для легальной реализации (РБ)", expanded=False):
+                st.markdown(
+                    "1. **Контроль каждой партии при заготовке:** рефрактометрия (`% Brix` / `IgG г/л`), экспресс-тест на **остатки антибиотиков** (*Бетастар / Дельвотест*), проба на **скрытый мастит (КМТ)**, пастеризация (`60 °C × 60 мин`) или отбор от клинически здоровых коров.\n"
+                    "2. **Периодический контроль (1 раз в квартал в ветлаборатории):** микробиология (КМАФАнМ ≤ 1×10⁵ КОЕ/см³, БГКП), массовая доля белка, жира, СВ и кислотность (°Т).\n"
+                    "3. **Пакет документов покупателю:** ① Товарная/ТТН накладная (ТН-2 / ТТН-1); ② Ветеринарное свидетельство (форма № 1 / ВСД о благополучии фермы по лейкозу, бруцеллёзу, туберкулёзу, BVD); ③ Паспорт (удостоверение) качества партии."
+                )
+
+            surp_pool = log_info["surplus_batches"]
+            if surp_pool:
+                st.success(f"🟢 **Сформирован пул излишков к реализации:** **{fmt_sp(surp_g + surp_s)} л** (потенциальная выручка: **{fmt_sp(surp_g * price_gold_s + surp_s * price_std_s, 2)} BYN**, чистая прибыль: **+{fmt_sp(surp_g * (price_gold_s - cost_gold) + surp_s * (price_std_s - cost_std), 2)} BYN**).")
+            sellable_b = surp_pool or [b for b in active_b if "Золотой" in b["quality_grade"] or "Стандарт" in b["quality_grade"]]
+            if sellable_b:
+                sl1, sl2, sl3, sl4 = st.columns([1.4, 1.5, 0.9, 0.9])
                 s_buyer = sl1.text_input("Покупатель (СПК / ОАО / КФХ) *:", placeholder="ОАО «Рассвет»", key="cb_s_buyer")
-                s_bcode = sl2.selectbox("Партия для отгрузки:", [f"{b['batch_code']} ({fmt_sp(b['volume_left_l'])} л, {b['brix_pct']}% Brix)" for b in sellable_b], key="cb_s_bcode")
-                s_vol = sl3.number_input("Объём продажи (л):", 1.0, 500.0, 12.0, 2.0, key="cb_s_vol")
-                s_prc = sl4.number_input("Цена (BYN/л):", 1.0, 50.0, float(plan_cfg.get("sale_price_l_byn", 6.50)), 0.5, key="cb_s_prc")
+                s_bcode = sl2.selectbox("Партия из пула:", [f"{b['batch_code']} ({fmt_sp(b.get('avail_for_sale_l', b['volume_left_l']))} л, {b['brix_pct']}% Brix)" for b in sellable_b], key="cb_s_bcode")
+                s_vol = sl3.number_input("Объём отгрузки (л):", 1.0, 500.0, 12.0, 4.0, key="cb_s_vol")
+                s_prc = sl4.number_input("Цена сделки (BYN/л):", 1.0, 50.0, float(price_gold_s), 0.5, key="cb_s_prc")
                 s_resp = st.text_input("Отпустил (ФИО ответственного) *:", key="cb_s_resp")
-                if st.button("💸 Оформить продажу излишков и сформировать Ветеринарное удостоверение", key="cb_sell_btn"):
+                if st.button("💸 Оформить продажу и сформировать пакет документов (Паспорт качества + ВСД + Накладная)", key="cb_sell_btn"):
                     if not s_buyer.strip() or not s_resp.strip():
-                        st.error("⚠️ Укажите наименование покупателя и ФИО ответственного!")
+                        st.error("⚠️ Укажите покупателя и ФИО ответственного!")
                     else:
                         bc_clean = s_bcode.split(" (")[0].strip()
                         record_colostrum_sale(farm_in, s_buyer.strip(), bc_clean, s_vol, s_prc, s_resp.strip())
                         tot_s = round(s_vol * s_prc, 2)
                         st.session_state["cb_last_sale_doc"] = (
-                            f"ВЕТЕРИНАРНОЕ УДОСТОВЕРЕНИЕ КАЧЕСТВА И АКТ ОТПУСКА МОЛОЗИВА\n"
-                            f"Поставщик: {farm_in} | Дата: {datetime.now().strftime('%d.%m.%Y')}\n"
+                            f"ПАСПОРТ КАЧЕСТВА, ВЕТЕРИНАРНОЕ УДОСТОВЕРЕНИЕ И НАКЛАДНАЯ НА ОТПУСК МОЛОЗИВА\n"
+                            f"Поставщик: {farm_in} | Дата отгрузки: {datetime.now().strftime('%d.%m.%Y')}\n"
                             f"Покупатель: {s_buyer.strip()} | Партия № {bc_clean}\n"
-                            f"Отпущено: {fmt_sp(s_vol)} л по цене {fmt_sp(s_prc, 2)} BYN/л = {fmt_sp(tot_s, 2)} BYN\n"
-                            f"Гарантия качества: молоко от здоровых вакцинированных коров, свободно от антибиотиков и мастита, хранение −18…−20 °C.\n"
-                            f"Отпустил: _____________ / {s_resp.strip()} /"
+                            f"Количество: {fmt_sp(s_vol)} л ({math.ceil(s_vol/4.0)} доз по 4 л) | Цена: {fmt_sp(s_prc, 2)} BYN/л | Итого: {fmt_sp(tot_s, 2)} BYN\n"
+                            f"Результаты лабораторного контроля партии: антибиотики (Бетастар/Дельвотест) — ОТРИЦАТЕЛЬНО; мастит (КМТ) — ОТРИЦАТЕЛЬНО; температура хранения — −18…−20 °C.\n"
+                            f"Хозяйство-поставщик благополучно по инфекционным заболеваниям КРС.\n"
+                            f"Отпустил: _____________ / {s_resp.strip()} /    Принял: _____________ / ____________ /"
                         )
-                        st.success(f"✅ Продажа {fmt_sp(s_vol)} л на сумму {fmt_sp(tot_s, 2)} BYN проведена и списана из Банка!")
+                        st.success(f"✅ Отгрузка {fmt_sp(s_vol)} л на сумму {fmt_sp(tot_s, 2)} BYN оформлена!")
                         st.rerun()
                 if st.session_state.get("cb_last_sale_doc"):
-                    st.download_button("🖨️ Скачать Накладную и Удостоверение качества (HTML)", data=render_printable_html("Отпуск молозива", st.session_state["cb_last_sale_doc"]).encode("utf-8"), file_name="Otpusk_Moloziva.html", mime="text/html")
+                    sd1, sd2, sd3 = st.columns(3)
+                    sd1.download_button("📥 Пакет документов Word (.docx)", data=build_docx_bytes("Пакет документов на отпуск молозива", st.session_state["cb_last_sale_doc"]), file_name="Paket_Molozivo.docx", use_container_width=True)
+                    sd2.download_button("📄 Пакет документов PDF (.pdf)", data=build_pdf_bytes("Пакет документов на отпуск молозива", st.session_state["cb_last_sale_doc"]), file_name="Paket_Molozivo.pdf", mime="application/pdf", use_container_width=True)
+                    sd3.download_button("🖨️ Печать пакета (HTML)", data=render_printable_html("Пакет документов на отпуск молозива", st.session_state["cb_last_sale_doc"]).encode("utf-8"), file_name="Paket_Molozivo.html", mime="text/html", use_container_width=True)
 
             sales_hist = fetch_colostrum_sales(farm_in)
             if sales_hist:

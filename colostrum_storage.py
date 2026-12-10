@@ -1,3 +1,4 @@
+import math
 import json
 import sqlite3
 import uuid
@@ -478,3 +479,113 @@ def fetch_colostrum_sales(farm_name: Optional[str] = None) -> List[Dict[str, Any
         return [dict(zip(cols, r)) for r in cur.fetchall()]
     finally:
         conn.close()
+
+def estimate_colostrum_nutrition(brix_pct: float) -> Dict[str, float]:
+    """Расчёт питательности молозива по показанию рефрактометра (% Brix): IgG, СВ, белок, жир и ОЭ (Quigley / Morrill / NASEM)."""
+    bx = max(10.0, float(brix_pct))
+    igg_gl = round(max(0.0, 5.1 * bx - 61.5), 1)
+    dm_pct = round(bx + 2.1, 1)
+    cp_pct = round(max(3.2, 0.58 * bx - 1.2), 1)
+    fat_pct = round(max(3.5, 0.24 * bx + 1.1), 1)
+    me_mj_l = round(max(2.8, 0.21 * bx + 0.95), 2)
+    return {"igg_gl": igg_gl, "dm_pct": dm_pct, "cp_pct": cp_pct, "fat_pct": fat_pct, "me_mj_l": me_mj_l}
+
+def split_milk_into_standard_containers(total_l: float) -> List[Dict[str, Any]]:
+    """Автоматически распределяет удой молозива на стандартные пакеты/бутылки 4,0 л (1-я выпойка) и 2,5 л (повторные дачи)."""
+    rem = round(float(total_l), 2)
+    packs: List[Dict[str, Any]] = []
+    n_4l = int(rem // 4.0)
+    if n_4l > 0:
+        packs.append({"suffix": "4L", "container_type": "Пакет / бутылка 4,0 л (1-я выпойка «Золотой час»)", "vol_each": 4.0, "count": n_4l, "vol_sum": round(n_4l * 4.0, 1)})
+        rem = round(rem - n_4l * 4.0, 2)
+    if rem >= 0.5:
+        n_25 = max(1, math.ceil(rem / 2.5))
+        packs.append({"suffix": "2.5L", "container_type": "Пакет / бутылка 2,5 л (повторные выпойки)", "vol_each": round(rem / n_25, 2), "count": n_25, "vol_sum": rem})
+    return packs
+
+def get_donor_cows_rating(batches: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Формирует реестр и рейтинг коров-доноров Банка молозива."""
+    donors: Dict[str, Dict[str, Any]] = {}
+    for b in batches:
+        cid = b.get("cow_id", "—")
+        donors.setdefault(cid, {"cow_id": cid, "lact": b.get("lactation_num", 2), "samples": 0, "brix_sum": 0.0, "igg_sum": 0.0, "vol_sum": 0.0, "gold_cnt": 0})
+        donors[cid]["samples"] += 1
+        donors[cid]["brix_sum"] += float(b["brix_pct"])
+        donors[cid]["igg_sum"] += float(b["igg_gl"])
+        donors[cid]["vol_sum"] += float(b["volume_total_l"])
+        if float(b["brix_pct"]) >= 25.0 and int(b.get("antibiotic_clean", 1)) == 1:
+            donors[cid]["gold_cnt"] += 1
+    out = []
+    for d in donors.values():
+        avg_bx = round(d["brix_sum"] / d["samples"], 1)
+        avg_igg = round(d["igg_sum"] / d["samples"], 1)
+        out.append({
+            "Инв. № коровы": d["cow_id"], "Лактация": d["lact"], "Проб в Банке": d["samples"],
+            "Ср. % Brix": avg_bx, "Ср. IgG (г/л)": avg_igg, "Сдано в Банк (л)": round(d["vol_sum"], 1),
+            "Доля «Золота» (≥25%)": f"{round(d['gold_cnt'] / d['samples'] * 100)}%",
+            "Статус донора": "🌟 Элитный донор Банка" if avg_bx >= 25.0 else ("✅ Стандартный донор" if avg_bx >= 22.0 else "⚠️ Низкий Brix (проверить сухостой)"),
+        })
+    return sorted(out, key=lambda x: (-x["Ср. % Brix"], -x["Сдано в Банк (л)"]))
+
+def compute_colostrum_logistics_and_surplus(
+    batches: List[Dict[str, Any]], calves: List[Dict[str, Any]], steps: List[Dict[str, Any]], plan_cfg: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Живой расчёт логистики Холодильник (+2..+4°C) vs Морозильник (-18..-20°C), суточного наряда (новые + старые телята) и пула излишков."""
+    now_dt = datetime.now()
+    active_b = [b for b in batches if float(b["volume_left_l"]) > 0.05 and "Брак" not in b["quality_grade"]]
+    # Контроль срока > 12 мес. (365 дн.) — перевод на 2..5-е сутки вместо утилизации
+    fridge_b, freezer_b, over_12m_b = [], [], []
+    for b in active_b:
+        is_over_12 = b.get("expires_at", "") <= now_dt.isoformat(timespec="minutes") and "Морозил" in b.get("storage_place", "")
+        if is_over_12:
+            over_12m_b.append(b)
+        if "Холодильник" in b.get("storage_place", ""):
+            fridge_b.append(b)
+        else:
+            freezer_b.append(b)
+
+    fridge_l = round(sum(float(b["volume_left_l"]) for b in fridge_b), 1)
+    freezer_l = round(sum(float(b["volume_left_l"]) for b in freezer_b), 1)
+    gold_l = round(sum(float(b["volume_left_l"]) for b in active_b if "Золотой" in b["quality_grade"]), 1)
+    std_l = round(sum(float(b["volume_left_l"]) for b in active_b if "Стандарт" in b["quality_grade"]), 1)
+    low_l = round(sum(float(b["volume_left_l"]) for b in active_b if "Низкое" in b["quality_grade"]), 1)
+
+    # Потребность на текущие 24 ч: (1) ожидаемые новые отёлы + (2) невыполненные шаги "старых" телят за ближайшие 24 ч
+    daily_calvings_est = round(float(plan_cfg["monthly_calvings"]) / 30.0, 2)
+    new_calves_need_1st_l = round(daily_calvings_est * min(4.0, float(plan_cfg["first_day_l"])), 1)
+    new_calves_need_rest_l = round(daily_calvings_est * max(0.0, float(plan_cfg["first_day_l"]) - 4.0), 1)
+    horizon_24h = (now_dt + timedelta(hours=24)).isoformat(timespec="minutes")
+    old_calves_pending_24h_l = round(sum(float(s["target_vol_l"]) for s in steps if s["status"] == "Ожидает выпойки" and s["planned_dt"] <= horizon_24h), 1)
+
+    # Пул излишков к реализации (сверх страхового резерва на 30 дней с остаточным сроком годности > 90 дней)
+    res_mult = 1.0 + float(plan_cfg["reserve_pct"]) / 100.0
+    plan_gold_need = round(float(plan_cfg["monthly_calvings"]) * min(4.0, float(plan_cfg["first_day_l"])) * res_mult, 1)
+    plan_std_need = round(float(plan_cfg["monthly_calvings"]) * max(0.0, float(plan_cfg["first_day_l"]) - 4.0) * res_mult, 1)
+    surplus_gold_l = max(0.0, round(gold_l - plan_gold_need, 1))
+    surplus_std_l = max(0.0, round(std_l - plan_std_need, 1))
+
+    # Подбор конкретных партий FEFO в пул излишков
+    surplus_batches = []
+    acc_g = 0.0
+    for b in sorted(freezer_b, key=lambda x: x["expires_at"]):
+        if "Золотой" in b["quality_grade"] and acc_g < surplus_gold_l:
+            take = min(float(b["volume_left_l"]), round(surplus_gold_l - acc_g, 1))
+            if take > 0:
+                surplus_batches.append({**b, "avail_for_sale_l": take, "rec_price_l": 15.00})
+                acc_g = round(acc_g + take, 1)
+    acc_s = 0.0
+    for b in sorted(freezer_b, key=lambda x: x["expires_at"]):
+        if "Стандарт" in b["quality_grade"] and acc_s < surplus_std_l:
+            take = min(float(b["volume_left_l"]), round(surplus_std_l - acc_s, 1))
+            if take > 0:
+                surplus_batches.append({**b, "avail_for_sale_l": take, "rec_price_l": 10.00})
+                acc_s = round(acc_s + take, 1)
+
+    return {
+        "fridge_l": fridge_l, "freezer_l": freezer_l, "gold_l": gold_l, "std_l": std_l, "low_l": low_l,
+        "over_12m_batches": over_12m_b, "daily_calvings_est": daily_calvings_est,
+        "new_calves_need_1st_l": new_calves_need_1st_l, "new_calves_need_rest_l": new_calves_need_rest_l,
+        "old_calves_pending_24h_l": old_calves_pending_24h_l, "plan_gold_need": plan_gold_need,
+        "plan_std_need": plan_std_need, "surplus_gold_l": surplus_gold_l, "surplus_std_l": surplus_std_l,
+        "surplus_batches": surplus_batches,
+    }
