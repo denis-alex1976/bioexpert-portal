@@ -109,9 +109,9 @@ def render_colostrum_bank_module() -> None:
         if log_info["fridge_l"] > 0:
             strong_pts.append(f"В холодильнике на ближайшие 48 ч: {fmt_sp(log_info['fridge_l'])} л")
         if strong_pts:
-            st.success("💪 **Сильные стороны (в норме):**\n" + "\n".join(f"• {x}" for x in strong_pts))
+            st.success("💪 **Сильные стороны (в норме):**\n\n" + "\n\n".join(f"• {x}" for x in strong_pts))
         if weak_pts:
-            st.warning("⚠️ **Куда обратить внимание сейчас:**\n" + "\n".join(f"• {x}" for x in weak_pts))
+            st.warning("⚠️ **Куда обратить внимание сейчас:**\n\n" + "\n\n".join(f"• {x}" for x in weak_pts))
 
     if has_access("cb_block_plan_calc"):
         with st.expander("📊 1. Расчёт потребности по фракциям качества и живая логистика", expanded=False):
