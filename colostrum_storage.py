@@ -185,24 +185,34 @@ def evaluate_serum_tp(tp_gdl: float) -> str:
 def build_calf_protocol_steps(
     calf_id: str, calf_tag: str, farm_name: str, birth_dt_str: str,
     weight_kg: float, calving_ease: str, suckle_reflex: str,
-    period_days: int, resp_person: str,
+    period_days: int, resp_person: str, feedings_per_day: int = 3, barn_temp_c: float = 16.0,
 ) -> List[Dict[str, Any]]:
-    """Генерирует пошаговую инструкцию выпойки на весь молозивный период (1..N суток)."""
+    """Генерирует пошаговую инструкцию выпойки на весь молозивный период (кратность 2/3/4 раза в сут., поправка на t° воздуха)."""
     b_dt = datetime.fromisoformat(birth_dt_str)
+    cold_mult = 1.12 if float(barn_temp_c) < 15.0 else 1.0
     v1 = round(min(4.2, max(3.0, float(weight_kg) * 0.10)), 1)
     need_drench = ("Тяжёл" in calving_ease) or ("Слаб" in suckle_reflex) or ("Отсут" in suckle_reflex)
     m1 = "Дренчер (пищеводный зонд)" if need_drench else "Сосковая поилка"
+    f_cnt = max(2, min(4, int(feedings_per_day)))
+    v_next_d1 = round(2.0 * cold_mult, 1) if f_cnt >= 3 else round(2.5 * cold_mult, 1)
     steps: List[Dict[str, Any]] = [
-        {"day": 1, "num": 1, "title": "Шаг 1: 1-я выпойка («Золотой час» до 2 ч жизни)", "plan": b_dt + timedelta(hours=1), "dead": b_dt + timedelta(hours=2), "vol": v1, "method": m1},
-        {"day": 1, "num": 2, "title": "Шаг 2: 2-я выпойка (через 6–8 ч от рождения)", "plan": b_dt + timedelta(hours=7), "dead": b_dt + timedelta(hours=9), "vol": round(min(3.0, max(2.0, weight_kg * 0.065)), 1), "method": "Сосковая поилка"},
-        {"day": 1, "num": 3, "title": "Шаг 3: 3-я выпойка (через 14–16 ч от рождения)", "plan": b_dt + timedelta(hours=15), "dead": b_dt + timedelta(hours=17), "vol": 2.0, "method": "Сосковая поилка"},
-        {"day": 1, "num": 4, "title": "Шаг 4: 4-я выпойка (через 21–23 ч от рождения)", "plan": b_dt + timedelta(hours=22), "dead": b_dt + timedelta(hours=24), "vol": 2.0, "method": "Сосковая поилка"},
+        {"day": 1, "num": 1, "title": "День 1 — Выпойка 1 («Золотой час» 0–2 ч, Золотой запас ≥25% Brix, 39,0 °C)", "plan": b_dt + timedelta(hours=1), "dead": b_dt + timedelta(hours=2), "vol": v1, "method": m1},
     ]
-    step_counter = 5
+    d1_hours = [8, 16] if f_cnt == 3 else ([10] if f_cnt == 2 else list(range(6, 24, 6)))
+    for idx_h, hr in enumerate(d1_hours, 2):
+        steps.append({"day": 1, "num": idx_h, "title": f"День 1 — Выпойка {idx_h} (через {hr} ч, Стандарт ≥22% Brix, 38,5 °C)", "plan": b_dt + timedelta(hours=hr), "dead": b_dt + timedelta(hours=hr + 2), "vol": v_next_d1, "method": "Сосковая поилка"})
+
+    step_counter = len(steps) + 1
+    shifts_map = {
+        2: [(8, "Утро"), (20, "Вечер")],
+        3: [(7, "Утро"), (14, "День"), (20, "Вечер")],
+        4: [(6, "Утро 1"), (11, "День 1"), (16, "День 2"), (21, "Вечер")],
+    }[f_cnt]
+    v_trans = round((6.0 / f_cnt) * cold_mult, 1)
     for d in range(2, max(1, int(period_days)) + 1):
-        for shift_idx, (hr_off, lbl_shift) in enumerate([(8, "Утро"), (14, "День"), (20, "Вечер")], 1):
+        for shift_idx, (hr_off, lbl_shift) in enumerate(shifts_map, 1):
             p_t = b_dt + timedelta(days=d - 1, hours=hr_off)
-            steps.append({"day": d, "num": step_counter, "title": f"День {d} — Выпойка {shift_idx} ({lbl_shift}, переходное молозиво)", "plan": p_t, "dead": p_t + timedelta(hours=2), "vol": 2.0, "method": "Сосковая поилка"})
+            steps.append({"day": d, "num": step_counter, "title": f"День {d} — Выпойка {shift_idx} ({lbl_shift}, 2–5 удой свежий, 38,5 °C)", "plan": p_t, "dead": p_t + timedelta(hours=2), "vol": v_trans, "method": "Сосковая поилка"})
             step_counter += 1
     out = []
     for s in steps:
@@ -589,3 +599,45 @@ def compute_colostrum_logistics_and_surplus(
         "plan_std_need": plan_std_need, "surplus_gold_l": surplus_gold_l, "surplus_std_l": surplus_std_l,
         "surplus_batches": surplus_batches,
     }
+
+def calc_calf_energy_protein_and_checkpoints(
+    bw_kg: float, colostrum_l_day: float, avg_brix: float = 24.0, barn_temp_c: float = 16.0,
+) -> Dict[str, Any]:
+    """Баланс обменной энергии (ОЭ, МДж/сут), сырого протеина (г/сут) и контрольные точки живой массы (NASEM 2021; РВРК Lin et al. 2020)."""
+    bw = max(25.0, float(bw_kg))
+    nut = estimate_colostrum_nutrition(avg_brix)
+    cold_deg = max(0.0, 15.0 - float(barn_temp_c))
+    me_maint_mj = round(0.42 * (bw ** 0.75) + 0.045 * cold_deg * (bw ** 0.75), 2)
+    me_intake_mj = round(float(colostrum_l_day) * nut["me_mj_l"], 2)
+    cp_intake_g = round(float(colostrum_l_day) * nut["cp_pct"] * 10.0, 0)
+    cp_target_g = round(bw * 7.8, 0)
+    est_adg_g = max(0, min(850, round((me_intake_mj - me_maint_mj) * 58.0, 0)))
+    return {
+        "me_maint_mj": me_maint_mj, "me_intake_mj": me_intake_mj,
+        "me_cov_pct": round(me_intake_mj / max(0.1, me_maint_mj) * 100.0, 0),
+        "cp_intake_g": cp_intake_g, "cp_target_g": cp_target_g,
+        "cp_cov_pct": round(cp_intake_g / max(1.0, cp_target_g) * 100.0, 0),
+        "est_adg_g": est_adg_g,
+        "cp_day3_kg": round(bw + (est_adg_g * 3.0) / 1000.0, 1),
+        "cp_day6_kg": round(bw + (est_adg_g * 6.0) / 1000.0, 1),
+    }
+
+def predict_transition_diarrhea_risk(transition_days: int, has_fpt: bool = False, feedings_per_day: int = 3) -> Dict[str, Any]:
+    """Прогноз типа и вероятности диареи (%) при переходе с переходного молозива на молоко / ЗЦМ (Constable 2017; NASEM 2021)."""
+    t_d = int(transition_days)
+    base_risk = 42.0 if t_d == 0 else (24.0 if t_d == 1 else (13.0 if t_d == 2 else 7.0))
+    if has_fpt:
+        base_risk += 24.0
+    if int(feedings_per_day) == 2:
+        base_risk += 8.0
+    prob_pct = min(88.0, round(base_risk, 0))
+    if t_d == 0:
+        d_type = "Алиментарная осмотическая и ферментативная диарея (высокий риск)"
+        reason = "Резкий скачок осмоляльности (420 → 290 мОсм/кг) и смена казеиново-ферментного профиля сычуга вызывают приток воды в просвет тонкого кишечника (Constable et al., 2017; NASEM, 2021)."
+    elif t_d < 3:
+        d_type = "Умеренный риск осмотической диспепсии (сокращённый переход)"
+        reason = "Частичная адаптация лактазы и протеаз сычуга; рекомендуется полный 3-дневный плавный перевод (66% → 33% → 0%)."
+    else:
+        d_type = "Физиологическая норма (минимальный фоновый риск)"
+        reason = "Плавный 3-дневный градиент (66% → 33% → 0%) при 3-кратной сосковой выпойке (38,5 °C) обеспечивает полную ферментативную адаптацию ЖКТ."
+    return {"prob_pct": prob_pct, "diarrhea_type": d_type, "reason": reason}

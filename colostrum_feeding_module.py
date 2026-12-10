@@ -1,6 +1,7 @@
 from datetime import datetime
 from pathlib import Path
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 from audit_logger import log_activity, save_client_report
@@ -8,17 +9,22 @@ from auth_rbac import has_access
 from colostrum_storage import (
     COLOSTRUM_PHOTOS_DIR,
     build_milk_transition_schedule,
+    calc_calf_energy_protein_and_checkpoints,
     calc_pbpk_colostrum_physiology,
     complete_feeding_step,
     fetch_calves_and_steps,
     fetch_colostrum_batches,
     fmt_sp,
     get_or_save_bank_plan,
+    predict_transition_diarrhea_risk,
     register_newborn_calf,
     update_calf_end_weight,
     update_calf_serum_tp,
 )
 from doc_workflow_engine import render_printable_html
+
+def _cf_hint(text: str) -> None:
+    st.markdown(f"<div style='color:#1b7e34; font-style:italic; font-size:0.83rem; margin-top:-0.35rem; margin-bottom:0.55rem; line-height:1.35;'>✔ {text}</div>", unsafe_allow_html=True)
 
 def render_colostrum_feeding_module() -> None:
     st.markdown("<div class='top-sticky-module-title'>🍼 Модуль «Биоэксперт: Выпойка новорождённых телят и фотоконтроль»</div>", unsafe_allow_html=True)
@@ -156,20 +162,51 @@ def render_colostrum_feeding_module() -> None:
                     for idx_p, st_p in enumerate(photos_done):
                         p_cols[idx_p % len(p_cols)].image(st_p["photo_path"], caption=f"День {st_p['day_num']}, Шаг {st_p['step_num']} ({st_p['actual_dt'].split('T')[-1]}) — {st_p['responsible_person']}", use_container_width=True)
 
-            with st.expander(f"⚖️ Контроль живой массы и 3-дневная схема перехода на молоко / ЗЦМ (после {cur_calf['period_days']}-х сут.)", expanded=False):
-                wt1, wt2, wt3 = st.columns([1.1, 1.1, 1.5])
+            with st.expander(f"⚖️ Потребность в ОЭ/белке, контрольные точки массы и переход на молоко/ЗЦМ (после {cur_calf['period_days']}-х сут.)", expanded=False):
+                ep1, ep2, ep3, ep4 = st.columns(4)
                 b_wt_f = float(cur_calf["birth_weight_kg"])
                 e_wt_cur = float(cur_calf.get("end_weight_kg") or 0.0)
-                in_end_wt = wt1.number_input("Контрольная масса при переводе (кг):", 20.0, 90.0, e_wt_cur if e_wt_cur > 0 else round(b_wt_f + 0.55 * int(cur_calf["period_days"]), 1), 0.5, key=f"cf_ewt_{cur_calf['calf_id']}")
-                adg_col = round(((in_end_wt - b_wt_f) * 1000.0) / max(1, int(cur_calf["period_days"])), 0)
-                wt2.metric("С/с привес за период", f"{fmt_sp(adg_col, 0)} г/сут", f"Прирост: +{fmt_sp(in_end_wt - b_wt_f)} кг")
-                if wt3.button("💾 Зафиксировать контрольное взвешивание", key=f"cf_ewt_btn_{cur_calf['calf_id']}", use_container_width=True):
+                barn_t = ep1.number_input("t° воздуха в телятнике (°C):", -15.0, 35.0, 16.0, 1.0, key=f"cf_bt_{cur_calf['calf_id']}")
+                feed_freq = ep2.selectbox("Кратность выпойки (раз/сут):", [3, 2, 4], index=0, key=f"cf_ff_{cur_calf['calf_id']}")
+                trans_days = ep3.selectbox("Переход на молоко/ЗЦМ (дн.):", [3, 2, 1, 0], index=0, key=f"cf_td_{cur_calf['calf_id']}")
+                in_end_wt = ep4.number_input("Факт масса при переводе (кг):", 20.0, 90.0, e_wt_cur if e_wt_cur > 0 else round(b_wt_f + 1.2, 1), 0.5, key=f"cf_ewt_{cur_calf['calf_id']}")
+
+                ep_bal = calc_calf_energy_protein_and_checkpoints(b_wt_f, float(plan_cfg["first_day_l"]), 24.5, barn_t)
+                has_fpt_flag = 0 < float(cur_calf["serum_tp_gdl"]) < 5.1
+                d_risk = predict_transition_diarrhea_risk(trans_days, has_fpt_flag, feed_freq)
+                _cf_hint(
+                    f"<b>Рекомендуемый регламент ({feed_freq} выпойки/сут = {feed_freq * int(cur_calf['period_days'])} выпоек за {cur_calf['period_days']} дн.):</b> "
+                    f"1-я дача 3,5–4,0 л (Золотой запас ≥25% Brix, 39,0 °C) + повторные дачи по 2,0 л через 7–8 ч из сосковой поилки (38,5 °C — смыкание пищеводного жёлоба, исключение руминального питья). "
+                    f"Потребность в ОЭ: <b>{ep_bal['me_maint_mj']} МДж/сут</b> (покрытие <b>{ep_bal['me_cov_pct']:.0f}%</b>), СП: <b>{ep_bal['cp_intake_g']:.0f} из {ep_bal['cp_target_g']:.0f} г/сут ({ep_bal['cp_cov_pct']:.0f}%)</b>. "
+                    f"Контрольные точки массы (РВРК Lin et al.): <b>0-й день: {b_wt_f} кг → 3-й день: {ep_bal['cp_day3_kg']} кг → 6-й день: {ep_bal['cp_day6_kg']} кг</b>."
+                )
+
+                if d_risk["prob_pct"] >= 30:
+                    st.error(f"🚨 **Прогноз диареи при переходе ({trans_days} дн.):** **{d_risk['diarrhea_type']} — вероятность {d_risk['prob_pct']:.0f}%**. {d_risk['reason']}")
+                elif d_risk["prob_pct"] >= 12:
+                    st.warning(f"⚠️ **Прогноз диареи при переходе ({trans_days} дн.):** **{d_risk['diarrhea_type']} — вероятность {d_risk['prob_pct']:.0f}%**. {d_risk['reason']}")
+                else:
+                    st.success(f"🟢 **Прогноз диареи при плавном переходе ({trans_days} дн.):** **{d_risk['diarrhea_type']} — риск {d_risk['prob_pct']:.0f}%**. {d_risk['reason']}")
+
+                if st.button("💾 Зафиксировать контрольное взвешивание", key=f"cf_ewt_btn_{cur_calf['calf_id']}"):
                     update_calf_end_weight(cur_calf["calf_id"], in_end_wt)
                     st.rerun()
 
-                st.markdown("**🔄 Пошаговый протокол плавного перехода с переходного молозива на цельное молоко / ЗЦМ:**")
                 df_trans = pd.DataFrame(build_milk_transition_schedule(in_end_wt, int(cur_calf["period_days"]), float(plan_cfg["first_day_l"])))
                 st.dataframe(df_trans, use_container_width=True, hide_index=True)
+
+                ch1, ch2 = st.columns(2)
+                with ch1:
+                    hrs_x = [1, 8, 16, 24, 32, 40, 48, 56, 64]
+                    aea_y = [max(5.0, round(36.0 * (0.91 ** h), 1)) for h in hrs_x]
+                    fig_aea = go.Figure()
+                    fig_aea.add_trace(go.Scatter(x=[f"Вып.{i+1} ({h}ч)" for i, h in enumerate(hrs_x)], y=aea_y, mode="lines+markers", name="Всасывание IgG (AEA %)", line=dict(color="#dc2626", width=3)))
+                    fig_aea.update_layout(title="Кинетика закрытия кишечного барьера по 9 выпойкам", yaxis_title="Эффективность всасывания IgG (%)", height=270, margin=dict(l=20, r=20, t=40, b=20))
+                    st.plotly_chart(fig_aea, use_container_width=True)
+                with ch2:
+                    fig_r = go.Figure(data=[go.Bar(x=["Резкий переход (0 дн.)", "Сокращённый (1 дн.)", "Плавный 3-дн. (66→33→0%)"], y=[42, 24, 7], marker_color=["#dc2626", "#f59e0b", "#16a34a"])])
+                    fig_r.update_layout(title="Вероятность осмотической диареи при переходе (%)", yaxis_title="Риск диареи (%)", height=270, margin=dict(l=20, r=20, t=40, b=20))
+                    st.plotly_chart(fig_r, use_container_width=True)
 
     if has_access("cf_block_fpt_refractometer") and calves:
         with st.expander("🩸 3. Контроль пассивного иммунитета в 24–48 ч (рефрактометр сыворотки крови)", expanded=False):

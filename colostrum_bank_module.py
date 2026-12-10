@@ -49,27 +49,30 @@ def render_colostrum_bank_module() -> None:
     # 1) Золотой запас (≥25% Brix): 4.0 л на 1-ю выпойку («Золотой час»)
     # 2) Стандарт (22–24.9% Brix): остаток 1-х суток (first_day_l - 4.0)
     # 3) Переходное (<22% Brix / 2–4-й удои): 2..N сутки (next_days_l_per_day * (colostrum_days - 1))
+    # В Банке молозива (Морозильник −18..−20 °C) накапливаем ТОЛЬКО молозиво 1-х суток (Золотой запас + Стандарт).
+    # 2..5-й удои (переходное молозиво) НЕ замораживаются, а идут в ежедневном обороте из родильного отделения!
+    bank_d1_fact_l = round(gold_l + std_l, 1)
     gold_per_calf = min(4.0, float(plan_cfg["first_day_l"]))
     std_per_calf = max(0.0, round(float(plan_cfg["first_day_l"]) - gold_per_calf, 1))
+    need_d1_per_calf = round(gold_per_calf + std_per_calf, 1)
     trans_per_calf = round(max(0, int(plan_cfg["colostrum_days"]) - 1) * float(plan_cfg["next_days_l_per_day"]), 1)
-    need_per_calf_l = round(gold_per_calf + std_per_calf + trans_per_calf, 1)
+    need_per_calf_l = round(need_d1_per_calf + trans_per_calf, 1)
 
     plan_gold_l = round(calv_m * gold_per_calf * res_mult, 1)
     plan_std_l = round(calv_m * std_per_calf * res_mult, 1)
-    plan_trans_l = round(calv_m * trans_per_calf * res_mult, 1)
-    target_bank_l = round(plan_gold_l + plan_std_l + plan_trans_l, 1)
+    target_bank_l = round(plan_gold_l + plan_std_l, 1)
+    plan_trans_l = round(calv_m * trans_per_calf, 1)
 
-    only_gold_mode = (gold_l > 0 and std_l == 0 and low_l == 0)
-    calves_covered = int(total_bank_l // max(0.1, need_per_calf_l))
+    calves_covered = int(bank_d1_fact_l // max(0.1, need_d1_per_calf))
     days_covered = round(calves_covered / max(0.1, calv_m / 30.0), 1)
-    deficit_l = max(0.0, round(target_bank_l - total_bank_l, 1))
+    deficit_l = max(0.0, round(target_bank_l - bank_d1_fact_l, 1))
     surplus_gold_l = max(0.0, round(gold_l - plan_gold_l, 1))
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Фактический запас в Банке", f"{fmt_sp(total_bank_l)} л", f"Золото: {fmt_sp(gold_l)} | Станд: {fmt_sp(std_l)} | Перех: {fmt_sp(low_l)} л")
-    m2.metric("Планируемый уровень Банка", f"{fmt_sp(target_bank_l)} л", f"Период {plan_cfg['colostrum_days']} дн. (+{fmt_sp(plan_cfg['reserve_pct'], 0)}% резерв)")
-    m3.metric("Хватит на поголовье", f"{fmt_sp(calves_covered, 0)} телят", f"≈ {fmt_sp(days_covered)} дн. отёлов (норма {fmt_sp(need_per_calf_l)} л/гол.)")
-    m4.metric("Дефицит / Излишек Банка", f"−{fmt_sp(deficit_l)} л" if deficit_l > 0 else f"+{fmt_sp(surplus_gold_l)} л излишек", "Требуется дозаготовка" if deficit_l > 0 else "Можно реализовать излишек")
+    m1.metric("Фактический запас в Банке (1-й удой)", f"{fmt_sp(bank_d1_fact_l)} л", f"Золото: {fmt_sp(gold_l)} л | Стандарт: {fmt_sp(std_l)} л")
+    m2.metric("Планируемый уровень Банка", f"{fmt_sp(target_bank_l)} л", f"Норма 1-х сут. {fmt_sp(need_d1_per_calf)} л + {fmt_sp(plan_cfg['reserve_pct'], 0)}% рез.")
+    m3.metric("Хватит на поголовье", f"{fmt_sp(calves_covered, 0)} телят", f"≈ {fmt_sp(days_covered)} дн. отёлов")
+    m4.metric("Дефицит / Излишек Банка", f"−{fmt_sp(deficit_l)} л" if deficit_l > 0 else f"+{fmt_sp(surplus_gold_l)} л излишек", "Дозаготовить 1-й удой" if deficit_l > 0 else "Доступно к реализации")
 
     calves_all, steps_all = fetch_calves_and_steps(farm_in)
     log_info = compute_colostrum_logistics_and_surplus(batches, calves_all, steps_all, plan_cfg)
@@ -107,6 +110,27 @@ def render_colostrum_bank_module() -> None:
                 {"Фракция качества и назначение": f"🟠 Переходное (<22% Brix / 2–4 удой — 2..{plan_cfg['colostrum_days']}-е сутки)", "Норма/гол.": f"{fmt_sp(trans_per_calf)} л", "План Банка": f"{fmt_sp(plan_trans_l)} л", "Факт в Банке": f"{fmt_sp(low_l)} л", "Хватит на телят": f"{fmt_sp(int(low_l // max(0.1, trans_per_calf)), 0) if trans_per_calf > 0 else '—'} гол."},
             ])
             st.dataframe(df_frac, use_container_width=True, hide_index=True)
+
+            import plotly.graph_objects as go
+            g1, g2 = st.columns(2)
+            with g1:
+                fig_bar = go.Figure(data=[
+                    go.Bar(name="План с резервом (л)", x=["Золотой запас (≥25%)", "Стандарт (22–24,9%)"], y=[plan_gold_l, plan_std_l], marker_color="#94a3b8"),
+                    go.Bar(name="Факт в Банке (л)", x=["Золотой запас (≥25%)", "Стандарт (22–24,9%)"], y=[gold_l, std_l], marker_color="#16a34a"),
+                    go.Bar(name="Пул излишков (л)", x=["Золотой запас (≥25%)", "Стандарт (22–24,9%)"], y=[log_info["surplus_gold_l"], log_info["surplus_std_l"]], marker_color="#2563eb"),
+                ])
+                fig_bar.update_layout(barmode="group", title="Баланс Банка молозива 1-го удоя (л)", height=290, margin=dict(l=20, r=20, t=40, b=20))
+                st.plotly_chart(fig_bar, use_container_width=True)
+            with g2:
+                days_axis = list(range(0, 31))
+                daily_in_est = round((calv_m / 30.0) * (need_d1_per_calf * 1.15), 2)
+                daily_out_est = round((calv_m / 30.0) * need_d1_per_calf, 2)
+                proj_bal = [round(bank_d1_fact_l + d * (daily_in_est - daily_out_est), 1) for d in days_axis]
+                fig_line = go.Figure()
+                fig_line.add_trace(go.Scatter(x=days_axis, y=proj_bal, mode="lines+markers", name="Прогноз остатка (л)", line=dict(color="#0d9488", width=3)))
+                fig_line.add_hline(y=target_bank_l, line_dash="dash", line_color="#dc2626", annotation_text="Целевой уровень Банка")
+                fig_line.update_layout(title="Прогноз движения запасов Банка на 30 дней", xaxis_title="Дни", yaxis_title="Литры", height=290, margin=dict(l=20, r=20, t=40, b=20))
+                st.plotly_chart(fig_line, use_container_width=True)
 
             st.markdown("**🚚 Оперативный логистический баланс (Холодильник vs Морозильник на ближайшие 24 ч):**")
             lg1, lg2, lg3 = st.columns(3)
