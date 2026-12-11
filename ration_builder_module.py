@@ -1,16 +1,21 @@
+from datetime import datetime
 import streamlit as st
 import pandas as pd
 from typing import Dict, Any
 
+from audit_logger import log_activity, save_client_report
 from auth_rbac import has_access
+from doc_workflow_engine import build_docx_bytes, build_pdf_bytes, render_printable_html
 from ration_engine import (
     GROUP_RATION_PRESETS,
     FEEDS_JSONL,
     NASEM_JSONL,
     RYAD_JSONL,
+    apply_biochem_corrections_to_ration,
     load_feeds_from_jsonl,
     append_feed_to_jsonl,
     delete_custom_feed_from_jsonl,
+    optimize_ration_linprog,
     publish_feed_in_jsonl,
     load_biochem_feed_rules,
     calculate_requirements_dual,
@@ -227,7 +232,8 @@ def render_ration_builder_module() -> None:
                         p_v = _grab(r"(?:фосфор|\bp\b)[^\d]{0,15}(\d+(?:[.,]\d+)?)", 2.8)
                         append_feed_to_jsonl({
                             "id": f"docx_{abs(hash(up_lab.name)) % 100000}",
-                            "name": f"{up_lab.name.rsplit('.', 1)} (протокол Word)", "type": "roughage",
+                            "name": f"{up_lab.name.rsplit('.', 1)[0]} (протокол Word)", "type": "roughage",
+
                             "dm_pct": dm_v, "me_mj": me_v, "nel_mj": round(me_v * 0.63, 2),
                             "cp_g": cp_v, "rup_pct_cp": 28.0, "rup_dig": 0.70, "ndf_g": ndf_v, "adf_g": round(ndf_v * 0.62, 1),
                             "ee_g": 30.0, "ash_g": 75.0, "nfc_g": max(0.0, round(1000.0 - cp_v - ndf_v - 105.0, 1)),
@@ -297,14 +303,38 @@ def render_ration_builder_module() -> None:
     tab_names = ["🥗 Редактор рациона и баланс (Факт vs Норма)", "🩺 Аудит рисков и задание на биохимию"]
     t_ration, t_audit = st.tabs(tab_names)
 
+    log_activity(module_name="Рационы КРС")
+    if "biochem_to_ration_bridge" in st.session_state:
+        bio_br = st.session_state["biochem_to_ration_bridge"]
+        b_syns = bio_br.get("syndromes", [])
+        if b_syns:
+            bc1, bc2 = st.columns([2.6, 1.4])
+            bc1.warning(f"🔗 **Из модуля «🩸 Биохимия крови» ({bio_br.get('group')}) переданы синдромы:** {', '.join(b_syns)}")
+            if bc2.button("⚡ Автокоррекция под биохимию", type="primary", use_container_width=True, key="rb_apply_bio_fix"):
+                fixed_r, fix_notes = apply_biochem_corrections_to_ration(st.session_state[state_key], feeds_db, b_syns, stage_code)
+                st.session_state[state_key] = fixed_r
+                st.session_state["rb_toast"] = "✅ Рацион перебалансирован: " + " ".join(fix_notes)
+                st.rerun()
+
     with t_ration:
-        b_col1, b_col2, _ = st.columns([1.2, 1.2, 2.0])
+        b_col1, b_col2, b_col3, b_col4 = st.columns(4)
         if b_col1.button("📋 Загрузить эталон группы", key="rb_btn_preset", use_container_width=True):
             st.session_state[state_key] = {k: float(preset["feeds"].get(k, 0.0)) for k in feeds_db.keys()}
             st.rerun()
-        if b_col2.button("🧹 Очистить дозы (0 кг)", key="rb_btn_zero", use_container_width=True):
+        if b_col2.button("🎯 Оптимизатор цены (LP)", key="rb_btn_opt_lp", use_container_width=True):
+            opt_res = optimize_ration_linprog(feeds_db, req, stage_code, st.session_state[state_key])
+            if opt_res:
+                st.session_state[state_key] = opt_res
+                st.session_state["rb_toast"] = "🎯 Рецепт оптимизирован на минимум стоимости при 100% закрытии норм!"
+                st.rerun()
+            else:
+                st.warning("Не удалось найти допустимое решение для текущего набора кормов — добавьте концентрат или объёмистый корм.")
+        if b_col3.button("🧹 Очистить дозы (0 кг)", key="rb_btn_zero", use_container_width=True):
             st.session_state[state_key] = {k: 0.0 for k in feeds_db.keys()}
             st.rerun()
+        if b_col4.button("📦 В «Кормовой бюджет»", key="rb_to_budget_btn", use_container_width=True):
+            st.session_state["ration_to_budget_bridge"] = {"group": sel_grp, "feeds_kg": dict(st.session_state[state_key])}
+            st.session_state["rb_toast"] = "📦 Рецепт передан в модуль «Кормовой бюджет и закупки»!"
 
         show_only_active = st.checkbox("Показать только корма с ненулевой дачей (> 0 кг)", value=False, key="rb_only_act")
 
@@ -403,3 +433,21 @@ def render_ration_builder_module() -> None:
                         st.markdown("**Рекомендуемые шаги коррекции рецепта:**")
                         for act in r["ration_actions"]:
                             st.markdown(f"- {act}")
+
+    st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
+    active_lines = [f"- {fn}: {kg:.2f} кг/сут" for fn, kg in updated_ration.items() if kg > 0]
+    rat_doc_txt = (
+        f"КОРМОВАЯ ВЕДОМОСТЬ И РАСЧЁТ РАЦИОНА КРС ({std_label})\n"
+        f"Дата: {datetime.now().strftime('%d.%m.%Y %H:%M')} | Группа: {sel_grp} | Масса: {bw_kg} кг | Удой: {milk_kg} кг/сут\n"
+        f"СВ: {res['tot_dmi_kg']} кг (норма {req['dmi_req']} кг) | ОЭ: {res['tot_me']} МДж (норма {req['me_req']} МДж) | СБ: {res['cp_pct']}% | Стоимость: {res['cost_byn']} BYN/сут\n"
+        f"====================================================================\n"
+        f"Состав рациона (кг натуры/гол/сут):\n" + ("\n".join(active_lines) or "- Дозы не заданы")
+    )
+    ex1, ex2, ex3, ex4 = st.columns(4)
+    ex1.download_button("📥 Ведомость Word (.docx)", data=build_docx_bytes(f"Рацион КРС — {sel_grp}", rat_doc_txt), file_name="Ration_KRS.docx", use_container_width=True)
+    ex2.download_button("📄 Ведомость PDF (.pdf)", data=build_pdf_bytes(f"Рацион КРС — {sel_grp}", rat_doc_txt), file_name="Ration_KRS.pdf", mime="application/pdf", use_container_width=True)
+    ex3.download_button("🖨️ Печать (HTML)", data=render_printable_html(f"Рацион КРС — {sel_grp}", rat_doc_txt).encode("utf-8"), file_name="Ration_KRS.html", mime="text/html", use_container_width=True)
+    uname_r = st.session_state.get("auth_user", {}).get("username", "user")
+    if ex4.button("📑 В Личный кабинет", key="rb_save_cab_btn", use_container_width=True):
+        save_client_report(uname_r, "Рационы КРС", f"Рацион КРС ({sel_grp})", html_content=render_printable_html(f"Рацион КРС — {sel_grp}", rat_doc_txt))
+        st.success("✅ Ведомость рациона сохранена в Личный кабинет!")

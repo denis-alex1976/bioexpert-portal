@@ -438,3 +438,92 @@ def evaluate_ration_full(
         "cost_byn": round(cost_byn, 2),
         "matched_patterns": matched_patterns,
     }
+
+def apply_biochem_corrections_to_ration(
+    ration_kg_nat: Dict[str, float], feeds_db: Dict[str, Dict[str, Any]], syndromes: List[str], stage_code: str,
+) -> Tuple[Dict[str, float], List[str]]:
+    """Адресная перебалансировка доз рациона под выявленные синдромы биохимии крови."""
+    new_r = dict(ration_kg_nat)
+    notes: List[str] = []
+
+    def _add_feed(substr: str, delta_kg: float, max_kg: float) -> Optional[str]:
+        for fn in feeds_db:
+            if substr.lower() in fn.lower():
+                cur = float(new_r.get(fn, 0.0))
+                new_r[fn] = round(min(max_kg, max(0.0, cur + delta_kg)), 2)
+                return fn
+        return None
+
+    if "KETOSIS_RISK" in syndromes or "HEPATODYSTROPHY_INITIAL" in syndromes:
+        f_fat = _add_feed("жир защищ", 0.25, 0.70)
+        f_corn = _add_feed("кукуруза зерно", 0.60, 5.50)
+        notes.append(f"Энергодефицит / гепатодистрофия: увеличена плотность ОЭ ({f_fat or 'защищённый жир'} +0.25 кг, {f_corn or 'зерно'} +0.6 кг).")
+
+    if "OSTEODYSTROPHY_ACIDOSIS_SUBCLINICAL" in syndromes:
+        f_soda = _add_feed("сода питьевая", 0.15, 0.25)
+        f_hay = _add_feed("сено", 0.80, 5.00)
+        notes.append(f"Ацидозная остеодистрофия: введён буфер рубца ({f_soda or 'NaHCO₃'} +0.15 кг) и структурная клетчатка ({f_hay or 'сено'} +0.8 кг).")
+
+    if "HYPOCALCEMIA_PARESIS_RISK" in syndromes:
+        if stage_code == "DRY_2":
+            f_an = _add_feed("анионная соль", 0.12, 0.28)
+            notes.append(f"Риск пареза в Сухостое 2: увеличена доза анионной соли ({f_an or 'DCAD-соль'} +0.12 кг) для закисления DCAD до −100 мЭкв/кг СВ.")
+        else:
+            f_ca = _add_feed("мел кормовой", 0.08, 0.35)
+            notes.append(f"Гипокальциемия в лактации: увеличена дача кальция ({f_ca or 'мел кормовой'} +0.08 кг).")
+
+    if "ANEMIA_IRON_DEFICIENCY" in syndromes:
+        f_pr = _add_feed("премикс", 0.05, 0.35)
+        notes.append(f"Алиментарная анемия: увеличена норма витаминно-минерального премикса ({f_pr or 'премикс'} +50 г/сут).")
+
+    return new_r, notes
+
+
+def optimize_ration_linprog(
+    feeds_db: Dict[str, Dict[str, Any]], req: Dict[str, Any], stage_code: str, current_ration: Dict[str, float],
+) -> Optional[Dict[str, float]]:
+    """Оптимизирует дозы кормов на минимум стоимости (BYN/сут) при соблюдении норм СВ, ОЭ, ОБ и НДК."""
+    from scipy.optimize import linprog
+
+    cand_names = [fn for fn, v in current_ration.items() if v > 0 and fn in feeds_db]
+    if len(cand_names) < 3:
+        cand_names = list(feeds_db.keys())
+
+    c_cost, bounds = [], []
+    row_dm, row_me, row_mp, row_ndf, row_rough_dm = [], [], [], [], []
+    for fn in cand_names:
+        f = feeds_db[fn]
+        dm_k = f["dm_pct"] / 100.0
+        c_cost.append(f.get("price_byn_t", 0.0) / 1000.0)
+        max_b = 25.0 if f["type"] == "roughage" else (6.5 if f["type"] == "concentrate" else 0.35)
+        bounds.append((0.0, max_b))
+        row_dm.append(dm_k)
+        row_me.append(dm_k * f["me_mj"])
+        cp_k = dm_k * f["cp_g"]
+        rup_k = cp_k * (f["rup_pct_cp"] / 100.0)
+        rdp_k = cp_k - rup_k
+        row_mp.append(rdp_k * 0.765 * 0.64 + rup_k * f["rup_dig"])
+        row_ndf.append(dm_k * (f["ndf_g"] / 1000.0))
+        row_rough_dm.append(dm_k if f["type"] == "roughage" else 0.0)
+
+    dmi_t = req["dmi_req"]
+    ndf_min_frac = 0.36 if stage_code.startswith("DRY") else 0.28
+    # A_ub * x <= b_ub
+    A_ub = [
+        row_dm,                                                     # СВ <= 1.05 * dmi_t
+        [-x for x in row_dm],                                       # СВ >= 0.92 * dmi_t
+        [-x for x in row_me],                                       # ОЭ >= 0.98 * me_req
+        [-x for x in row_mp],                                       # ОБ >= 0.97 * mp_req
+        [ndf_min_frac * row_dm[i] - row_ndf[i] for i in range(len(cand_names))],  # НДК >= ndf_min_frac * СВ
+        [0.45 * row_dm[i] - row_rough_dm[i] for i in range(len(cand_names))],     # Грубые >= 45% СВ
+    ]
+    b_ub = [dmi_t * 1.05, -dmi_t * 0.92, -req["me_req"] * 0.98, -req["mp_req"] * 0.97, 0.0, 0.0]
+
+    res_lp = linprog(c=c_cost, A_ub=A_ub, b_ub=b_ub, bounds=bounds, method="highs")
+    if not res_lp.success:
+        return None
+    opt_r = {k: 0.0 for k in feeds_db}
+    for fn, val_x in zip(cand_names, res_lp.x):
+        if val_x > 0.01:
+            opt_r[fn] = round(float(val_x), 2)
+    return opt_r
