@@ -1,9 +1,13 @@
 import calendar
+from datetime import datetime
 from typing import Any, Dict, List
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+
+from audit_logger import log_activity, save_client_report
+from doc_workflow_engine import build_docx_bytes, build_pdf_bytes, render_printable_html
 
 MONTH_NAMES_RU = [
     "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
@@ -28,10 +32,27 @@ def _badge(text: str, status: str) -> str:
 def render_feed_budget_module() -> None:
     """Модуль «Биоэксперт: Кормовой бюджет и экономика молочного комплекса на 12 месяцев»."""
     st.title("Биоэксперт: Кормовой бюджет и экономика стада (12 месяцев)")
+    log_activity(module_name="Кормовой бюджет")
     st.caption(
         "Помесячное планирование потребности в энергии (ОЭ), сухом веществе (СВ), собственных и покупных кормах, "
         "ЗЦМ/престартерах и расчёт маржи молока над стоимостью кормов (IOFC) для хозяйств РБ."
     )
+
+    default_conc_cow = 3.5
+    if "ration_to_budget_bridge" in st.session_state:
+        rb_br = st.session_state["ration_to_budget_bridge"]
+        f_kg_map = rb_br.get("feeds_kg", {})
+        conc_sum = round(sum(v for k, v in f_kg_map.items() if v > 0 and any(w in k.lower() for w in ["зерно", "шрот", "жмых", "отруб", "жом", "паток", "жир", "комбикорм"])), 2)
+        if conc_sum > 0:
+            default_conc_cow = min(15.0, conc_sum)
+        st.info(f"🔗 **Подключён рацион из модуля «🌾 Рационы КРС» ({rb_br.get('group')}):** суммарная дача концентратов = **{conc_sum:.2f} кг/гол/сут**.")
+
+    default_zcm_g = 350.0
+    if "full_opt_res" in st.session_state:
+        z_cur = st.session_state["full_opt_res"].get("cur_eval", {})
+        if z_cur.get("dry_zcm_g_day", 0) > 0:
+            default_zcm_g = min(1000.0, float(z_cur["dry_zcm_g_day"]))
+            st.info(f"🔗 **Подключена схема выпойки из модуля «🥛 ЗЦМ»:** расход сухого ЗЦМ = **{default_zcm_g:.0f} г/гол/сут**.")
 
     with st.sidebar:
         st.header("1. Параметры стада и продукции")
@@ -101,7 +122,7 @@ def render_feed_budget_module() -> None:
             st.caption("Задайте плановые нормы ввода покупных концентратов на голову в сутки и параметры выпойки телят.")
 
             cb1, cb2 = st.columns(2)
-            conc_cow_kg_day = cb1.number_input("Покупной комбикорм / шрот дойным (кг натуры/гол/сут)", 0.0, 15.0, 3.5, 0.2)
+            conc_cow_kg_day = cb1.number_input("Покупной комбикорм / шрот дойным (кг натуры/гол/сут)", 0.0, 15.0, float(default_conc_cow), 0.2)
             conc_heif_kg_day = cb2.number_input("Концентраты сухостою и тёлкам (кг натуры/гол/сут)", 0.0, 6.0, 1.0, 0.2)
             cb3, cb4, cb5 = st.columns(3)
             conc_dm_pct = cb3.number_input("СВ комбикорма (%)", 84.0, 94.0, 88.0, 0.5)
@@ -112,7 +133,7 @@ def render_feed_budget_module() -> None:
             st.markdown("---")
             st.markdown("**Программа выпойки телят (связка с модулем ЗЦМ и высвобождение товарного молока):**")
             cz1, cz2 = st.columns(2)
-            zcm_g_calf_day = cz1.number_input("Норма сухого ЗЦМ на 1 телёнка (г/сут)", 0.0, 1000.0, 350.0, 25.0)
+            zcm_g_calf_day = cz1.number_input("Норма сухого ЗЦМ на 1 телёнка (г/сут)", 0.0, 1000.0, float(default_zcm_g), 25.0)
             zcm_price_kg = cz2.number_input("Цена ЗЦМ (BYN/кг)", 2.0, 15.0, 6.50, 0.10)
             cz3, cz4 = st.columns(2)
             starter_kg_calf_day = cz3.number_input("Престартер на 1 телёнка (кг/сут)", 0.0, 2.5, 0.65, 0.05)
@@ -248,4 +269,26 @@ def render_feed_budget_module() -> None:
     _render_table(df_b[disp_cols])
 
     csv_export = df_b.drop(columns=["Баланс_num", "Баланс (+профицит / −дефицит, т СВ)"]).assign(**{"Баланс (т баз. СВ)": df_b["Баланс_num"]})
-    st.download_button("📥 Скачать кормовой бюджет (CSV для Excel)", csv_export.to_csv(index=False).encode("utf-8-sig"), "feed_budget_12m.csv", "text/csv")
+    tot_days_p = sum(MONTH_DAYS[(start_month_idx + s) % 12] for s in range(n_months))
+    tot_conc_t = round(((n_milking * conc_cow_kg_day + (n_dry + n_heifers) * conc_heif_kg_day) * tot_days_p) / 1000.0, 1)
+    tot_zcm_t = round((n_calves * (zcm_g_calf_day / 1000.0) * tot_days_p) / 1000.0, 2)
+    tot_st_t = round((n_calves * starter_kg_calf_day * tot_days_p) / 1000.0, 2)
+
+    bud_doc_txt = (
+        f"КОРМОВОЙ БЮДЖЕТ И ПЛАН ЗАКУПОК НА {n_months} МЕСЯЦЕВ\n"
+        f"Дата: {datetime.now().strftime('%d.%m.%Y %H:%M')} | Поголовье: {n_milking} дойных, {n_dry} сухост., {n_heifers} тёлок, {n_calves} телят\n"
+        f"====================================================================\n"
+        f"Выручка от молока (с учётом высвобождения от ЗЦМ): {tot_milk_rev:,.2f} BYN\n"
+        f"Затраты на все корма: {tot_feed_cost:,.2f} BYN | Маржа над кормами (IOFC): {(tot_milk_rev - tot_feed_cost):,.2f} BYN\n"
+        f"План закупок на период: комбикорм/шрот {tot_conc_t} т, сухой ЗЦМ {tot_zcm_t} т, престартер {tot_st_t} т."
+    ).replace(",", " ")
+
+    ex1, ex2, ex3, ex4, ex5 = st.columns(5)
+    ex1.download_button("📥 CSV (Excel)", csv_export.to_csv(index=False).encode("utf-8-sig"), "feed_budget.csv", "text/csv", use_container_width=True)
+    ex2.download_button("📥 Word (.docx)", data=build_docx_bytes(f"Кормовой бюджет ({n_months} мес.)", bud_doc_txt), file_name="Feed_Budget.docx", use_container_width=True)
+    ex3.download_button("📄 PDF (.pdf)", data=build_pdf_bytes(f"Кормовой бюджет ({n_months} мес.)", bud_doc_txt), file_name="Feed_Budget.pdf", mime="application/pdf", use_container_width=True)
+    ex4.download_button("🖨️ Печать (HTML)", data=render_printable_html(f"Кормовой бюджет ({n_months} мес.)", bud_doc_txt).encode("utf-8"), file_name="Feed_Budget.html", mime="text/html", use_container_width=True)
+    uname_fb = st.session_state.get("auth_user", {}).get("username", "user")
+    if ex5.button("📑 В Личный кабинет", key="fb_save_cab_btn", use_container_width=True):
+        save_client_report(uname_fb, "Кормовой бюджет", f"Кормовой бюджет на {n_months} мес.", econ_effect_byn=round(tot_milk_rev - tot_feed_cost, 2), html_content=render_printable_html(f"Кормовой бюджет ({n_months} мес.)", bud_doc_txt))
+        st.success("✅ Кормовой бюджет сохранён в Личный кабинет!")
