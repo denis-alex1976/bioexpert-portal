@@ -1,9 +1,37 @@
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 import pandas as pd
 import streamlit as st
 
+from audit_logger import log_activity, save_client_report
+from doc_workflow_engine import build_docx_bytes, build_pdf_bytes, render_printable_html
+
 AMR_DB_DIR = Path("amr_db")
+
+# Ветеринарные пограничные значения CLSI VET08 / CA-SFM VET2023 для маститов и БРК КРС
+VET_CLSI_MASTITIS_BP: Dict[str, Dict[str, Tuple[float, float, float, float]]] = {
+    "Staphylococcus aureus": {
+        "Ceftiofur": (2.0, 4.0, 21.0, 17.0),
+        "Cefquinome": (2.0, 4.0, 20.0, 16.0),
+        "Amoxicillin/clavulanic acid": (4.0, 8.0, 20.0, 19.0),
+        "Pirlimycin": (2.0, 4.0, 13.0, 12.0),
+        "Enrofloxacin": (0.5, 2.0, 21.0, 16.0),
+    },
+    "Streptococcus uberis": {
+        "Benzylpenicillin": (0.12, 2.0, 28.0, 20.0),
+        "Ceftiofur": (2.0, 4.0, 21.0, 17.0),
+        "Cefquinome": (1.0, 2.0, 21.0, 17.0),
+        "Pirlimycin": (2.0, 4.0, 13.0, 12.0),
+    },
+    "Mannheimia haemolytica": {
+        "Florfenicol": (2.0, 4.0, 19.0, 14.0),
+        "Tulathromycin": (16.0, 32.0, 18.0, 14.0),
+        "Tilmicosin": (8.0, 16.0, 14.0, 10.0),
+        "Enrofloxacin": (0.25, 1.0, 21.0, 16.0),
+        "Ceftiofur": (2.0, 4.0, 21.0, 17.0),
+    },
+}
 
 VET_PATHOGEN_SHORTCUTS: Dict[str, Dict[str, str]] = {
     "Все микроорганизмы базы (полный поиск)": {"query": "", "note": "Полный таксономический справочник бактерий и грибов."},
@@ -141,10 +169,16 @@ def _render_html_table(df: pd.DataFrame) -> None:
 def render_amr_module() -> None:
     """Модуль «Биоэксперт: Подбор антибиотиков, анализ резистентности (EUCAST 2026) и связка с PBPK»."""
     st.title("Биоэксперт: Подбор антибиотиков и анализ резистентности (EUCAST 2026)")
+    log_activity(module_name="Антибиотикорезистентность (AMR)")
     st.caption(
-        "Проверка природной резистентности возбудителя, интерпретация лабораторных посевов (МПК и диски) по стандарту EUCAST 2026 / ECOFF, "
+        "Проверка природной резистентности возбудителя, интерпретация лабораторных посевов (МПК и диски) по стандарту EUCAST 2026 / CLSI VET08, "
         "подбор режимов дозирования и передача АДВ в PBPK-симулятор для расчёта ПДК (MRL)."
     )
+
+    if "biochem_to_ration_bridge" in st.session_state:
+        b_syn = st.session_state["biochem_to_ration_bridge"].get("syndromes", [])
+        if any(s in b_syn for s in ("KETOSIS_RISK", "HYPOCALCEMIA_PARESIS_RISK", "HEPATODYSTROPHY_INITIAL")):
+            st.warning("🔗 **Сигнал из модуля «🩸 Биохимия крови»:** выявлен кетоз / гипокальциемия (метаболическая иммуносупрессия нейтрофилов — повышен риск острых коли-маститов и эндометритов).")
 
     tables = load_amr_tables()
     df_ab = tables["antimicrobials"]
@@ -283,3 +317,27 @@ def render_amr_module() -> None:
                     st.rerun()
             else:
                 st.info("Для этого препарата можно вручную задать ФК-параметры в модуле PBPK (раздел «Ручная коррекция ФК-параметров АДВ»).")
+
+    if selected_mo in VET_CLSI_MASTITIS_BP:
+        with st.expander(f"🐄 Ветеринарные пограничные значения CLSI VET08 / CA-SFM для {selected_mo}", expanded=True):
+            vet_rows = [
+                {"Препарат (АДВ)": ab_n, "МПК S ≤ (мкг/мл)": s_m, "МПК R > (мкг/мл)": r_m, "Диск S ≥ (мм)": int(s_d), "Диск R < (мм)": int(r_d)}
+                for ab_n, (s_m, r_m, s_d, r_d) in VET_CLSI_MASTITIS_BP[selected_mo].items()
+            ]
+            _render_html_table(pd.DataFrame(vet_rows))
+
+    amr_doc_txt = (
+        f"ПРОТОКОЛ ПОДБОРА АНТИМИКРОБНОЙ ТЕРАПИИ (EUCAST 2026 / CLSI VET08)\n"
+        f"Дата: {datetime.now().strftime('%d.%m.%Y %H:%M')} | Возбудитель: {selected_mo}\n"
+        f"Выбранный препарат (АДВ): {sel_ab_name} (код ATC: {ab_info.get('atc', '—')})\n"
+        f"Природная резистентность исключена по {len(intr_ab_names)} позициям.\n"
+        f"Сопоставление с PBPK (расчёт ПДК / MRL): {AMR_TO_PBPK_DRUG_MAP.get(sel_ab_name, 'Требуется ручной ввод ФК-параметров')}"
+    )
+    ex1, ex2, ex3, ex4 = st.columns(4)
+    ex1.download_button("📥 Заключение Word (.docx)", data=build_docx_bytes(f"Подбор АБП — {selected_mo}", amr_doc_txt), file_name="AMR_Protocol.docx", use_container_width=True)
+    ex2.download_button("📄 Заключение PDF (.pdf)", data=build_pdf_bytes(f"Подбор АБП — {selected_mo}", amr_doc_txt), file_name="AMR_Protocol.pdf", mime="application/pdf", use_container_width=True)
+    ex3.download_button("🖨️ Печать (HTML)", data=render_printable_html(f"Подбор АБП — {selected_mo}", amr_doc_txt).encode("utf-8"), file_name="AMR_Protocol.html", mime="text/html", use_container_width=True)
+    uname_a = st.session_state.get("auth_user", {}).get("username", "user")
+    if ex4.button("📑 В Личный кабинет", key="amr_save_cab_btn", use_container_width=True):
+        save_client_report(uname_a, "Антибиотикорезистентность (AMR)", f"Подбор АБП ({selected_mo} -> {sel_ab_name})", html_content=render_printable_html(f"Подбор АБП — {selected_mo}", amr_doc_txt))
+        st.success("✅ Протокол подтитра сохранён в Личный кабинет!")
