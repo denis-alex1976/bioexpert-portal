@@ -197,7 +197,7 @@ def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str =
     last_err = ""
     for attempt in range(3):
         try:
-            ds_endpoint = "https://" + "https://deepseek.com" + "/chat/completions"
+            ds_endpoint = "https://deepseek.com" + "/chat/completions"
             req = urllib.request.Request(
                 ds_endpoint,
                 data=payload,
