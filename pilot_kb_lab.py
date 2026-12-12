@@ -593,7 +593,7 @@ def search_pilot_kb(query: str, species_filter: str = "Все", level_filter: st
     return [x[1] for x in scored]
 
 def fetch_deepseek_account_balance(api_key: str) -> Optional[Dict[str, Any]]:
-    """Запрашивает актуальный баланс счёта DeepSeek API (/user/balance)."""
+    """Запрашивает актуальный баланс счёта DeepSeek API (/user/balance) по всем активным кошелькам."""
     if not api_key:
         return None
     try:
@@ -602,12 +602,14 @@ def fetch_deepseek_account_balance(api_key: str) -> Optional[Dict[str, Any]]:
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         infos = data.get("balance_infos", [])
-        if infos:
-            usd_bal = float(infos[0].get("total_balance", 0.0))
-            return {"usd": usd_bal, "byn": round(usd_bal * USD_TO_BYN, 2), "currency": infos[0].get("currency", "USD")}
+        tot_usd = 0.0
+        for item in infos:
+            val_b = float(item.get("total_balance") or item.get("topped_up_balance") or item.get("granted_balance") or 0.0)
+            cur = str(item.get("currency", "USD")).upper()
+            tot_usd += (val_b / 7.25) if cur == "CNY" else val_b
+        return {"usd": round(tot_usd, 4), "byn": round(tot_usd * USD_TO_BYN, 2), "currency": "USD"}
     except Exception:
         return None
-    return None
 
 def get_total_token_ledger_summary() -> Dict[str, Any]:
     """Возвращает статистику расхода токенов и денег: за сегодня, за 7 дней, за 30 дней и за всё время."""

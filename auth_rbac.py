@@ -1008,13 +1008,14 @@ def render_superadmin_cabinet() -> None:
         bal = fetch_deepseek_account_balance(ds_key) if ds_key else None
 
         bm1, bm2, bm3, bm4, bm5 = st.columns(5)
-        bm1.metric("💳 Баланс DeepSeek", f"${bal['usd']:.2f}" if bal else ("🟢 Активен" if ds_key else "🔴 Нет ключа"), f"{bal['byn']:.2f} BYN" if bal else "API ключ")
+        bm1.metric("💳 Баланс DeepSeek", f"${bal['usd']:.2f}" if bal else ("🟢 Активен" if ds_key else "🔴 Нет ключа"), f"🟢 Активен ({bal['byn']:.2f} BYN)" if bal else "API ключ")
         bm2.metric("📅 Расход за сегодня", f"${led['day_usd']:.4f}", f"{led['day_byn']:.4f} BYN")
         bm3.metric("📆 За 7 дней", f"${led['week_usd']:.4f}", f"{led['week_byn']:.4f} BYN")
         bm4.metric("🗓️ За 30 дней", f"${led['month_usd']:.4f}", f"{led['month_byn']:.4f} BYN")
         bm5.metric("∑ За всё время", f"${led['all_usd']:.4f}", f"{led['all_tokens']:,} ток.".replace(",", " "))
 
-        with st.expander("⚙️ Настройки ключа DeepSeek (.env), модели и потоков", expanded=not bool(ds_key)):
+        key_badge = "🟢 Ключ активен (контакт с DeepSeek API установлен)" if ds_key else "🔴 Требуется API-ключ"
+        with st.expander(f"⚙️ Настройки ключа DeepSeek (.env), модели и потоков | {key_badge}", expanded=not bool(ds_key)):
             k1, k2 = st.columns([1.4, 1.2])
             up_env = k1.file_uploader("Загрузить .env с флешки:", type=["env", "txt"], key="rag_env_up")
             if up_env is not None and save_env_key_locally(up_env.getvalue()):
