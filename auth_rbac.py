@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 import streamlit as st
 from pilot_kb_lab import (
     KC_DIR,
+    compute_digital_twin_radar,
     deduplicate_semantic_kb,
     extract_pages_from_uploaded_doc,
     fetch_deepseek_account_balance,
@@ -14,11 +15,13 @@ from pilot_kb_lab import (
     get_total_token_ledger_summary,
     load_deepseek_api_key,
     load_pilot_kb,
+    load_recommended_sources_backlog,
     prescan_document_value_and_cost,
     run_deepseek_multithreaded_extraction,
     save_env_key_locally,
     save_verified_cards_to_kb,
     search_pilot_kb,
+    toggle_recommended_source_status,
     verify_all_yellow_cards_batch,
     verify_yellow_card_with_reasoner,
 )
@@ -1118,6 +1121,34 @@ def render_superadmin_cabinet() -> None:
         st.markdown("---")
         if st.session_state.get("rag_dedup_notice"):
             st.success(st.session_state.pop("rag_dedup_notice"))
+
+        import pandas as pd
+        radar = compute_digital_twin_radar()
+        with st.expander(f"🧭 Радар прогресса «Цифрового двойника» (уровни, органы, виды) | В базе: {radar['total_cards']} карточек", expanded=False):
+            if radar["next_focus"]:
+                st.info(f"🎯 **Приоритетные пробелы для закрытия в следующих источниках:** {', '.join(radar['next_focus'])}")
+            rc1, rc2, rc3 = st.columns(3)
+            with rc1:
+                st.markdown("**1. По 7 уровням организации:**")
+                st.dataframe(pd.DataFrame(radar["levels"])[["Уровень организации", "Карточек", "Заполнение (%)"]], use_container_width=True, hide_index=True)
+            with rc2:
+                st.markdown("**2. По органам и системам:**")
+                st.dataframe(pd.DataFrame(radar["organs"]), use_container_width=True, hide_index=True)
+            with rc3:
+                st.markdown("**3. По видам животных:**")
+                st.dataframe(pd.DataFrame(radar["species"]), use_container_width=True, hide_index=True)
+
+        backlog_items = load_recommended_sources_backlog()
+        if backlog_items:
+            in_search_cnt = sum(1 for x in backlog_items if x.get("status") == "В поиске")
+            with st.expander(f"📚 Накопительный Реестр рекомендованных первоисточников (Всего: {len(backlog_items)} | В поиске: {in_search_cnt})", expanded=False):
+                for b_idx, bi in enumerate(backlog_items):
+                    bc1, bc2 = st.columns([3.2, 0.8])
+                    bc1.markdown(f"**{bi['status']}** | **{bi['citation']}** — {bi['why_valuable']}  \n*Запрос:* `{bi['search_query']}` *(из: {bi.get('from_source', '—')})*")
+                    if bc2.button("🔄 Статус", key=f"tog_rec_{bi['rec_hash']}_{b_idx}", use_container_width=True):
+                        toggle_recommended_source_status(bi["rec_hash"])
+                        st.rerun()
+
         kb_all = load_pilot_kb()
         kc_files = sorted(KC_DIR.glob("kb_*.jsonl"))
         st.markdown(f"**📚 Поиск и инспектор Единой базы знаний `knowledge_core/` (файлов слоёв: {len(kc_files)} | карточек: {len(kb_all)}):**")
@@ -1129,11 +1160,11 @@ def render_superadmin_cabinet() -> None:
                 left_n, rem_n = deduplicate_semantic_kb(ds_key)
                 st.session_state["rag_dedup_notice"] = f"✅ Дедупликация по всей базе выполнена: склеено похожих карточек — **{rem_n} шт.**, уникальных карточек осталось — **{left_n} шт.**"
                 st.rerun()
-            with st.expander(f"🔍 Инспектор JSON-структуры: `{sel_layer}` (нажмите для проверки качества)", expanded=False):
+            with st.expander(f"🔍 Инспектор JSON-структуры: `{sel_layer}`", expanded=False):
                 if sel_layer.startswith("📚 Все слои"):
                     st.caption(f"Всего записей во всех слоях `knowledge_core/`: {len(kb_all)} шт.")
                     if kb_all:
-                        idx_rec = st.number_input("Номер карточки для просмотра JSON:", 1, len(kb_all), 1, 1, key="rag_all_json_idx")
+                        idx_rec = st.number_input("Номер карточки:", 1, len(kb_all), 1, 1, key="rag_all_json_idx")
                         st.json(kb_all[int(idx_rec) - 1])
                 else:
                     layer_lines = (KC_DIR / sel_layer).read_text(encoding="utf-8", errors="ignore").splitlines()

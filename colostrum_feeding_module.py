@@ -209,7 +209,8 @@ def render_colostrum_feeding_module() -> None:
                     st.plotly_chart(fig_r, use_container_width=True)
 
     if has_access("cf_block_fpt_refractometer") and calves:
-        with st.expander("🩸 3. Контроль пассивного иммунитета в 24–48 ч (рефрактометр сыворотки крови)", expanded=False):
+        with st.expander("🩸 3. Контроль пассивного иммунитета в 24–48 ч (4-ступенчатая шкала Lombard 2020 / Голубков 2024)", expanded=False):
+            st.caption("Международная 4-уровневая градация сыворотки крови телят на 24–36 часу жизни: 🟢 Отличная ≥ 9,4% Brix (IgG ≥ 25,0 г/л) | 🟢 Хорошая 8,9–9,3% Brix (IgG 18,0–24,9 г/л) | 🟡 Удовлетворительная 8,1–8,8% Brix (IgG 10,0–17,9 г/л) | 🔴 Плохая (FPT) < 8,1% Brix (IgG < 10,0 г/л).")
             sel_tp_i = st.selectbox("Телёнок (возраст 24–48 часов):", range(len(calves)), format_func=lambda i: f"Бирка № {calves[i]['calf_tag']} ({calves[i]['fpt_status']})", key="cf_tp_sel")
             tp_c = calves[sel_tp_i]
             tp1, tp2, tp3 = st.columns([1.2, 1.2, 1.4])

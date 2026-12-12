@@ -15,6 +15,7 @@ KC_DIR = Path("knowledge_core")
 KC_DIR.mkdir(exist_ok=True)
 LEGACY_PILOT_FILE = Path("pilot_knowledge_base.jsonl")
 SOURCES_REGISTRY_FILE = KC_DIR / "processed_sources_registry.jsonl"
+REC_SOURCES_BACKLOG_FILE = KC_DIR / "recommended_sources_backlog.jsonl"
 LLM_CACHE_DB = Path("rag_llm_cache.sqlite")
 TOKEN_LEDGER_FILE = Path("rag_token_ledger.jsonl")
 ENV_LOCAL_FILE = Path(".env")
@@ -429,6 +430,8 @@ def run_deepseek_multithreaded_extraction(
             "sources": [f"{cit_str} (стр. {c.get('page_num', 1)})"],
         })
 
+    if rec_sources:
+        save_recommended_sources_to_backlog(rec_sources[:6], cit_str)
     return {"cards": final_cards, "recommended_sources": rec_sources[:5], "citation": cit_str, "stats": tot_stats, "recall_pct": recall_pct, "scan_meta": scan}
 
 ABBR_GLOSSARY: Dict[str, str] = {
@@ -654,3 +657,102 @@ def render_rag_knowledge_box(keywords: List[str], box_title: str = "📚 Нау�
                 st.caption(f"Цепь: {h['pathogenesis_chain']} | Источник: {', '.join(h.get('sources', []))}")
             if h.get("modern_standard_note"):
                 st.warning(h["modern_standard_note"])
+
+def save_recommended_sources_to_backlog(rec_list: List[Dict[str, str]], from_source: str = "") -> int:
+    """Сохраняет рекомендованные нейросетью первоисточники в постоянный накопительный реестр без дублей."""
+    existing: Dict[str, Dict[str, Any]] = {}
+    if REC_SOURCES_BACKLOG_FILE.exists():
+        for ln in REC_SOURCES_BACKLOG_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if ln.strip():
+                try:
+                    r = json.loads(ln)
+                    existing[r["rec_hash"]] = r
+                except Exception:
+                    pass
+    added = 0
+    for rs in rec_list:
+        cit = str(rs.get("citation", "")).strip()
+        if len(cit) < 8:
+            continue
+        rh = hashlib.md5(re.sub(r"\W+", "", cit.lower())[:80].encode("utf-8")).hexdigest()[:12]
+        if rh not in existing:
+            existing[rh] = {
+                "rec_hash": rh,
+                "added_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "citation": cit,
+                "why_valuable": str(rs.get("why_valuable", "")).strip(),
+                "search_query": str(rs.get("search_query", "")).strip(),
+                "from_source": from_source,
+                "status": "В поиске",
+            }
+            added += 1
+    with REC_SOURCES_BACKLOG_FILE.open("w", encoding="utf-8") as f:
+        for r in existing.values():
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return added
+
+def load_recommended_sources_backlog() -> List[Dict[str, Any]]:
+    if not REC_SOURCES_BACKLOG_FILE.exists():
+        return []
+    out: List[Dict[str, Any]] = []
+    for ln in REC_SOURCES_BACKLOG_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
+        if ln.strip():
+            try:
+                out.append(json.loads(ln))
+            except Exception:
+                pass
+    return out
+
+def toggle_recommended_source_status(rec_hash: str) -> None:
+    items = load_recommended_sources_backlog()
+    for it in items:
+        if it.get("rec_hash") == rec_hash:
+            it["status"] = "✅ Загружено в базу" if it.get("status") == "В поиске" else "В поиске"
+    with REC_SOURCES_BACKLOG_FILE.open("w", encoding="utf-8") as f:
+        for r in items:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+def compute_digital_twin_radar() -> Dict[str, Any]:
+    """Оценивает заполненность базы знаний (%) по уровням, органам и видам для модели Цифрового двойника."""
+    kb = load_pilot_kb()
+    levels_target = {
+        "Молекулярный": 25, "Клеточный": 20, "Тканевой": 15,
+        "Органный": 25, "Системный": 25, "Организменный": 30, "Технологический / Популяционный": 20,
+    }
+    organs_target = {
+        "Печень": ("печен", "гепатоц", "liver"),
+        "ЖКТ (Рубец / Сычуг / Кишечник)": ("рубец", "сычуг", "кишечник", "энтероц", "rumen", "abomasum"),
+        "Иммунная система и кровь": ("иммун", "igg", "лейкоцит", "нейтрофил", "кров", "immune", "neutrophil"),
+        "Молочная железа": ("вымя", "молочн", "мастит", "udder", "mammary"),
+        "Репродуктивная система": ("матк", "яичник", "стельност", "фертильн", "метрит", "fertility"),
+        "Почки и мочевыделение": ("почк", "нефрит", "моч", "kidney", "renal"),
+    }
+    species_target = {
+        "КРС (коровы и нетели)": ("крс", "коров", "нетел", "dairy cow", "cattle"),
+        "Телята (0–6 мес.)": ("телён", "телен", "молозив", "зцм", "calf", "calves"),
+        "Свиньи": ("свин", "порос", "swine", "pig"),
+        "Птица": ("птиц", "бройлер", "несушк", "poultry", "broiler"),
+        "МРС и др. виды": ("овц", "коз", "лошад", "собак", "кошк", "sheep", "goat"),
+    }
+
+    lvl_rows = []
+    for lvl_n, tgt in levels_target.items():
+        cnt = sum(1 for c in kb if any(lvl_n.split()[0] in x for x in c.get("bio_levels", [])))
+        pct = min(100, round((cnt / tgt) * 100))
+        lvl_rows.append({"Уровень организации": lvl_n, "Карточек": cnt, "Эталон фазы 1": tgt, "Заполнение (%)": pct})
+
+    org_rows = []
+    for org_n, kws in organs_target.items():
+        cnt = sum(1 for c in kb if any(k in (c.get("fact_summary", "") + " " + " ".join(c.get("organs", []))).lower() for k in kws))
+        pct = min(100, round((cnt / 20) * 100))
+        org_rows.append({"Орган / Система Цифрового двойника": org_n, "Карточек": cnt, "Заполнение (%)": pct})
+
+    sp_rows = []
+    for sp_n, kws in species_target.items():
+        cnt = sum(1 for c in kb if any(k in (c.get("species", "") + " " + c.get("fact_summary", "")).lower() for k in kws))
+        pct = min(100, round((cnt / 25) * 100))
+        sp_rows.append({"Вид / Категория животных": sp_n, "Карточек": cnt, "Заполнение (%)": pct})
+
+    weakest = sorted(org_rows, key=lambda x: x["Заполнение (%)"])[:2]
+    next_focus = [w["Орган / Система Цифрового двойника"] for w in weakest if w["Заполнение (%)"] < 80]
+    return {"total_cards": len(kb), "levels": lvl_rows, "organs": org_rows, "species": sp_rows, "next_focus": next_focus}
