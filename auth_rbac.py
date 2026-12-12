@@ -5,6 +5,14 @@ import string
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import streamlit as st
+from pilot_kb_lab import (
+    PILOT_KB_FILE,
+    extract_text_from_uploaded_doc,
+    load_pilot_kb,
+    parse_text_to_mf_cards,
+    save_verified_cards_to_kb,
+    search_pilot_kb,
+)
 
 USERS_DB_PATH = Path("users_rbac.json")
 BRANDING_DIR = Path("branding_assets")
@@ -326,6 +334,7 @@ def render_superadmin_cabinet() -> None:
             "📦 Пакеты, Почта и Реестр",
             "📚 Шаблоны и Архив бланков",
             "📊 Журнал входов и аналитика",
+            "🔬 Лаборатория знаний (Пилот RAG)",
         ],
         key="sa_sidebar_nav_sec",
     )
@@ -982,3 +991,52 @@ def render_superadmin_cabinet() -> None:
         if mod_rev_map:
             st.markdown("**2. Доходность по модулям платформы:**")
             st.dataframe(pd.DataFrame([{"Модуль платформы": k, "Клиентов": v["clients"], f"Выручка {an_ym} (BYN)": round(v["rev_m"], 2), "Всего выручка (BYN)": round(v["rev_all"], 2)} for k, v in mod_rev_map.items()]), use_container_width=True, hide_index=True)
+
+    elif sa_sec == "🔬 Лаборатория знаний (Пилот RAG)":
+        st.markdown("#### 🔬 Опытный стенд формирования Единой научной базы знаний (Пилот 1–2 стр. → JSONL)")
+        st.caption("Загрузите фрагмент статьи (1–2 стр. TXT / PDF / DOCX) или вставьте текст вручную. Система извлечёт 5-осевые карточки MF, проверит видовую чистоту и цифры, построит связи и покажет результат до записи в базу.")
+
+        rk1, rk2, rk3 = st.columns([1.2, 1.2, 1.4])
+        rag_species = rk1.selectbox("Вид животного:", ["КРС (молочный / мясной)", "Телята (0–6 мес.)", "Свиньи", "Птица", "МРС (овцы / козы)", "Мелкие домашние (собаки / кошки)"], key="rag_sp")
+        rag_domain = rk2.text_input("Раздел / Библиотека:", value="Физиология, биохимия и патология", key="rag_dom")
+        rag_src = rk3.text_input("Источник (Автор, год, стр.):", value="Голубков А.И. и др., 2024, с. 124–127", key="rag_src")
+
+        up_rag_doc = st.file_uploader("Загрузить небольшой файл (1–2 стр.: .txt, .pdf, .docx):", type=["txt", "md", "pdf", "docx"], key="rag_up_file")
+        extracted_default = extract_text_from_uploaded_doc(up_rag_doc) if up_rag_doc is not None else ""
+        rag_raw_txt = st.text_area("Текст источника для разбора и верификации:", value=extracted_default, height=160, placeholder="Вставьте 1–2 страницы научного текста с цифрами, физиологическими механизмами и рекомендациями...", key="rag_raw_area")
+
+        if st.button("⚙️ Разобрать текст в 5-осевые карточки MF и проверить физиологичность", type="primary", key="rag_parse_btn"):
+            if len(rag_raw_txt.strip()) < 40:
+                st.warning("Введите или загрузите хотя бы 1–2 абзаца научного текста.")
+            else:
+                st.session_state["rag_preview_cards"] = parse_text_to_mf_cards(rag_raw_txt, rag_species, rag_domain, rag_src.strip())
+
+        prev_cards = st.session_state.get("rag_preview_cards", [])
+        if prev_cards:
+            valid_cnt = sum(1 for c in prev_cards if c["is_valid"])
+            st.info(f"**Результат первичной проверки:** сформировано **{len(prev_cards)}** карточек, прошли фильтр физиологичности: **{valid_cnt}**.")
+            for c in prev_cards:
+                badge = "✅ ГОТОВО К ЗАПИСИ" if c["is_valid"] else f"⛔ ОТКЛОНЕНО: {'; '.join(c['validation_issues'])}"
+                with st.expander(f"{badge} | {c['mf_id']} [{c['chain_role']}] — уровни: {', '.join(c['bio_levels'])}", expanded=c["is_valid"]):
+                    st.write(c["fact_summary"])
+                    st.caption(f"Извлечённые метрики: {c['metrics_extracted'] or 'нет'} | Следующий узел цепи: {c.get('next_causal_id', 'конец цепи')}")
+
+            if valid_cnt > 0 and st.button("✅ Утвердить прошедшие карточки и сохранить в JSONL-базу", key="rag_commit_btn"):
+                n_add, n_mrg = save_verified_cards_to_kb(prev_cards)
+                st.session_state.pop("rag_preview_cards", None)
+                st.success(f"✅ В базу `pilot_knowledge_base.jsonl` добавлено новых карточек: **{n_add}**, объединено дублей по источникам: **{n_mrg}**!")
+                st.rerun()
+
+        st.markdown("---")
+        kb_all = load_pilot_kb()
+        st.markdown(f"**📚 Поиск и аудит утверждённой базы знаний (`pilot_knowledge_base.jsonl` | всего карточек: {len(kb_all)}):**")
+        sq1, sq2, sq3 = st.columns([2.0, 1.0, 1.0])
+        q_str = sq1.text_input("Поисковый запрос (термин, показатель, симптом):", placeholder="IgG, Brix, кетоз, сычуг...", key="rag_q_str")
+        f_sp = sq2.selectbox("Фильтр по виду:", ["Все", "КРС", "Телята", "Свиньи", "Птица", "МРС", "Мелкие домашние"], key="rag_f_sp")
+        f_lvl = sq3.selectbox("Уровень организации:", ["Все", "Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный"], key="rag_f_lvl")
+
+        hits = search_pilot_kb(q_str, f_sp, f_lvl)
+        for h in hits[:15]:
+            st.markdown(f"- **`{h['mf_id']}`** ({h['species']} | *{', '.join(h['bio_levels'])}* | **{h['chain_role']}**): {h['fact_summary']} *(Источники: {', '.join(h.get('sources', []))})*")
+        if PILOT_KB_FILE.exists():
+            st.download_button("⬇️ Скачать эталонную базу знаний (pilot_knowledge_base.jsonl)", data=PILOT_KB_FILE.read_bytes(), file_name="pilot_knowledge_base.jsonl")
