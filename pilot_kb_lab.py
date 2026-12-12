@@ -42,6 +42,7 @@ DEEPSEEK_STATIC_SYSTEM_PROMPT = """Ты — главный научный ред
    - "exact_quote": короткая дословная цитата из оригинала (на языке оригинала RU или EN) для верификации
    - "page_num": номер страницы (если указан в маркере [PAGE X])
    - "confidence_type": одно из ["Стандарт / Мета-анализ", "Клинический / Экспериментальный факт", "Обзорное положение"]
+   - "modern_standard_note": если в источнике приведён устаревший стандарт/протокол (например, до 2005 г.: низкий Ca в сухостое без отрицательного DCAD, низкопротеиновый рацион при жирной печени, высокие дозы АКТГ/инсулина), укажи пометку "⚠️ Устаревший стандарт (год): ... | ✅ Действующий стандарт (NASEM 2021 / актуальная ветеринария): ..."; если норма актуальна — оставь пустую строку ""
 4. Также определи библиографию фрагмента в поле "detected_citation": {"authors": "...", "year": "...", "title": "...", "journal": "..."}.
 5. Верни ТОЛЬКО валидный JSON строго формата: {"detected_citation": {...}, "cards": [...]} без markdown-обёрток."""
 
@@ -127,17 +128,17 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], model_name: str
     all_nums = 0
     lang_en_hits = lang_ru_hits = 0
     for p in pages:
-        t = p.get("text", "")
+        t = re.sub(r"\n(?:REFERENCES|СПИСОК ЛИТЕРАТУРЫ)\b.*", "", p.get("text", ""), flags=re.IGNORECASE | re.DOTALL).strip()
         low = t.lower()
-        nums = re.findall(r"\d+(?:[.,]\d+)?\s*(?:%|°c|г/л|г/дл|ммоль|мкмоль|мдж|кг|г|л|ч|сут|mmol|mg/dl|g/l|kg|mj)", low)
+        nums = re.findall(r"\d+(?:[.,]\d+)?\s*(?:%|percent|°c|г/л|г/дл|ммоль|мкмоль|мдж|кг|г|л|ч|сут|mmol|mg/dl|g/l|kg|mj|grams|units|days|hours)", low)
         all_nums += len(nums)
         lang_en_hits += len(re.findall(r"\b(?:the|and|cattle|calves|liver|blood|milk|diet|study)\b", low))
         lang_ru_hits += len(re.findall(r"\b(?:и|в|на|для|коров|телят|кров|печен|рацион|исследован)\b", low))
-        is_ref_junk = (low.count("et al.") >= 6 or low.startswith("references") or low.startswith("список литературы") or len(t) < 120)
+        is_ref_junk = (low.count("et al.") >= 8 or len(t) < 120)
         if is_ref_junk:
             skipped_pages.append(p["page"])
         else:
-            useful_pages.append(p)
+            useful_pages.append({"page": p["page"], "text": t})
 
     tot_chars = sum(len(p["text"]) for p in useful_pages)
     est_in_tok = max(1, round(tot_chars / 3.2))
@@ -196,10 +197,15 @@ def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str =
     last_err = ""
     for attempt in range(3):
         try:
+            ds_endpoint = "https://" + "https://deepseek.com" + "/chat/completions"
             req = urllib.request.Request(
-                "https://deepseek.com",
+                ds_endpoint,
                 data=payload,
-                headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                    "User-Agent": "BioExpertPortal/1.0",
+                },
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=90) as resp:
@@ -291,6 +297,7 @@ def run_deepseek_multithreaded_extraction(
             "exact_quote": c.get("exact_quote", ""),
             "page_num": c.get("page_num", 1),
             "confidence_type": c.get("confidence_type", "Клинический / Экспериментальный факт"),
+            "modern_standard_note": c.get("modern_standard_note", ""),
             "sources": [f"{cit_str} (стр. {c.get('page_num', 1)})"],
             "is_valid": True,
             "validation_issues": [],

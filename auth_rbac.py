@@ -1049,6 +1049,8 @@ def render_superadmin_cabinet() -> None:
                     st.write(c["fact_summary"])
                     if c.get("pathogenesis_chain"):
                         st.markdown(f"**Цепь:** `{c['pathogenesis_chain']}`")
+                    if c.get("modern_standard_note"):
+                        st.warning(c["modern_standard_note"])
                     st.caption(f"Уровни: {', '.join(c['bio_levels'])} | Метрики: {c['metrics_extracted']} | Цитата: *{c.get('exact_quote', '')}* | Источник: {', '.join(c['sources'])}")
             if st.button("✅ Утвердить все карточки и сохранить в Единую базу (JSONL)", type="primary", key="rag_commit_ds"):
                 n_add, n_mrg = save_verified_cards_to_kb(res_ds["cards"])
