@@ -7,9 +7,13 @@ from typing import Any, Dict, List, Optional
 import streamlit as st
 from pilot_kb_lab import (
     PILOT_KB_FILE,
-    extract_text_from_uploaded_doc,
+    extract_pages_from_uploaded_doc,
+    get_total_token_ledger_summary,
+    load_deepseek_api_key,
     load_pilot_kb,
-    parse_text_to_mf_cards,
+    prescan_document_value_and_cost,
+    run_deepseek_multithreaded_extraction,
+    save_env_key_locally,
     save_verified_cards_to_kb,
     search_pilot_kb,
 )
@@ -993,50 +997,73 @@ def render_superadmin_cabinet() -> None:
             st.dataframe(pd.DataFrame([{"Модуль платформы": k, "Клиентов": v["clients"], f"Выручка {an_ym} (BYN)": round(v["rev_m"], 2), "Всего выручка (BYN)": round(v["rev_all"], 2)} for k, v in mod_rev_map.items()]), use_container_width=True, hide_index=True)
 
     elif sa_sec == "🔬 Лаборатория знаний (Пилот RAG)":
-        st.markdown("#### 🔬 Опытный стенд формирования Единой научной базы знаний (Пилот 1–2 стр. → JSONL)")
-        st.caption("Загрузите фрагмент статьи (1–2 стр. TXT / PDF / DOCX) или вставьте текст вручную. Система извлечёт 5-осевые карточки MF, проверит видовую чистоту и цифры, построит связи и покажет результат до записи в базу.")
+        st.markdown("#### 🔬 Научный портал: Автоматическая фабрика знаний (DeepSeek API + Рентген ценности + JSONL)")
+        ds_key = load_deepseek_api_key()
+        led = get_total_token_ledger_summary()
+        with st.expander(f"🔑 Подключение DeepSeek API ({'🟢 Ключ активен' if ds_key else '🔴 Требуется ключ'}) | Расход за всё время: {led['tokens']:,} ток. (${led['usd']:.4f} / {led['byn']:.3f} BYN)".replace(",", " "), expanded=not bool(ds_key)):
+            k1, k2 = st.columns([1.4, 1.2])
+            up_env = k1.file_uploader("Загрузить ваш .env файл с флешки (сохранится локально, в .gitignore):", type=["env", "txt"], key="rag_env_up")
+            if up_env is not None:
+                saved_k = save_env_key_locally(up_env.getvalue())
+                if saved_k:
+                    st.success("✅ Ключ DEEPSEEK_API_KEY загружен из .env и активирован!")
+                    st.rerun()
+            man_k = k2.text_input("Или вставьте ключ вручную (sk-...):", type="password", key="rag_man_key")
+            if k2.button("💾 Сохранить ключ", key="rag_save_k_btn") and man_k.strip():
+                save_env_key_locally(man_k.strip())
+                st.rerun()
 
-        rk1, rk2, rk3 = st.columns([1.2, 1.2, 1.4])
-        rag_species = rk1.selectbox("Вид животного:", ["КРС (молочный / мясной)", "Телята (0–6 мес.)", "Свиньи", "Птица", "МРС (овцы / козы)", "Мелкие домашние (собаки / кошки)"], key="rag_sp")
-        rag_domain = rk2.text_input("Раздел / Библиотека:", value="Физиология, биохимия и патология", key="rag_dom")
-        rag_src = rk3.text_input("Источник (Автор, год, стр.):", value="Голубков А.И. и др., 2024, с. 124–127", key="rag_src")
+        m1, m2, m3 = st.columns([1.3, 1.0, 1.3])
+        ds_model = m1.selectbox("Модель DeepSeek:", ["deepseek-chat", "deepseek-reasoner"], index=0, key="rag_ds_mod")
+        ds_workers = m2.slider("Потоков обработки:", 1, 8, 4, key="rag_ds_wrk")
+        rag_src_man = m3.text_input("Резервное имя источника (если нет в PDF):", placeholder="Автоопределение из файла", key="rag_src_man")
 
-        up_rag_doc = st.file_uploader("Загрузить небольшой файл (1–2 стр.: .txt, .pdf, .docx):", type=["txt", "md", "pdf", "docx"], key="rag_up_file")
-        extracted_default = extract_text_from_uploaded_doc(up_rag_doc) if up_rag_doc is not None else ""
-        rag_raw_txt = st.text_area("Текст источника для разбора и верификации:", value=extracted_default, height=160, placeholder="Вставьте 1–2 страницы научного текста с цифрами, физиологическими механизмами и рекомендациями...", key="rag_raw_area")
+        up_rag_doc = st.file_uploader("Загрузить научный файл (PDF, DOCX, TXT — любой объём и язык RU/EN):", type=["pdf", "docx", "txt", "md"], key="rag_up_file")
+        if up_rag_doc is not None:
+            pages = extract_pages_from_uploaded_doc(up_rag_doc)
+            scan = prescan_document_value_and_cost(pages, ds_model, ds_workers)
+            st.info(
+                f"🔍 **Предварительный рентген файла `{up_rag_doc.name}` (0 токенов):**  \n"
+                f"• Язык: **{scan['language']}** | Всего страниц: **{scan['total_pages']}** (полезных: **{len(scan['useful_pages'])}**, отсеяно балласта: **{len(scan['skipped_pages'])}**)  \n"
+                f"• Индекс научной плотности и ценности: **{scan['value_score_pct']}%** (найдено **{scan['metrics_detected']}** числовых показателей)  \n"
+                f"• Прогноз времени ({ds_workers} потока): **~{scan['est_sec']} сек** | Смета: **~{scan['est_in_tokens'] + scan['est_out_tokens']:,} токенов (${scan['est_usd']:.5f} / {scan['est_byn']:.4f} BYN)**".replace(",", " ")
+            )
+            if st.button("🚀 Запустить многопоточное извлечение знаний через DeepSeek", type="primary", key="rag_run_ds_btn"):
+                if not ds_key:
+                    st.error("⚠️ Сначала подключите DEEPSEEK_API_KEY выше!")
+                elif not scan["useful_pages"]:
+                    st.warning("В файле не обнаружен текстовый слой (возможно, это скан-картинка).")
+                else:
+                    with st.spinner(f"Извлекаем 100% знаний в {ds_workers} параллельных потока с кэшированием..."):
+                        res_ds = run_deepseek_multithreaded_extraction(scan["useful_pages"], ds_key, ds_model, ds_workers, rag_src_man.strip() or up_rag_doc.name)
+                        st.session_state["rag_ds_result"] = res_ds
 
-        if st.button("⚙️ Разобрать текст в 5-осевые карточки MF и проверить физиологичность", type="primary", key="rag_parse_btn"):
-            if len(rag_raw_txt.strip()) < 40:
-                st.warning("Введите или загрузите хотя бы 1–2 абзаца научного текста.")
-            else:
-                st.session_state["rag_preview_cards"] = parse_text_to_mf_cards(rag_raw_txt, rag_species, rag_domain, rag_src.strip())
-
-        prev_cards = st.session_state.get("rag_preview_cards", [])
-        if prev_cards:
-            valid_cnt = sum(1 for c in prev_cards if c["is_valid"])
-            st.info(f"**Результат первичной проверки:** сформировано **{len(prev_cards)}** карточек, прошли фильтр физиологичности: **{valid_cnt}**.")
-            for c in prev_cards:
-                badge = "✅ ГОТОВО К ЗАПИСИ" if c["is_valid"] else f"⛔ ОТКЛОНЕНО: {'; '.join(c['validation_issues'])}"
-                with st.expander(f"{badge} | {c['mf_id']} [{c['chain_role']}] — уровни: {', '.join(c['bio_levels'])}", expanded=c["is_valid"]):
+        res_ds = st.session_state.get("rag_ds_result")
+        if res_ds:
+            st.success(
+                f"✅ **Обработка завершена!** Извлечено карточек MF: **{len(res_ds['cards'])}** | Полнота охвата цифр источника: **{res_ds['recall_pct']}%** | "
+                f"Cache Hits: **{res_ds['stats']['cache_hits']}/{res_ds['stats']['batches']}** | Факт расход: **${res_ds['stats']['usd']:.5f} ({res_ds['stats']['byn']:.4f} BYN)**"
+            )
+            for c in res_ds["cards"][:20]:
+                with st.expander(f"🧬 {c['mf_id']} | {c['species']} | [{c['chain_role']}] — {', '.join(c['domains'])}", expanded=False):
                     st.write(c["fact_summary"])
-                    st.caption(f"Извлечённые метрики: {c['metrics_extracted'] or 'нет'} | Следующий узел цепи: {c.get('next_causal_id', 'конец цепи')}")
-
-            if valid_cnt > 0 and st.button("✅ Утвердить прошедшие карточки и сохранить в JSONL-базу", key="rag_commit_btn"):
-                n_add, n_mrg = save_verified_cards_to_kb(prev_cards)
-                st.session_state.pop("rag_preview_cards", None)
-                st.success(f"✅ В базу `pilot_knowledge_base.jsonl` добавлено новых карточек: **{n_add}**, объединено дублей по источникам: **{n_mrg}**!")
+                    if c.get("pathogenesis_chain"):
+                        st.markdown(f"**Цепь:** `{c['pathogenesis_chain']}`")
+                    st.caption(f"Уровни: {', '.join(c['bio_levels'])} | Метрики: {c['metrics_extracted']} | Цитата: *{c.get('exact_quote', '')}* | Источник: {', '.join(c['sources'])}")
+            if st.button("✅ Утвердить все карточки и сохранить в Единую базу (JSONL)", type="primary", key="rag_commit_ds"):
+                n_add, n_mrg = save_verified_cards_to_kb(res_ds["cards"])
+                st.session_state.pop("rag_ds_result", None)
+                st.success(f"✅ Сохранено новых карточек: **{n_add}**, объединено дублей с добавлением источника: **{n_mrg}**!")
                 st.rerun()
 
         st.markdown("---")
         kb_all = load_pilot_kb()
-        st.markdown(f"**📚 Поиск и аудит утверждённой базы знаний (`pilot_knowledge_base.jsonl` | всего карточек: {len(kb_all)}):**")
+        st.markdown(f"**📚 Поиск по Единой базе знаний (`pilot_knowledge_base.jsonl` | карточек: {len(kb_all)}):**")
         sq1, sq2, sq3 = st.columns([2.0, 1.0, 1.0])
-        q_str = sq1.text_input("Поисковый запрос (термин, показатель, симптом):", placeholder="IgG, Brix, кетоз, сычуг...", key="rag_q_str")
-        f_sp = sq2.selectbox("Фильтр по виду:", ["Все", "КРС", "Телята", "Свиньи", "Птица", "МРС", "Мелкие домашние"], key="rag_f_sp")
-        f_lvl = sq3.selectbox("Уровень организации:", ["Все", "Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный"], key="rag_f_lvl")
-
-        hits = search_pilot_kb(q_str, f_sp, f_lvl)
-        for h in hits[:15]:
+        q_str = sq1.text_input("Поисковый запрос (RU / EN):", placeholder="жировая дистрофия, NEFA, BHB, IgG, вакцинация...", key="rag_q_str")
+        f_sp = sq2.selectbox("Вид:", ["Все", "КРС", "Телята", "Свиньи", "Птица", "МРС", "Мелкие домашние", "Общая"], key="rag_f_sp")
+        f_lvl = sq3.selectbox("Уровень:", ["Все", "Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный", "Технологический"], key="rag_f_lvl")
+        for h in search_pilot_kb(q_str, f_sp, f_lvl)[:15]:
             st.markdown(f"- **`{h['mf_id']}`** ({h['species']} | *{', '.join(h['bio_levels'])}* | **{h['chain_role']}**): {h['fact_summary']} *(Источники: {', '.join(h.get('sources', []))})*")
         if PILOT_KB_FILE.exists():
-            st.download_button("⬇️ Скачать эталонную базу знаний (pilot_knowledge_base.jsonl)", data=PILOT_KB_FILE.read_bytes(), file_name="pilot_knowledge_base.jsonl")
+            st.download_button("⬇️ Скачать базу знаний (pilot_knowledge_base.jsonl)", data=PILOT_KB_FILE.read_bytes(), file_name="pilot_knowledge_base.jsonl")

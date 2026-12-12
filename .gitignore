@@ -9,3 +9,6 @@ venv/
 service-account.json
 .streamlit/secrets.toml
 portal_audit.db
+.env
+rag_llm_cache.sqlite
+rag_token_ledger.jsonl
