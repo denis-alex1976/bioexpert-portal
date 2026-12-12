@@ -34,10 +34,26 @@ def extract_text_from_uploaded_doc(uploaded_file) -> str:
         raw = uploaded_file.getvalue().decode("utf-8", errors="ignore")
     elif name.endswith(".pdf"):
         import io
-        from pypdf import PdfReader
-        reader = PdfReader(io.BytesIO(uploaded_file.getvalue()))
-        pages = [p.extract_text() or "" for p in reader.pages[:4]]
-        raw = "\n\n".join(pages)
+        data_b = uploaded_file.getvalue()
+        try:
+            from pypdf import PdfReader
+            reader = PdfReader(io.BytesIO(data_b))
+            raw = "\n\n".join(p.extract_text() or "" for p in reader.pages[:4])
+        except Exception:
+            try:
+                import fitz
+                doc_p = fitz.open(stream=data_b, filetype="pdf")
+                raw = "\n\n".join(doc_p[i].get_text() for i in range(min(4, len(doc_p))))
+            except Exception:
+                import zlib
+                chunks_pdf = []
+                for m_s in re.finditer(rb"stream[\r\n]+(.*?)[\r\n]+endstream", data_b, flags=re.DOTALL):
+                    try:
+                        dec = zlib.decompress(m_s.group(1)).decode("utf-8", errors="ignore")
+                        chunks_pdf.extend(re.findall(r"\(([^()]{2,})\)\s*Tj", dec))
+                    except Exception:
+                        pass
+                raw = " ".join(chunks_pdf)
     elif name.endswith(".docx"):
         import io
         import docx
