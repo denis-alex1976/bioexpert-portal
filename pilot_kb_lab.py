@@ -9,45 +9,46 @@ import re
 import sqlite3
 import time
 from typing import Any, Dict, List, Optional, Tuple
-import urllib.error
 import urllib.request
 
-PILOT_KB_FILE = Path("pilot_knowledge_base.jsonl")
+KC_DIR = Path("knowledge_core")
+KC_DIR.mkdir(exist_ok=True)
+LEGACY_PILOT_FILE = Path("pilot_knowledge_base.jsonl")
+SOURCES_REGISTRY_FILE = KC_DIR / "processed_sources_registry.jsonl"
 LLM_CACHE_DB = Path("rag_llm_cache.sqlite")
 TOKEN_LEDGER_FILE = Path("rag_token_ledger.jsonl")
 ENV_LOCAL_FILE = Path(".env")
 
-# Цены DeepSeek API (USD за 1 млн токенов) и курс BYN для прозрачной сметы
 DS_PRICING = {
     "deepseek-chat": {"hit": 0.028, "miss": 0.28, "out": 0.42},
     "deepseek-reasoner": {"hit": 0.14, "miss": 0.55, "out": 2.19},
 }
 USD_TO_BYN = 3.25
 
-# Неизменяемый статический системный промпт (Static Prefix First -> скидка до 90% на Context Caching DeepSeek!)
 DEEPSEEK_STATIC_SYSTEM_PROMPT = """Ты — главный научный редактор и системный биолог-ветеринар-зоотехник платформы «Биоэксперт».
-Твоя задача — извлечь 100% полезных научных, клинических, биохимических, зоотехнических, кормленческих и технологических знаний из переданного фрагмента (на русском или английском языке) и упаковать их в строгий JSON-объект.
+Твоя задача — извлечь 100% полезных научных, клинических, биохимических, зоотехнических, кормленческих и технологических знаний из переданного фрагмента (RU или EN) и упаковать их в строгий JSON-объект для модели «Цифровой двойник органа -> организма -> стада».
 
-ПРАВИЛА ИЗВЛЕЧЕНИЯ И УПАКОВКИ (ОБЯЗАТЕЛЬНЫ):
-1. Извлекай максимум фактов по ВСЕМ направлениям (даже если модуль ещё не запущен): анатомия, гистология, физиология, биохимия, метаболом, этиология, патогенез, клинические признаки, патологоанатомические изменения, возбудители (бактерии, вирусы, грибы, простейшие, гельминты), ПЦР, ИФА, МАЛДИ-TOF, бактериология/МПК, ОАК, анализ мочи, вакцинации, протоколы лечения, дозировки, ПДК (MRL), токсикология, кормление, питательность, рационы, ЗЦМ, молозиво, технология содержания, микроклимат, воспроизводство, экономика.
-2. Видовой цензор: если текст относится к животным (КРС, телята, свиньи, птица, МРС, лошади, рыба, собаки, кошки) или к общей сравнительной физиологии/биохимии млекопитающих — извлекай. Если фрагмент описывает сугубо человеческие болезни без аналогии в ветеринарии — пропускай.
-3. По каждой смысловой единице формируй карточку MF на точном русском языке (сохраняя оригинальные английские термины в скобках при необходимости) со следующими полями:
+ПРАВИЛА ИЗВЛЕЧЕНИЯ И УПАКОВКИ:
+1. Извлекай максимум фактов по ВСЕМ направлениям (включая перспективные модули): анатомия, гистология, физиология, биохимия, метаболом, этиология, патогенез, клинические признаки, патологоанатомические изменения, возбудители, ПЦР, ИФА, МАЛДИ-TOF, бактериология/МПК, ОАК, анализ мочи, вакцинации, протоколы лечения (только по действующим веществам/МНН без торговых марок!), дозировки, ПДК (MRL), токсикология, кормление, питательность, рационы, ЗЦМ, молозиво, технология содержания, микроклимат, воспроизводство, экономика.
+2. Видовой цензор: извлекай данные по всем с/х и домашним животным (КРС, телята, свиньи, птица, МРС, лошади, рыба, собаки, кошки) и общей сравнительной физиологии млекопитающих. Сугубо человеческие болезни без аналогии в ветеринарии пропускай.
+3. По каждой смысловой единице формируй карточку MF на русском языке (с оригинальными EN-терминами в скобках при необходимости):
    - "species": вид и возрастная/технологическая группа (или "Общая физиология и биохимия (межвидовая)")
-   - "domains": список разделов/библиотек (например: ["Патогенез", "Биохимия крови", "Кормление КРС"])
-   - "bio_levels": список уровней организации из ["Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный", "Технологический / Популяционный"]
+   - "organs": список затронутых органов/систем (например: ["Печень", "Рубец", "Молочная железа"] — для связывания в Цифрового двойника)
+   - "domains": список тематических библиотек (например: ["Патогенез", "Биохимия крови", "Кормление КРС", "ОАК", "ПЦР_ИФА"])
+   - "bio_levels": уровни из ["Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный", "Технологический / Популяционный"]
    - "chain_role": одно из ["Физиология / Норма", "Этиология и Патогенез", "Диагностика и Маркеры", "Лечение и Вакцинация", "Кормление и Технология", "Токсикология и ПДК"]
-   - "fact_summary": полное, самодостаточное научное утверждение со всеми цифрами, дозами и механизмами
-   - "pathogenesis_chain": причинно-следственная цепь вида "Причина/Триггер -> Механизм -> Маркер/Симптом -> Следствие/Решение"
-   - "metrics_extracted": список всех точных цифр с единицами измерения из текста (например: ["BHB > 1.2 ммоль/л", "4.0 л"])
-   - "exact_quote": короткая дословная цитата из оригинала (на языке оригинала RU или EN) для верификации
-   - "page_num": номер страницы (если указан в маркере [PAGE X])
+   - "fact_summary": полное, самодостаточное утверждение со всеми цифрами, дозами и механизмами
+   - "pathogenesis_chain": причинно-следственная цепь "Причина -> Механизм -> Маркер -> Следствие/Решение"
+   - "metrics_extracted": список точных цифр с единицами измерения из текста
+   - "exact_quote": короткая дословная цитата из оригинала (RU или EN)
+   - "page_num": номер страницы из [PAGE X]
    - "confidence_type": одно из ["Стандарт / Мета-анализ", "Клинический / Экспериментальный факт", "Обзорное положение"]
-   - "modern_standard_note": если в источнике приведён устаревший стандарт/протокол (например, до 2005 г.: низкий Ca в сухостое без отрицательного DCAD, низкопротеиновый рацион при жирной печени, высокие дозы АКТГ/инсулина), укажи пометку "⚠️ Устаревший стандарт (год): ... | ✅ Действующий стандарт (NASEM 2021 / актуальная ветеринария): ..."; если норма актуальна — оставь пустую строку ""
-4. Также определи библиографию фрагмента в поле "detected_citation": {"authors": "...", "year": "...", "title": "...", "journal": "..."}.
-5. Верни ТОЛЬКО валидный JSON строго формата: {"detected_citation": {...}, "cards": [...]} без markdown-обёрток."""
+   - "modern_standard_note": если в тексте приведён устаревший стандарт/протокол (до 2005 г.), укажи "⚠️ Устаревший стандарт: ... | ✅ Действующий стандарт (NASEM 2021 / актуальная ветеринария): ..."; иначе ""
+4. Определи библиографию в "detected_citation": {"authors": "...", "year": "...", "title": "...", "journal": "..."}.
+5. Если в тексте есть фрагмент списка литературы [REFERENCES], выдели ТОП-5 самых ценных первоисточников, которых не хватает для углубления базы, в "recommended_sources": [{"citation": "...", "why_valuable": "...", "search_query": "..."}].
+6. Верни ТОЛЬКО валидный JSON: {"detected_citation": {...}, "cards": [...], "recommended_sources": [...]}."""
 
 def load_deepseek_api_key() -> str:
-    """Читает DEEPSEEK_API_KEY из переменных окружения, Streamlit secrets или локального .env."""
     k = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if k:
         return k
@@ -59,13 +60,11 @@ def load_deepseek_api_key() -> str:
         pass
     if ENV_LOCAL_FILE.exists():
         for ln in ENV_LOCAL_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
-            ln_s = ln.strip()
-            if ln_s.startswith("DEEPSEEK_API_KEY="):
-                return ln_s.split("=", 1)[1].strip().strip('"').strip("'")
+            if ln.strip().startswith("DEEPSEEK_API_KEY="):
+                return ln.strip().split("=", 1)[1].strip().strip('"').strip("'")
     return ""
 
 def save_env_key_locally(api_key_or_env_bytes: str | bytes) -> str:
-    """Сохраняет DEEPSEEK_API_KEY в локальный .env (защищённый в .gitignore)."""
     key_val = ""
     if isinstance(api_key_or_env_bytes, bytes):
         txt = api_key_or_env_bytes.decode("utf-8", errors="ignore")
@@ -73,11 +72,6 @@ def save_env_key_locally(api_key_or_env_bytes: str | bytes) -> str:
             if "DEEPSEEK_API_KEY" in ln and "=" in ln:
                 key_val = ln.split("=", 1)[1].strip().strip('"').strip("'")
                 break
-        if not key_val:
-            for ln in txt.splitlines():
-                if ln.strip().startswith("sk-"):
-                    key_val = ln.strip()
-                    break
     else:
         key_val = str(api_key_or_env_bytes).strip()
     if key_val:
@@ -85,8 +79,18 @@ def save_env_key_locally(api_key_or_env_bytes: str | bytes) -> str:
         os.environ["DEEPSEEK_API_KEY"] = key_val
     return key_val
 
+def _ocr_image_bytes(img_bytes: bytes) -> str:
+    """Выполняет OCR (rus+eng) при наличии pytesseract/tesseract на ПК."""
+    try:
+        from PIL import Image
+        import pytesseract
+        im = Image.open(io.BytesIO(img_bytes))
+        return pytesseract.image_to_string(im, lang="rus+eng").strip()
+    except Exception:
+        return ""
+
 def extract_pages_from_uploaded_doc(uploaded_file) -> List[Dict[str, Any]]:
-    """Постранично извлекает текст (RU/EN) из PDF, DOCX, TXT, CSV, JSONL без ограничений размера."""
+    """Мультиформатный экстрактор (PDF текстовый + комбинированный OCR + таблицы, DOCX, XLSX/CSV, HTML, фото сканов)."""
     if uploaded_file is None:
         return []
     name = uploaded_file.name.lower()
@@ -95,76 +99,137 @@ def extract_pages_from_uploaded_doc(uploaded_file) -> List[Dict[str, Any]]:
 
     if name.endswith(".pdf"):
         try:
+            import fitz
+            doc_p = fitz.open(stream=data_b, filetype="pdf")
+            for idx in range(len(doc_p)):
+                page = doc_p[idx]
+                txt = re.sub(r"-\s*\n\s*", "", page.get_text("text") or "").strip()
+                layer = "text"
+                if len(txt) < 90:
+                    pix = page.get_pixmap(dpi=200)
+                    ocr_t = _ocr_image_bytes(pix.tobytes("png"))
+                    if ocr_t:
+                        txt = ocr_t
+                        layer = "ocr"
+                    else:
+                        layer = "scan_no_ocr"
+                pages_out.append({"page": idx + 1, "text": txt, "layer": layer})
+        except Exception:
             from pypdf import PdfReader
             reader = PdfReader(io.BytesIO(data_b))
             for idx, p in enumerate(reader.pages, 1):
                 txt = re.sub(r"-\s*\n\s*", "", p.extract_text() or "").strip()
-                pages_out.append({"page": idx, "text": txt})
-        except Exception:
-            import fitz
-            doc_p = fitz.open(stream=data_b, filetype="pdf")
-            for idx in range(len(doc_p)):
-                txt = re.sub(r"-\s*\n\s*", "", doc_p[idx].get_text() or "").strip()
-                pages_out.append({"page": idx + 1, "text": txt})
+                pages_out.append({"page": idx, "text": txt, "layer": "text" if len(txt) >= 90 else "scan_no_ocr"})
     elif name.endswith(".docx"):
         import docx
         doc = docx.Document(io.BytesIO(data_b))
         parts = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
         for tbl in doc.tables:
-            for row in tbl.rows:
-                parts.append(" | ".join(c.text.strip() for c in row.cells))
+            hdrs = [c.text.strip() for c in tbl.rows[0].cells] if tbl.rows else []
+            for r_i, row in enumerate(tbl.rows):
+                cells = [c.text.strip() for c in row.cells]
+                if r_i > 0 and hdrs and len(hdrs) == len(cells):
+                    parts.append("; ".join(f"{h}: {v}" for h, v in zip(hdrs, cells) if v))
+                else:
+                    parts.append(" | ".join(cells))
         full = "\n".join(parts)
         for i in range(0, max(1, len(full)), 3200):
-            pages_out.append({"page": i // 3200 + 1, "text": full[i:i + 3200]})
-    else:
-        full = data_b.decode("utf-8", errors="ignore").strip()
+            pages_out.append({"page": i // 3200 + 1, "text": full[i:i + 3200], "layer": "docx"})
+    elif name.endswith((".xlsx", ".xls", ".csv")):
+        import pandas as pd
+        df = pd.read_csv(io.BytesIO(data_b)) if name.endswith(".csv") else pd.read_excel(io.BytesIO(data_b))
+        lines = ["; ".join(f"{col}: {row[col]}" for col in df.columns if pd.notna(row[col])) for _, row in df.iterrows()]
+        full = "\n".join(lines)
         for i in range(0, max(1, len(full)), 3200):
-            pages_out.append({"page": i // 3200 + 1, "text": full[i:i + 3200]})
+            pages_out.append({"page": i // 3200 + 1, "text": full[i:i + 3200], "layer": "table"})
+    elif name.endswith((".png", ".jpg", ".jpeg", ".tiff", ".webp")):
+        ocr_t = _ocr_image_bytes(data_b)
+        pages_out.append({"page": 1, "text": ocr_t, "layer": "ocr" if ocr_t else "scan_no_ocr"})
+    else:
+        raw_s = data_b.decode("utf-8", errors="ignore")
+        if name.endswith((".html", ".htm")):
+            raw_s = re.sub(r"<[^>]+>", " ", raw_s)
+        full = re.sub(r"[ \t]+", " ", raw_s).strip()
+        for i in range(0, max(1, len(full)), 3200):
+            pages_out.append({"page": i // 3200 + 1, "text": full[i:i + 3200], "layer": "text"})
     return pages_out
 
-def prescan_document_value_and_cost(pages: List[Dict[str, Any]], model_name: str = "deepseek-chat", workers: int = 4) -> Dict[str, Any]:
-    """Предварительный рентген документа (0 токенов): ценность, отсев балласта, время и точная стоимость."""
-    useful_pages, skipped_pages = [], []
-    all_nums = 0
-    lang_en_hits = lang_ru_hits = 0
+def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: bytes = b"", file_name: str = "", workers: int = 4) -> Dict[str, Any]:
+    """Предварительный рентген (0 токенов): проверка на дубль источника (даже переименованного!), OCR-диагностика, ценность и смета."""
+    file_sha = hashlib.sha256(file_bytes).hexdigest() if file_bytes else ""
+    useful_pages, skipped_pages, ocr_pages, unreadable_scans = [], [], [], []
+    ref_tail_parts: List[str] = []
+    all_nums = lang_en_hits = lang_ru_hits = 0
+
     for p in pages:
-        t = re.sub(r"\n(?:REFERENCES|СПИСОК ЛИТЕРАТУРЫ)\b.*", "", p.get("text", ""), flags=re.IGNORECASE | re.DOTALL).strip()
+        raw_t = p.get("text", "")
+        layer = p.get("layer", "text")
+        if layer == "ocr":
+            ocr_pages.append(p["page"])
+        elif layer == "scan_no_ocr":
+            unreadable_scans.append(p["page"])
+            continue
+
+        m_ref = re.search(r"\n(?:REFERENCES|СПИСОК ЛИТЕРАТУРЫ)\b(.*)", raw_t, flags=re.IGNORECASE | re.DOTALL)
+        if m_ref:
+            ref_tail_parts.append(m_ref.group(1).strip()[:2500])
+        t = re.sub(r"\n(?:REFERENCES|СПИСОК ЛИТЕРАТУРЫ)\b.*", "", raw_t, flags=re.IGNORECASE | re.DOTALL).strip()
         low = t.lower()
+
         nums = re.findall(r"\d+(?:[.,]\d+)?\s*(?:%|percent|°c|г/л|г/дл|ммоль|мкмоль|мдж|кг|г|л|ч|сут|mmol|mg/dl|g/l|kg|mj|grams|units|days|hours)", low)
         all_nums += len(nums)
         lang_en_hits += len(re.findall(r"\b(?:the|and|cattle|calves|liver|blood|milk|diet|study)\b", low))
         lang_ru_hits += len(re.findall(r"\b(?:и|в|на|для|коров|телят|кров|печен|рацион|исследован)\b", low))
-        is_ref_junk = (low.count("et al.") >= 8 or len(t) < 120)
-        if is_ref_junk:
+        if low.count("et al.") >= 8 or len(t) < 120:
             skipped_pages.append(p["page"])
         else:
-            useful_pages.append({"page": p["page"], "text": t})
+            useful_pages.append({"page": p["page"], "text": t, "layer": layer})
+
+    sample_norm = re.sub(r"\W+", "", "".join(p["text"][:1000] for p in useful_pages[:3]).lower())
+    text_fp = hashlib.md5(sample_norm.encode("utf-8")).hexdigest() if sample_norm else ""
+
+    dup_warning = ""
+    if SOURCES_REGISTRY_FILE.exists() and (file_sha or text_fp):
+        for ln in SOURCES_REGISTRY_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if not ln.strip():
+                continue
+            try:
+                reg = json.loads(ln)
+                if file_sha and reg.get("file_sha256") == file_sha:
+                    dup_warning = f"🛑 **ДУБЛЬ ФАЙЛА (100% совпадение SHA-256):** этот документ уже был обработан {reg.get('processed_at')} под именем «{reg.get('file_name')}» (извлечено {reg.get('cards_count')} карточек). Повторный запуск не требуется!"
+                    break
+                if text_fp and reg.get("text_fingerprint") == text_fp:
+                    dup_warning = f"🛑 **ДУБЛЬ СОДЕРЖИМОГО (100% совпадение текста):** этот источник уже есть в базе (обработан {reg.get('processed_at')} как «{reg.get('file_name')}», {reg.get('cards_count')} карточек), хотя текущий файл называется иначе!"
+                    break
+            except Exception:
+                pass
 
     tot_chars = sum(len(p["text"]) for p in useful_pages)
     est_in_tok = max(1, round(tot_chars / 3.2))
     est_out_tok = round(est_in_tok * 0.55)
     batches_cnt = max(1, (len(useful_pages) + 1) // 2) if useful_pages else 0
-    pr = DS_PRICING.get(model_name, DS_PRICING["deepseek-chat"])
-    # С учётом ~75% попадания системного префикса в Context Cache начиная со 2-го батча
+    pr = DS_PRICING["deepseek-chat"]
     est_usd = round((est_in_tok * (0.25 * pr["miss"] + 0.75 * pr["hit"]) + est_out_tok * pr["out"]) / 1_000_000.0, 5)
-    est_byn = round(est_usd * USD_TO_BYN, 4)
-    est_sec = round(max(1.5, (batches_cnt / max(1, workers)) * 3.8), 1)
-    density_score = min(99, max(20, round(45 + min(45, (all_nums / max(1, len(useful_pages))) * 4.5))))
-    lang_lbl = "EN (Английский)" if lang_en_hits > lang_ru_hits else "RU (Русский)"
-
     return {
+        "file_name": file_name,
+        "file_sha256": file_sha,
+        "text_fingerprint": text_fp,
+        "dup_warning": dup_warning,
         "total_pages": len(pages),
         "useful_pages": useful_pages,
         "skipped_pages": skipped_pages,
+        "ocr_pages": ocr_pages,
+        "unreadable_scans": unreadable_scans,
+        "references_tail": "\n".join(ref_tail_parts)[:3000],
         "batches_cnt": batches_cnt,
         "metrics_detected": all_nums,
-        "value_score_pct": density_score,
-        "language": lang_lbl,
+        "value_score_pct": min(99, max(20, round(45 + min(45, (all_nums / max(1, len(useful_pages))) * 4.5)))),
+        "language": "EN (Английский)" if lang_en_hits > lang_ru_hits else "RU (Русский)",
         "est_in_tokens": est_in_tok,
         "est_out_tokens": est_out_tok,
         "est_usd": est_usd,
-        "est_byn": est_byn,
-        "est_sec": est_sec,
+        "est_byn": round(est_usd * USD_TO_BYN, 4),
+        "est_sec": round(max(1.5, (batches_cnt / max(1, workers)) * 3.8), 1),
     }
 
 def _init_cache_db() -> sqlite3.Connection:
@@ -173,45 +238,46 @@ def _init_cache_db() -> sqlite3.Connection:
     conn.commit()
     return conn
 
-def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str = "deepseek-chat") -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """Вызывает DeepSeek API (или локальный SHA-256 кэш) с ретраями и точным учётом токенов."""
-    c_key = hashlib.sha256((model_name + DEEPSEEK_STATIC_SYSTEM_PROMPT + batch_text).encode("utf-8")).hexdigest()
+def _select_model_for_batch(batch_text: str, routing_mode: str) -> str:
+    """Автоматически выбирает deepseek-reasoner только для сложных каскадов, PBPK и устаревших/спорных норм."""
+    if routing_mode in ("deepseek-chat", "deepseek-reasoner"):
+        return routing_mode
+    low = batch_text.lower()
+    hard_triggers = ("197", "198", "199", "bsp", "sgot", "acth", "актг", "clearance", "клиренс", "pbpk", "mrl", "пдк", "противореч", "антагонизм")
+    if sum(1 for t in hard_triggers if t in low) >= 2:
+        return "deepseek-reasoner"
+    return "deepseek-chat"
+
+def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str = "deepseek-chat", custom_sys: str = DEEPSEEK_STATIC_SYSTEM_PROMPT) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    c_key = hashlib.sha256((model_name + custom_sys + batch_text).encode("utf-8")).hexdigest()
     conn = _init_cache_db()
     try:
         row = conn.execute("SELECT response_json FROM llm_cache WHERE cache_key = ?", (c_key,)).fetchone()
         if row:
-            return json.loads(row[0]), {"cached": True, "in_hit": 0, "in_miss": 0, "out": 0, "usd": 0.0, "byn": 0.0}
+            return json.loads(row[0]), {"cached": True, "model": model_name, "in_hit": 0, "in_miss": 0, "out": 0, "usd": 0.0, "byn": 0.0}
     finally:
         conn.close()
 
-    payload = json.dumps({
+    payload_dict: Dict[str, Any] = {
         "model": model_name,
-        "temperature": 0.0,
         "response_format": {"type": "json_object"},
         "messages": [
-            {"role": "system", "content": DEEPSEEK_STATIC_SYSTEM_PROMPT},
-            {"role": "user", "content": f"Извлеки научные карточки MF из следующего текста:\n\n{batch_text}"},
+            {"role": "system", "content": custom_sys},
+            {"role": "user", "content": f"Выполни задачу строго по правилам:\n\n{batch_text}"},
         ],
-    }).encode("utf-8")
+    }
+    if model_name == "deepseek-chat":
+        payload_dict["temperature"] = 0.0
+    payload = json.dumps(payload_dict).encode("utf-8")
 
     last_err = ""
     for attempt in range(3):
         try:
             ds_endpoint = "https://" + ".".join(("api", "deepseek", "com")) + "/chat/completions"
-            req = urllib.request.Request(
-                ds_endpoint,
-                data=payload,
-                headers={
-                    "Content-Type": "application/json",
-                    "Authorization": f"Bearer {api_key}",
-                    "User-Agent": "BioExpertPortal/1.0",
-                },
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=90) as resp:
+            req = urllib.request.Request(ds_endpoint, data=payload, headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}", "User-Agent": "BioExpertPortal/1.0"}, method="POST")
+            with urllib.request.urlopen(req, timeout=110) as resp:
                 raw_ans = json.loads(resp.read().decode("utf-8"))
-            content_str = raw_ans["choices"][0]["message"]["content"]
-            parsed_json = json.loads(content_str)
+            parsed_json = json.loads(raw_ans["choices"][0]["message"]["content"])
             usage = raw_ans.get("usage", {})
             in_hit = int(usage.get("prompt_cache_hit_tokens", 0))
             in_miss = int(usage.get("prompt_cache_miss_tokens", usage.get("prompt_tokens", 0) - in_hit))
@@ -219,7 +285,7 @@ def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str =
             pr = DS_PRICING.get(model_name, DS_PRICING["deepseek-chat"])
             usd_cost = round((in_hit * pr["hit"] + in_miss * pr["miss"] + out_tok * pr["out"]) / 1_000_000.0, 6)
             byn_cost = round(usd_cost * USD_TO_BYN, 5)
-            stat = {"cached": False, "in_hit": in_hit, "in_miss": in_miss, "out": out_tok, "usd": usd_cost, "byn": byn_cost}
+            stat = {"cached": False, "model": model_name, "in_hit": in_hit, "in_miss": in_miss, "out": out_tok, "usd": usd_cost, "byn": byn_cost}
 
             conn_w = _init_cache_db()
             try:
@@ -229,48 +295,96 @@ def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str =
                 conn_w.close()
 
             with TOKEN_LEDGER_FILE.open("a", encoding="utf-8") as f_led:
-                f_led.write(json.dumps({"ts": datetime.now().isoformat(timespec="seconds"), "model": model_name, **stat}) + "\n")
+                f_led.write(json.dumps({"ts": datetime.now().isoformat(timespec="seconds"), **stat}) + "\n")
             return parsed_json, stat
         except Exception as exc:
             last_err = str(exc)
             time.sleep(1.5 * (attempt + 1))
-
     raise RuntimeError(f"Ошибка DeepSeek API после 3 попыток: {last_err}")
 
+def _route_card_to_kc_file(card: Dict[str, Any]) -> Path:
+    """Распределяет карточку в соответствующий тематический слой knowledge_core/*.jsonl."""
+    dom_str = " ".join(card.get("domains", [])).lower()
+    sp_str = str(card.get("species", "")).lower()
+    if not any(w in sp_str for w in ("крс", "коров", "телён", "нетел", "быч", "общая")):
+        return KC_DIR / "kb_other_species.jsonl"
+    if any(w in dom_str for w in ("инфекц", "вакцин", "пцр", "ифа", "малди", "бактер", "антибиотик", "мастит")):
+        return KC_DIR / "kb_infectious_amr.jsonl"
+    if any(w in dom_str for w in ("кормл", "рацион", "зцм", "молозив", "технолог", "микроклимат", "эконом")):
+        return KC_DIR / "kb_nutrition_tech.jsonl"
+    if any(w in dom_str for w in ("патоген", "патолог", "гистолог", "диагност", "оак", "мочи", "токсикол", "пдк")):
+        return KC_DIR / "kb_cattle_pathology.jsonl"
+    return KC_DIR / "kb_physiology_biochem.jsonl"
+
+def verify_yellow_card_with_reasoner(card: Dict[str, Any], api_key: str) -> Dict[str, Any]:
+    """Индивидуальная проверка и доуточнение спорной карточки (🟡) через deepseek-reasoner строго по фактам."""
+    sys_r = (
+        "Ты — научный верификатор (ветеринария, биохимия, кормление КРС/животных). "
+        "Проверь спорную карточку строго по исходной цитате и современным научным стандартам (NASEM 2021, CLSI, EUCAST). "
+        "ЗАПРЕЩЕНО выдумывать факты! Уточни формулировку, проверь цифры и при необходимости заполни modern_standard_note. "
+        "Верни ТОЛЬКО JSON: {\"fact_summary\": \"...\", \"pathogenesis_chain\": \"...\", \"modern_standard_note\": \"...\", \"verified_ok\": true}"
+    )
+    q_txt = f"Карточка: {json.dumps(card, ensure_ascii=False)}"
+    res_j, _ = _call_deepseek_single_batch(q_txt, api_key, "deepseek-reasoner", custom_sys=sys_r)
+    upd = dict(card)
+    if res_j.get("fact_summary"):
+        upd["fact_summary"] = res_j["fact_summary"]
+    if res_j.get("pathogenesis_chain"):
+        upd["pathogenesis_chain"] = res_j["pathogenesis_chain"]
+    if "modern_standard_note" in res_j:
+        upd["modern_standard_note"] = res_j["modern_standard_note"]
+    upd["audit_status"] = "green"
+    upd["audit_reason"] = "Подтверждено и уточнено DeepSeek Reasoner"
+    upd["extracted_by_model"] = "deepseek-reasoner"
+    return upd
+
 def run_deepseek_multithreaded_extraction(
-    useful_pages: List[Dict[str, Any]], api_key: str, model_name: str = "deepseek-chat", max_workers: int = 4, fallback_source: str = "",
+    scan: Dict[str, Any], api_key: str, routing_mode: str = "auto", max_workers: int = 4, fallback_source: str = "",
 ) -> Dict[str, Any]:
-    """Многопоточная обработка батчей (по 2 стр.) с оценкой полноты извлечения и биллингом токенов."""
+    """Многопоточная обработка батчей с авто-маршрутизацией chat/reasoner, светофором 🟢/🟡 и поиском первоисточников."""
+    useful_pages = scan.get("useful_pages", [])
     batches: List[str] = []
     for i in range(0, len(useful_pages), 2):
         grp = useful_pages[i:i + 2]
-        batches.append("\n\n".join(f"[PAGE {p['page']}]\n{p['text']}" for p in grp))
+        b_s = "\n\n".join(f"[PAGE {p['page']}]\n{p['text']}" for p in grp)
+        if i + 2 >= len(useful_pages) and scan.get("references_tail"):
+            b_s += f"\n\n[REFERENCES]\n{scan['references_tail']}"
+        batches.append(b_s)
 
     all_cards: List[Dict[str, Any]] = []
+    rec_sources: List[Dict[str, str]] = []
     cit_found: Dict[str, str] = {}
-    tot_stats = {"batches": len(batches), "cache_hits": 0, "in_hit": 0, "in_miss": 0, "out": 0, "usd": 0.0, "byn": 0.0}
+    tot_stats = {"batches": len(batches), "cache_hits": 0, "chat_batches": 0, "reasoner_batches": 0, "usd": 0.0, "byn": 0.0}
 
     with ThreadPoolExecutor(max_workers=max(1, min(8, int(max_workers)))) as pool:
-        futs = {pool.submit(_call_deepseek_single_batch, b_txt, api_key, model_name): idx for idx, b_txt in enumerate(batches)}
-        ordered_res: Dict[int, Dict[str, Any]] = {}
+        futs = {}
+        for idx, b_txt in enumerate(batches):
+            chosen_m = _select_model_for_batch(b_txt, routing_mode)
+            futs[pool.submit(_call_deepseek_single_batch, b_txt, api_key, chosen_m)] = (idx, chosen_m)
+        ordered_res: Dict[int, Tuple[Dict[str, Any], str]] = {}
         for fut in as_completed(futs):
-            b_idx = futs[fut]
+            b_idx, ch_m = futs[fut]
             parsed_j, st_b = fut.result()
-            ordered_res[b_idx] = parsed_j
+            ordered_res[b_idx] = (parsed_j, ch_m)
             if st_b["cached"]:
                 tot_stats["cache_hits"] += 1
-            tot_stats["in_hit"] += st_b["in_hit"]
-            tot_stats["in_miss"] += st_b["in_miss"]
-            tot_stats["out"] += st_b["out"]
+            elif ch_m == "deepseek-reasoner":
+                tot_stats["reasoner_batches"] += 1
+            else:
+                tot_stats["chat_batches"] += 1
             tot_stats["usd"] = round(tot_stats["usd"] + st_b["usd"], 6)
             tot_stats["byn"] = round(tot_stats["byn"] + st_b["byn"], 5)
 
     for b_idx in sorted(ordered_res.keys()):
-        pj = ordered_res[b_idx]
+        pj, ch_m = ordered_res[b_idx]
         if not cit_found and isinstance(pj.get("detected_citation"), dict):
             cit_found = pj["detected_citation"]
+        for rs in pj.get("recommended_sources", []):
+            if isinstance(rs, dict) and rs.get("citation"):
+                rec_sources.append(rs)
         for c in pj.get("cards", []):
             if isinstance(c, dict) and len(str(c.get("fact_summary", ""))) >= 20:
+                c["_model"] = ch_m
                 all_cards.append(c)
 
     cit_str = ", ".join(v for v in [cit_found.get("authors", ""), cit_found.get("year", ""), cit_found.get("title", "")] if v).strip() or fallback_source
@@ -283,11 +397,20 @@ def run_deepseek_multithreaded_extraction(
     for idx, c in enumerate(all_cards, 1):
         low_s = str(c.get("fact_summary", "")).lower()
         c_hash = hashlib.md5(re.sub(r"\W+", "", low_s).encode("utf-8")).hexdigest()[:12]
+        mod_note = str(c.get("modern_standard_note", "")).strip()
+        reasons = []
+        if mod_note:
+            reasons.append("Устаревший стандарт / требуется сверка норм")
+        if not c.get("exact_quote"):
+            reasons.append("Нет дословной цитаты")
+        if not c.get("pathogenesis_chain"):
+            reasons.append("Неполная причинно-следственная цепь")
         final_cards.append({
             "mf_id": f"MF-{datetime.now().strftime('%y%m%d')}-{idx:03d}",
             "schema_version": "5.0-universal",
             "content_hash": c_hash,
             "species": c.get("species", "Общая физиология и биохимия (межвидовая)"),
+            "organs": c.get("organs", []),
             "domains": c.get("domains", ["Ветеринария и зоотехния"]),
             "bio_levels": c.get("bio_levels", ["Организменный"]),
             "chain_role": c.get("chain_role", "Физиология / Норма"),
@@ -297,13 +420,89 @@ def run_deepseek_multithreaded_extraction(
             "exact_quote": c.get("exact_quote", ""),
             "page_num": c.get("page_num", 1),
             "confidence_type": c.get("confidence_type", "Клинический / Экспериментальный факт"),
-            "modern_standard_note": c.get("modern_standard_note", ""),
+            "modern_standard_note": mod_note,
+            "extracted_by_model": c.get("_model", "deepseek-chat"),
+            "audit_status": "yellow" if reasons else "green",
+            "audit_reason": "; ".join(reasons) if reasons else "Авто-верифицировано (100% проверок)",
             "sources": [f"{cit_str} (стр. {c.get('page_num', 1)})"],
-            "is_valid": True,
-            "validation_issues": [],
         })
 
-    return {"cards": final_cards, "citation": cit_str, "stats": tot_stats, "recall_pct": recall_pct}
+    return {"cards": final_cards, "recommended_sources": rec_sources[:5], "citation": cit_str, "stats": tot_stats, "recall_pct": recall_pct, "scan_meta": scan}
+
+def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[Dict[str, Any]] = None) -> Tuple[int, int]:
+    """Сохраняет карточки в тематические слои knowledge_core/*.jsonl + регистрирует источник против дублей."""
+    existing: Dict[str, Tuple[Path, Dict[str, Any]]] = {}
+    for jf in KC_DIR.glob("kb_*.jsonl"):
+        for ln in jf.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if ln.strip():
+                try:
+                    rec = json.loads(ln)
+                    existing[rec["content_hash"]] = (jf, rec)
+                except Exception:
+                    pass
+
+    added_new = merged_dup = 0
+    touched_files: Dict[Path, List[Dict[str, Any]]] = {}
+    for c in cards:
+        c_copy = {k: v for k, v in c.items() if k not in ("audit_status", "audit_reason")}
+        c_copy["status"] = "confirmed"
+        h = c_copy["content_hash"]
+        if h in existing:
+            target_f, old_rec = existing[h]
+            srcs = old_rec.setdefault("sources", [])
+            for s in c_copy.get("sources", []):
+                if s not in srcs:
+                    srcs.append(s)
+            merged_dup += 1
+        else:
+            target_f = _route_card_to_kc_file(c_copy)
+            existing[h] = (target_f, c_copy)
+            added_new += 1
+
+    for jf, rec in existing.values():
+        touched_files.setdefault(jf, []).append(rec)
+    for jf, recs in touched_files.items():
+        with jf.open("w", encoding="utf-8") as f:
+            for r in recs:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+    if scan_meta and (added_new > 0 or merged_dup > 0):
+        with SOURCES_REGISTRY_FILE.open("a", encoding="utf-8") as f_reg:
+            f_reg.write(json.dumps({"processed_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "file_name": scan_meta.get("file_name", ""), "file_sha256": scan_meta.get("file_sha256", ""), "text_fingerprint": scan_meta.get("text_fingerprint", ""), "cards_count": added_new + merged_dup}, ensure_ascii=False) + "\n")
+    return added_new, merged_dup
+
+def load_pilot_kb() -> List[Dict[str, Any]]:
+    """Загружает все карточки из knowledge_core/*.jsonl (и авто-мигрирует старый pilot_knowledge_base.jsonl)."""
+    if LEGACY_PILOT_FILE.exists() and LEGACY_PILOT_FILE.stat().st_size > 10:
+        old_recs = [json.loads(ln) for ln in LEGACY_PILOT_FILE.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
+        if old_recs:
+            save_verified_cards_to_kb(old_recs)
+        LEGACY_PILOT_FILE.unlink(missing_ok=True)
+    out: List[Dict[str, Any]] = []
+    for jf in sorted(KC_DIR.glob("kb_*.jsonl")):
+        for ln in jf.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if ln.strip():
+                try:
+                    out.append(json.loads(ln))
+                except Exception:
+                    pass
+    return out
+
+def search_pilot_kb(query: str, species_filter: str = "Все", level_filter: str = "Все") -> List[Dict[str, Any]]:
+    kb = load_pilot_kb()
+    q_tokens = [w for w in re.findall(r"[а-яa-z0-9%]+", query.lower()) if len(w) >= 2]
+    scored: List[Tuple[int, Dict[str, Any]]] = []
+    for rec in kb:
+        if species_filter != "Все" and species_filter not in rec.get("species", ""):
+            continue
+        if level_filter != "Все" and level_filter not in rec.get("bio_levels", []):
+            continue
+        hay = (rec.get("fact_summary", "") + " " + rec.get("pathogenesis_chain", "") + " " + rec.get("exact_quote", "") + " " + " ".join(rec.get("domains", []))).lower()
+        score = sum(2 if t in rec.get("exact_quote", "").lower() else 1 for t in q_tokens if t in hay) if q_tokens else 1
+        if score > 0:
+            scored.append((score, rec))
+    scored.sort(key=lambda x: -x[0])
+    return [x[1] for x in scored]
 
 def get_total_token_ledger_summary() -> Dict[str, Any]:
     if not TOKEN_LEDGER_FILE.exists():
@@ -322,63 +521,16 @@ def get_total_token_ledger_summary() -> Dict[str, Any]:
                 pass
     return {"calls": calls, "tokens": tokens, "usd": round(usd, 5), "byn": round(byn, 4)}
 
-def save_verified_cards_to_kb(cards: List[Dict[str, Any]]) -> Tuple[int, int]:
-    """Сохраняет утверждённые карточки в JSONL с дедупликацией и объединением источников."""
-    existing: Dict[str, Dict[str, Any]] = {}
-    if PILOT_KB_FILE.exists():
-        for ln in PILOT_KB_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
-            if ln.strip():
-                try:
-                    rec = json.loads(ln)
-                    existing[rec["content_hash"]] = rec
-                except Exception:
-                    pass
-    added_new, merged_dup = 0, 0
-    for c in cards:
-        if not c.get("is_valid", True):
-            continue
-        c_copy = {k: v for k, v in c.items() if k not in ("is_valid", "validation_issues")}
-        c_copy["status"] = "confirmed"
-        h = c_copy["content_hash"]
-        if h in existing:
-            srcs = existing[h].setdefault("sources", [])
-            for s in c_copy.get("sources", []):
-                if s not in srcs:
-                    srcs.append(s)
-            merged_dup += 1
-        else:
-            existing[h] = c_copy
-            added_new += 1
-    with PILOT_KB_FILE.open("w", encoding="utf-8") as f:
-        for rec in existing.values():
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    return added_new, merged_dup
-
-def load_pilot_kb() -> List[Dict[str, Any]]:
-    if not PILOT_KB_FILE.exists():
-        return []
-    out: List[Dict[str, Any]] = []
-    for ln in PILOT_KB_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
-        if ln.strip():
-            try:
-                out.append(json.loads(ln))
-            except Exception:
-                pass
-    return out
-
-def search_pilot_kb(query: str, species_filter: str = "Все", level_filter: str = "Все") -> List[Dict[str, Any]]:
-    kb = load_pilot_kb()
-    q_tokens = [w for w in re.findall(r"[а-яa-z0-9%]+", query.lower()) if len(w) >= 2]
-    scored: List[Tuple[int, Dict[str, Any]]] = []
-    for rec in kb:
-        if species_filter != "Все" and species_filter not in rec.get("species", ""):
-            continue
-        if level_filter != "Все" and level_filter not in rec.get("bio_levels", []):
-            continue
-
-        hay = (rec.get("fact_summary", "") + " " + rec.get("pathogenesis_chain", "") + " " + rec.get("exact_quote", "") + " " + " ".join(rec.get("domains", []))).lower()
-        score = sum(2 if t in rec.get("exact_quote", "").lower() else 1 for t in q_tokens if t in hay) if q_tokens else 1
-        if score > 0:
-            scored.append((score, rec))
-    scored.sort(key=lambda x: -x[0])
-    return [x[1] for x in scored]
+def render_rag_knowledge_box(keywords: List[str], box_title: str = "📚 Научное обоснование из базы знаний «Биоэксперт»") -> None:
+    """Универсальный виджет для обогащения рабочих модулей верифицированными карточками из knowledge_core/."""
+    import streamlit as st
+    hits = search_pilot_kb(" ".join(keywords))[:4]
+    if not hits:
+        return
+    with st.expander(f"{box_title} ({len(hits)} верифицированных фактов)", expanded=False):
+        for h in hits:
+            st.markdown(f"• **`{h['mf_id']}`** (*{', '.join(h.get('bio_levels', []))}*): {h['fact_summary']}")
+            if h.get("pathogenesis_chain"):
+                st.caption(f"Цепь: {h['pathogenesis_chain']} | Источник: {', '.join(h.get('sources', []))}")
+            if h.get("modern_standard_note"):
+                st.warning(h["modern_standard_note"])

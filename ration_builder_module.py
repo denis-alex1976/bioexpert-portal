@@ -434,6 +434,9 @@ def render_ration_builder_module() -> None:
                         for act in r["ration_actions"]:
                             st.markdown(f"- {act}")
 
+    from pilot_kb_lab import render_rag_knowledge_box
+    render_rag_knowledge_box([sel_grp, "жировая дистрофия", "кетоз", "кормление"], "🔬 Научное обоснование из базы знаний knowledge_core/")
+
     st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
     active_lines = [f"- {fn}: {kg:.2f} кг/сут" for fn, kg in updated_ration.items() if kg > 0]
     rat_doc_txt = (

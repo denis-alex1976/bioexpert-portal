@@ -1033,6 +1033,9 @@ def render_biochem_module() -> None:
                 for sc in sim_cases:
                     st.markdown(f"• **Хозяйство:** {sc.get('farm', 'МТФ РБ')} ({sc.get('date', '—')}) — {', '.join(sc.get('expert_patterns', []) or [str(sc.get('expert_conclusion', ''))[:140]])}")
 
+        from pilot_kb_lab import render_rag_knowledge_box
+        render_rag_knowledge_box(det_titles or [tech_grp_label], "🔬 Научное обоснование из базы знаний knowledge_core/")
+
         with st.expander("🧬 Справочник метаболомных эталонов крови КРС (BMDB — Foroutan et al., 2020)", expanded=False):
             _render_bio_table(pd.DataFrame([
                 {"Метаболит BMDB": "Глюкоза (BMDB0000122)", "Референс сыворотки КРС": "3,29–4,07 ммоль/л", "Клинико-метаболическое значение": "Энергетический субстрат ЦНС и лактогенеза; падение < 2,8 мМ — маркер энергодефицита"},
