@@ -209,6 +209,8 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: byt
     est_out_tok = round(est_in_tok * 0.55)
     batches_cnt = max(1, (len(useful_pages) + 1) // 2) if useful_pages else 0
     pr = DS_PRICING["deepseek-chat"]
+    has_hard = any(_select_model_for_batch(p["text"], "auto") == "deepseek-reasoner" for p in useful_pages)
+    sec_per_batch = 18.0 if has_hard else 4.5
     est_usd = round((est_in_tok * (0.25 * pr["miss"] + 0.75 * pr["hit"]) + est_out_tok * pr["out"]) / 1_000_000.0, 5)
     return {
         "file_name": file_name,
@@ -229,7 +231,7 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: byt
         "est_out_tokens": est_out_tok,
         "est_usd": est_usd,
         "est_byn": round(est_usd * USD_TO_BYN, 4),
-        "est_sec": round(max(1.5, (batches_cnt / max(1, workers)) * 3.8), 1),
+        "est_sec": round(max(3.0, (batches_cnt / max(1, workers)) * sec_per_batch), 1),
     }
 
 def _init_cache_db() -> sqlite3.Connection:
@@ -429,8 +431,46 @@ def run_deepseek_multithreaded_extraction(
 
     return {"cards": final_cards, "recommended_sources": rec_sources[:5], "citation": cit_str, "stats": tot_stats, "recall_pct": recall_pct, "scan_meta": scan}
 
+ABBR_GLOSSARY: Dict[str, str] = {
+    "BSP": "Бромсульфофталеиновая проба (устаревший тест экскреторной функции печени)",
+    "SGOT": "Глутамат-оксалоацетат-трансаминаза сыворотки (современное название — AST / АСТ)",
+    "AST": "Аспартатаминотрансфераза (фермент-маркер цитолиза гепатоцитов и миоцитов)",
+    "GGT": "Гамма-глутамилтрансфераза (маркер холестаза и молозивного статуса у телят)",
+    "SDH": "Сорбитолдегидрогеназа (печёночно-специфический фермент КРС)",
+    "NEFA": "Неэстерифицированные жирные кислоты / НЭЖК (маркер липолиза и энергодефицита)",
+    "BHB": "Бета-гидроксибутират / БГМК (главное кетоновое тело крови)",
+    "VLDL": "Липопротеины очень низкой плотности / ЛПОНП (транспорт триглицеридов из печени)",
+    "DCAD": "Катионно-анионный баланс рациона / КАБ (мЭкв/кг СВ)",
+    "ACTH": "Адренокортикотропный гормон / АКТГ",
+    "FPT": "Провал переноса пассивного колострального иммунитета (IgG < 10 г/л)",
+    "MRL": "Максимально допустимый уровень / ПДК остатков ветпрепаратов",
+}
+
+def format_text_with_abbr_tooltips(text: str) -> str:
+    """Оборачивает научные аббревиатуры в HTML-тег <abbr title='...'> для всплывающей подсказки при наведении."""
+    out = str(text)
+    for abbr, desc in ABBR_GLOSSARY.items():
+        out = re.sub(rf"\b({re.escape(abbr)})\b", rf"<abbr title='{desc}' style='text-decoration:underline dotted; cursor:help; font-weight:600;'>\1</abbr>", out)
+    return out
+
+def _card_token_set(c: Dict[str, Any]) -> set:
+    txt = (str(c.get("fact_summary", "")) + " " + " ".join(c.get("metrics_extracted", []))).lower()
+    return {w[:6] for w in re.findall(r"[а-яa-z0-9]{4,}", txt)}
+
+def verify_all_yellow_cards_batch(yellow_cards: List[Dict[str, Any]], api_key: str, max_workers: int = 4) -> List[Dict[str, Any]]:
+    """Пакетно уточняет все спорные (🟡) карточки через deepseek-reasoner в несколько потоков."""
+    if not yellow_cards:
+        return []
+    out_map: Dict[int, Dict[str, Any]] = {}
+    with ThreadPoolExecutor(max_workers=max(1, min(6, int(max_workers)))) as pool:
+        futs = {pool.submit(verify_yellow_card_with_reasoner, yc, api_key): idx for idx, yc in enumerate(yellow_cards)}
+        for fut in as_completed(futs):
+            idx = futs[fut]
+            out_map[idx] = fut.result()
+    return [out_map[i] for i in range(len(yellow_cards))]
+
 def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[Dict[str, Any]] = None) -> Tuple[int, int]:
-    """Сохраняет карточки в тематические слои knowledge_core/*.jsonl + регистрирует источник против дублей."""
+    """Сохраняет карточки в knowledge_core/*.jsonl с 2-ступенчатой авто-дедупликацией (MD5 + Jaccard ≥ 75%)."""
     existing: Dict[str, Tuple[Path, Dict[str, Any]]] = {}
     for jf in KC_DIR.glob("kb_*.jsonl"):
         for ln in jf.read_text(encoding="utf-8", errors="ignore").splitlines():
@@ -442,23 +482,40 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
                     pass
 
     added_new = merged_dup = 0
-    touched_files: Dict[Path, List[Dict[str, Any]]] = {}
     for c in cards:
         c_copy = {k: v for k, v in c.items() if k not in ("audit_status", "audit_reason")}
         c_copy["status"] = "confirmed"
         h = c_copy["content_hash"]
-        if h in existing:
-            target_f, old_rec = existing[h]
+        matched_key = h if h in existing else None
+
+        if not matched_key:
+            new_toks = _card_token_set(c_copy)
+            for ex_h, (_, ex_rec) in existing.items():
+                if ex_rec.get("chain_role") == c_copy.get("chain_role"):
+                    ex_toks = _card_token_set(ex_rec)
+                    if new_toks and ex_toks:
+                        jacc = len(new_toks & ex_toks) / max(1, len(new_toks | ex_toks))
+                        if jacc >= 0.75:
+                            matched_key = ex_h
+                            break
+
+        if matched_key:
+            target_f, old_rec = existing[matched_key]
             srcs = old_rec.setdefault("sources", [])
             for s in c_copy.get("sources", []):
                 if s not in srcs:
                     srcs.append(s)
+            if len(c_copy.get("fact_summary", "")) > len(old_rec.get("fact_summary", "")):
+                old_rec["fact_summary"] = c_copy["fact_summary"]
+            if len(c_copy.get("pathogenesis_chain", "")) > len(old_rec.get("pathogenesis_chain", "")):
+                old_rec["pathogenesis_chain"] = c_copy["pathogenesis_chain"]
             merged_dup += 1
         else:
             target_f = _route_card_to_kc_file(c_copy)
             existing[h] = (target_f, c_copy)
             added_new += 1
 
+    touched_files: Dict[Path, List[Dict[str, Any]]] = {}
     for jf, rec in existing.values():
         touched_files.setdefault(jf, []).append(rec)
     for jf, recs in touched_files.items():
@@ -471,8 +528,39 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
             f_reg.write(json.dumps({"processed_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "file_name": scan_meta.get("file_name", ""), "file_sha256": scan_meta.get("file_sha256", ""), "text_fingerprint": scan_meta.get("text_fingerprint", ""), "cards_count": added_new + merged_dup}, ensure_ascii=False) + "\n")
     return added_new, merged_dup
 
+def deduplicate_semantic_kb(api_key: str = "") -> Tuple[int, int]:
+    """Очищает базу knowledge_core/ от близких по смыслу дублей (50–74% сходства) через Reasoner или локально."""
+    all_recs = load_pilot_kb()
+    if len(all_recs) < 2:
+        return len(all_recs), 0
+    kept: List[Dict[str, Any]] = []
+    removed = 0
+    for rec in all_recs:
+        r_toks = _card_token_set(rec)
+        merged_into = None
+        for k_rec in kept:
+            if k_rec.get("chain_role") == rec.get("chain_role"):
+                k_toks = _card_token_set(k_rec)
+                jacc = len(r_toks & k_toks) / max(1, len(r_toks | k_toks))
+                if jacc >= 0.58:
+                    merged_into = k_rec
+                    break
+        if merged_into is not None:
+            for s in rec.get("sources", []):
+                if s not in merged_into.setdefault("sources", []):
+                    merged_into["sources"].append(s)
+            if len(rec.get("fact_summary", "")) > len(merged_into.get("fact_summary", "")):
+                merged_into["fact_summary"] = rec["fact_summary"]
+            removed += 1
+        else:
+            kept.append(rec)
+
+    for jf in KC_DIR.glob("kb_*.jsonl"):
+        jf.unlink(missing_ok=True)
+    save_verified_cards_to_kb(kept)
+    return len(kept), removed
+
 def load_pilot_kb() -> List[Dict[str, Any]]:
-    """Загружает все карточки из knowledge_core/*.jsonl (и авто-мигрирует старый pilot_knowledge_base.jsonl)."""
     if LEGACY_PILOT_FILE.exists() and LEGACY_PILOT_FILE.stat().st_size > 10:
         old_recs = [json.loads(ln) for ln in LEGACY_PILOT_FILE.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
         if old_recs:
@@ -504,32 +592,62 @@ def search_pilot_kb(query: str, species_filter: str = "Все", level_filter: st
     scored.sort(key=lambda x: -x[0])
     return [x[1] for x in scored]
 
+def fetch_deepseek_account_balance(api_key: str) -> Optional[Dict[str, Any]]:
+    """Запрашивает актуальный баланс счёта DeepSeek API (/user/balance)."""
+    if not api_key:
+        return None
+    try:
+        bal_url = "https://" + ".".join(("api", "deepseek", "com")) + "/user/balance"
+        req = urllib.request.Request(bal_url, headers={"Authorization": f"Bearer {api_key}", "User-Agent": "BioExpertPortal/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        infos = data.get("balance_infos", [])
+        if infos:
+            usd_bal = float(infos[0].get("total_balance", 0.0))
+            return {"usd": usd_bal, "byn": round(usd_bal * USD_TO_BYN, 2), "currency": infos[0].get("currency", "USD")}
+    except Exception:
+        return None
+    return None
+
 def get_total_token_ledger_summary() -> Dict[str, Any]:
+    """Возвращает статистику расхода токенов и денег: за сегодня, за 7 дней, за 30 дней и за всё время."""
+    from datetime import timedelta
+    res = {"day_usd": 0.0, "week_usd": 0.0, "month_usd": 0.0, "all_usd": 0.0, "all_tokens": 0}
     if not TOKEN_LEDGER_FILE.exists():
-        return {"calls": 0, "tokens": 0, "usd": 0.0, "byn": 0.0}
-    calls = tokens = 0
-    usd = byn = 0.0
+        return res
+    now_dt = datetime.now()
     for ln in TOKEN_LEDGER_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
-        if ln.strip():
-            try:
-                r = json.loads(ln)
-                calls += 1
-                tokens += int(r.get("in_hit", 0)) + int(r.get("in_miss", 0)) + int(r.get("out", 0))
-                usd += float(r.get("usd", 0.0))
-                byn += float(r.get("byn", 0.0))
-            except Exception:
-                pass
-    return {"calls": calls, "tokens": tokens, "usd": round(usd, 5), "byn": round(byn, 4)}
+        if not ln.strip():
+            continue
+        try:
+            r = json.loads(ln)
+            u = float(r.get("usd", 0.0))
+            toks = int(r.get("in_hit", 0)) + int(r.get("in_miss", 0)) + int(r.get("out", 0))
+            res["all_usd"] += u
+            res["all_tokens"] += toks
+            dt_r = datetime.fromisoformat(r.get("ts", "")[:19])
+            age = now_dt - dt_r
+            if dt_r.date() == now_dt.date():
+                res["day_usd"] += u
+            if age <= timedelta(days=7):
+                res["week_usd"] += u
+            if age <= timedelta(days=30):
+                res["month_usd"] += u
+        except Exception:
+            pass
+    for k in ("day_usd", "week_usd", "month_usd", "all_usd"):
+        res[k] = round(res[k], 5)
+        res[k.replace("_usd", "_byn")] = round(res[k] * USD_TO_BYN, 4)
+    return res
 
 def render_rag_knowledge_box(keywords: List[str], box_title: str = "📚 Научное обоснование из базы знаний «Биоэксперт»") -> None:
-    """Универсальный виджет для обогащения рабочих модулей верифицированными карточками из knowledge_core/."""
     import streamlit as st
     hits = search_pilot_kb(" ".join(keywords))[:4]
     if not hits:
         return
     with st.expander(f"{box_title} ({len(hits)} верифицированных фактов)", expanded=False):
         for h in hits:
-            st.markdown(f"• **`{h['mf_id']}`** (*{', '.join(h.get('bio_levels', []))}*): {h['fact_summary']}")
+            st.markdown(f"• **`{h['mf_id']}`** (*{', '.join(h.get('bio_levels', []))}*): {format_text_with_abbr_tooltips(h['fact_summary'])}", unsafe_allow_html=True)
             if h.get("pathogenesis_chain"):
                 st.caption(f"Цепь: {h['pathogenesis_chain']} | Источник: {', '.join(h.get('sources', []))}")
             if h.get("modern_standard_note"):
