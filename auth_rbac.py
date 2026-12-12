@@ -1116,21 +1116,31 @@ def render_superadmin_cabinet() -> None:
                         st.markdown(f"• **{rs.get('citation', '')}** — {rs.get('why_valuable', '')}  \n  *Запрос для поиска:* `{rs.get('search_query', '')}`")
 
         st.markdown("---")
+        if st.session_state.get("rag_dedup_notice"):
+            st.success(st.session_state.pop("rag_dedup_notice"))
         kb_all = load_pilot_kb()
         kc_files = sorted(KC_DIR.glob("kb_*.jsonl"))
         st.markdown(f"**📚 Поиск и инспектор Единой базы знаний `knowledge_core/` (файлов слоёв: {len(kc_files)} | карточек: {len(kb_all)}):**")
         ic1, ic2 = st.columns([2.2, 1.0])
         if kc_files:
-            sel_layer = ic1.selectbox("Просмотреть структуру слоя (.jsonl):", [f.name for f in kc_files], key="rag_layer_insp")
+            layer_opts = ["📚 Все слои сразу (единый просмотр)"] + [f.name for f in kc_files]
+            sel_layer = ic1.selectbox("Просмотреть структуру слоя (.jsonl):", layer_opts, key="rag_layer_insp")
             if ic2.button("🧹 Склеить семантические дубли", key="rag_dedup_btn", use_container_width=True):
                 left_n, rem_n = deduplicate_semantic_kb(ds_key)
-                st.success(f"✅ Дедупликация завершена: объединено похожих карточек — **{rem_n}**, уникальных в базе — **{left_n}**!")
+                st.session_state["rag_dedup_notice"] = f"✅ Дедупликация по всей базе выполнена: склеено похожих карточек — **{rem_n} шт.**, уникальных карточек осталось — **{left_n} шт.**"
                 st.rerun()
-            with st.expander(f"🔍 Инспектор JSON-структуры файла `{sel_layer}` (нажмите для проверки качества)", expanded=False):
-                layer_lines = (KC_DIR / sel_layer).read_text(encoding="utf-8", errors="ignore").splitlines()
-                st.caption(f"Записей в файле `{sel_layer}`: {len(layer_lines)} шт.")
-                if layer_lines:
-                    st.json(json.loads(layer_lines[0]))
+            with st.expander(f"🔍 Инспектор JSON-структуры: `{sel_layer}` (нажмите для проверки качества)", expanded=False):
+                if sel_layer.startswith("📚 Все слои"):
+                    st.caption(f"Всего записей во всех слоях `knowledge_core/`: {len(kb_all)} шт.")
+                    if kb_all:
+                        idx_rec = st.number_input("Номер карточки для просмотра JSON:", 1, len(kb_all), 1, 1, key="rag_all_json_idx")
+                        st.json(kb_all[int(idx_rec) - 1])
+                else:
+                    layer_lines = (KC_DIR / sel_layer).read_text(encoding="utf-8", errors="ignore").splitlines()
+                    st.caption(f"Записей в файле `{sel_layer}`: {len(layer_lines)} шт.")
+                    if layer_lines:
+                        idx_l = st.number_input("Номер записи в слое:", 1, len(layer_lines), 1, 1, key="rag_layer_json_idx")
+                        st.json(json.loads(layer_lines[int(idx_l) - 1]))
 
         sq1, sq2, sq3 = st.columns([2.0, 1.0, 1.0])
         q_str = sq1.text_input("Поисковый запрос (RU / EN):", placeholder="жировая дистрофия, NEFA, BHB, IgG, вакцинация...", key="rag_q_str")
