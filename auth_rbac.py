@@ -1140,20 +1140,26 @@ def render_superadmin_cabinet() -> None:
 
             if radar["next_focus"]:
                 st.info(f"🎯 **Приоритетные пробелы для закрытия в следующих источниках:** {', '.join(radar['next_focus'])}")
-            rc1, rc2 = st.columns(2)
-            with rc1:
+
+            _p_cfg = {"Готовность (%)": st.column_config.ProgressColumn("Готовность (%)", format="%.1f%%", min_value=0, max_value=100)}
+            r1_c1, r1_c2 = st.columns(2)
+            with r1_c1:
                 st.markdown("**1. По 7 уровням биологической организации:**")
-                st.dataframe(pd.DataFrame(radar["levels"]), use_container_width=True, hide_index=True)
-                st.markdown("**2. По группам тканей:**")
-                st.dataframe(pd.DataFrame(radar["tissues"]), use_container_width=True, hide_index=True)
-            with rc2:
-                st.markdown("**3. По органам и системам:**")
-                st.dataframe(pd.DataFrame(radar["organs"]), use_container_width=True, hide_index=True)
-                st.markdown("**4. По видам животных:**")
-                st.dataframe(pd.DataFrame(radar["species"]), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(radar["levels"]), use_container_width=True, hide_index=True, height=318, column_config=_p_cfg)
+            with r1_c2:
+                st.markdown("**2. По органам и системам «Цифрового двойника»:**")
+                st.dataframe(pd.DataFrame(radar["organs"]), use_container_width=True, hide_index=True, height=318, column_config=_p_cfg)
+
+            r2_c1, r2_c2 = st.columns(2)
+            with r2_c1:
+                st.markdown("**3. По группам тканей:**")
+                st.dataframe(pd.DataFrame(radar["tissues"]), use_container_width=True, hide_index=True, height=215, column_config=_p_cfg)
+            with r2_c2:
+                st.markdown("**4. По видам и категориям животных:**")
+                st.dataframe(pd.DataFrame(radar["species"]), use_container_width=True, hide_index=True, height=215, column_config=_p_cfg)
 
             st.markdown("**🔭 Целевой поиск литературы для закрытия пробела:**")
-            gp1, gp2, gp3 = st.columns([1.2, 1.4, 1.4])
+            gp1, gp2, gp3 = st.columns([1.2, 1.4, 1.4], vertical_alignment="bottom")
             gap_sp = gp1.selectbox("Вид животных:", ["КРС (коровы и нетели)", "Телята (0–6 мес.)", "Свиньи", "Птица", "МРС (овцы / козы)", "Мелкие домашние"], key="rag_gap_sp")
             gap_org = gp2.selectbox("Орган / система:", [r["Орган / Система"] for r in radar["organs"]], key="rag_gap_org")
             if gp3.button("🔭 Подобрать первоисточники (DeepSeek)", key="rag_gen_gap_btn", use_container_width=True):

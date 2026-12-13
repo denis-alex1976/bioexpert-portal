@@ -823,7 +823,7 @@ def compute_digital_twin_radar() -> Dict[str, Any]:
     tis_rows = []
     for tis_n, (def_t, kws) in def_tissues.items():
         tgt = int(bm.get("tissues", {}).get(tis_n, def_t))
-        cnt = sum(1 for c in kb if any(k in (c.get("fact_summary", "") + " " + " ".join(c.get("bio_levels", []))).lower() for k in kws))
+        cnt = sum(1 for c in kb if any(k in (c.get("fact_summary", "") + " " + " ".join(c.get("organs", [])) + " " + " ".join(c.get("bio_levels", []))).lower() for k in kws))
         tis_rows.append({"Группа тканей": tis_n, "Факт": cnt, "Эталон": tgt, "Готовность (%)": min(100, round((cnt / max(1, tgt)) * 100, 1))})
 
     sp_rows = []
