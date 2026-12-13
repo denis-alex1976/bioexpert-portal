@@ -81,8 +81,20 @@ def save_env_key_locally(api_key_or_env_bytes: str | bytes) -> str:
         os.environ["DEEPSEEK_API_KEY"] = key_val
     return key_val
 
+_RAPID_OCR_ENGINE = None
+
 def _ocr_image_bytes(img_bytes: bytes) -> str:
-    """Выполняет OCR (rus+eng) при наличии pytesseract/tesseract на ПК."""
+    """Портативный OCR (RapidOCR ONNX -> fallback pytesseract) без прав администратора."""
+    global _RAPID_OCR_ENGINE
+    try:
+        from rapidocr_onnxruntime import RapidOCR
+        if _RAPID_OCR_ENGINE is None:
+            _RAPID_OCR_ENGINE = RapidOCR()
+        res_ocr, _ = _RAPID_OCR_ENGINE(img_bytes)
+        if res_ocr:
+            return "\n".join(item[1] for item in res_ocr if len(item) >= 2).strip()
+    except Exception:
+        pass
     try:
         from PIL import Image
         import pytesseract
@@ -360,6 +372,7 @@ def run_deepseek_multithreaded_extraction(
     cit_found: Dict[str, str] = {}
     tot_stats = {"batches": len(batches), "cache_hits": 0, "chat_batches": 0, "reasoner_batches": 0, "usd": 0.0, "byn": 0.0}
 
+    tot_stats["failed_batches"] = 0
     with ThreadPoolExecutor(max_workers=max(1, min(8, int(max_workers)))) as pool:
         futs = {}
         for idx, b_txt in enumerate(batches):
@@ -368,16 +381,19 @@ def run_deepseek_multithreaded_extraction(
         ordered_res: Dict[int, Tuple[Dict[str, Any], str]] = {}
         for fut in as_completed(futs):
             b_idx, ch_m = futs[fut]
-            parsed_j, st_b = fut.result()
-            ordered_res[b_idx] = (parsed_j, ch_m)
-            if st_b["cached"]:
-                tot_stats["cache_hits"] += 1
-            elif ch_m == "deepseek-reasoner":
-                tot_stats["reasoner_batches"] += 1
-            else:
-                tot_stats["chat_batches"] += 1
-            tot_stats["usd"] = round(tot_stats["usd"] + st_b["usd"], 6)
-            tot_stats["byn"] = round(tot_stats["byn"] + st_b["byn"], 5)
+            try:
+                parsed_j, st_b = fut.result()
+                ordered_res[b_idx] = (parsed_j, ch_m)
+                if st_b["cached"]:
+                    tot_stats["cache_hits"] += 1
+                elif ch_m == "deepseek-reasoner":
+                    tot_stats["reasoner_batches"] += 1
+                else:
+                    tot_stats["chat_batches"] += 1
+                tot_stats["usd"] = round(tot_stats["usd"] + st_b["usd"], 6)
+                tot_stats["byn"] = round(tot_stats["byn"] + st_b["byn"], 5)
+            except Exception:
+                tot_stats["failed_batches"] += 1
 
     for b_idx in sorted(ordered_res.keys()):
         pj, ch_m = ordered_res[b_idx]
