@@ -88,7 +88,7 @@
     ],
     "stealth_blocked": false,
     "active_session_token": "6d3b42875f33d2bb13f00fe3",
-    "active_session_ping": "2026-12-13T18:09:37"
+    "active_session_ping": "2026-12-13T18:11:11"
   },
   "Sarafanova_test": {
     "role": "user",
@@ -126,7 +126,7 @@
     ],
     "sidebar_logo": "branding_assets\\Sarafanova_test_sidebar_ЛогоДП.png",
     "watermark_logo": "branding_assets\\Sarafanova_test_watermark_ЛогоДП.png",
-    "stealth_blocked": false,
+    "stealth_blocked": true,
     "expires_at": "",
     "single_session_lock": true,
     "contract_paid_active": false,

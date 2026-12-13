@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 import streamlit as st
 from pilot_kb_lab import (
     KC_DIR,
+    calibrate_digital_twin_benchmark_with_reasoner,
     compute_digital_twin_radar,
     deduplicate_semantic_kb,
     extract_pages_from_uploaded_doc,
@@ -1125,18 +1126,30 @@ def render_superadmin_cabinet() -> None:
 
         import pandas as pd
         radar = compute_digital_twin_radar()
-        with st.expander(f"🧭 Радар прогресса «Цифрового двойника» (контрольные узлы тем, уровни, виды) | В базе: {radar['total_cards']} карточек", expanded=False):
+        with st.expander(f"🧭 Радар прогресса «Цифрового двойника»: общая готовность {radar['overall_pct']}% | В базе: {radar['total_cards']} карточек (эталон: {radar['calibrated_at']})", expanded=False):
+            cal_c1, cal_c2 = st.columns([2.5, 1.5])
+            if radar.get("rationale"):
+                cal_c1.caption(f"📐 **Обоснование эталона (Reasoner):** {radar['rationale']}")
+            if cal_c2.button("🧠 Откалибровать эталон норм через Reasoner", key="rag_cal_bm_btn", use_container_width=True):
+                if not ds_key:
+                    st.error("Подключите DEEPSEEK_API_KEY!")
+                else:
+                    with st.spinner("DeepSeek Reasoner рассчитывает научный эталон карточек по уровням, тканям и органам..."):
+                        calibrate_digital_twin_benchmark_with_reasoner(ds_key)
+                        st.rerun()
+
             if radar["next_focus"]:
                 st.info(f"🎯 **Приоритетные пробелы для закрытия в следующих источниках:** {', '.join(radar['next_focus'])}")
-            rc1, rc2, rc3 = st.columns(3)
+            rc1, rc2 = st.columns(2)
             with rc1:
-                st.markdown("**1. По 7 уровням организации:**")
+                st.markdown("**1. По 7 уровням биологической организации:**")
                 st.dataframe(pd.DataFrame(radar["levels"]), use_container_width=True, hide_index=True)
+                st.markdown("**2. По группам тканей:**")
+                st.dataframe(pd.DataFrame(radar["tissues"]), use_container_width=True, hide_index=True)
             with rc2:
-                st.markdown("**2. По узлам органов и систем:**")
+                st.markdown("**3. По органам и системам:**")
                 st.dataframe(pd.DataFrame(radar["organs"]), use_container_width=True, hide_index=True)
-            with rc3:
-                st.markdown("**3. По видам животных:**")
+                st.markdown("**4. По видам животных:**")
                 st.dataframe(pd.DataFrame(radar["species"]), use_container_width=True, hide_index=True)
 
             st.markdown("**🔭 Целевой поиск литературы для закрытия пробела:**")

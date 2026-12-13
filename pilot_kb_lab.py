@@ -16,6 +16,7 @@ KC_DIR.mkdir(exist_ok=True)
 LEGACY_PILOT_FILE = Path("pilot_knowledge_base.jsonl")
 SOURCES_REGISTRY_FILE = KC_DIR / "processed_sources_registry.jsonl"
 REC_SOURCES_BACKLOG_FILE = KC_DIR / "recommended_sources_backlog.jsonl"
+DT_BENCHMARK_FILE = KC_DIR / "digital_twin_benchmark.json"
 LLM_CACHE_DB = Path("rag_llm_cache.sqlite")
 TOKEN_LEDGER_FILE = Path("rag_token_ledger.jsonl")
 ENV_LOCAL_FILE = Path(".env")
@@ -742,84 +743,108 @@ def generate_literature_recommendations_for_gap(species_name: str, organ_name: s
     recs = res_j.get("recommended_sources", [])
     return save_recommended_sources_to_backlog(recs, f"Аудит пробела: {species_name} — {organ_name}", default_priority="recommended")
 
-def compute_digital_twin_radar() -> Dict[str, Any]:
-    """Честная научная оценка заполненности Цифрового двойника (%) по контрольным узлам тем и 7 уровням организации."""
-    kb = load_pilot_kb()
-    levels_target = {
-        "Молекулярный": 80, "Клеточный": 60, "Тканевой": 50,
-        "Органный": 80, "Системный": 80, "Организменный": 90, "Технологический / Популяционный": 70,
+def calibrate_digital_twin_benchmark_with_reasoner(api_key: str) -> Dict[str, Any]:
+    """Рассчитывает через DeepSeek Reasoner объективный эталон количества 5-осевых карточек MF для Цифрового двойника."""
+    sys_bm = (
+        "Ты — системный биолог, ветеринарный патофизиолог и архитектор баз знаний. "
+        "Без фантазий и завышений рассчитай объективный эталонный объём атомарных 5-осевых карточек знаний (1 карточка = 1 законченный причинно-следственный факт с цифрами/механизмами, охватывающий норму, регуляцию, патогенез, лабораторные маркеры и терапию/кормление), "
+        "необходимый для построения полноценной практико-научной модели «Цифровой двойник животного и стада».\n"
+        "Верни ТОЛЬКО строгий JSON без комментариев:\n"
+        "{\n"
+        "  \"rationale\": \"Краткое научное обоснование расчёта (2–3 предложения)\",\n"
+        "  \"levels\": {\"Молекулярный\": 350, \"Клеточный\": 220, \"Тканевой\": 160, \"Органный\": 320, \"Системный\": 280, \"Организменный\": 260, \"Технологический / Популяционный\": 240},\n"
+        "  \"organs\": {\"Печень\": 180, \"ЖКТ (Рубец / Сычуг / Кишечник)\": 220, \"Иммунная система и кровь\": 190, \"Молочная железа\": 150, \"Репродуктивная система\": 160, \"Почки и мочевыделение\": 110, \"Опорно-двигательная и костная система\": 120, \"Дыхательная и сердечно-сосудистая\": 140},\n"
+        "  \"tissues\": {\"Эпителиальная и железистая ткань\": 150, \"Паренхиматозная ткань (гепатоциты, нефроны)\": 160, \"Кровь, лимфа и гемопоэз\": 200, \"Мышечная и соединительная/костная ткань\": 140, \"Слизистые оболочки и барьеры\": 130},\n"
+        "  \"species\": {\"КРС (коровы и нетели)\": 650, \"Телята (0–6 мес.)\": 320, \"Свиньи\": 400, \"Птица\": 350, \"МРС и др. виды\": 280}\n"
+        "}"
+    )
+    res_j, _ = _call_deepseek_single_batch(
+        "Рассчитай объективный эталон карточек знаний по всем 7 уровням организации, 8 органам/системам, 5 группам тканей и 5 категориям животных.",
+        api_key,
+        "deepseek-reasoner",
+        custom_sys=sys_bm,
+    )
+    bm_obj = {
+        "calibrated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "source": "DeepSeek Reasoner (научная калибровка)",
+        "rationale": res_j.get("rationale", "Калибровка по физиологическим и клиническим узлам."),
+        "levels": res_j.get("levels", {}),
+        "organs": res_j.get("organs", {}),
+        "tissues": res_j.get("tissues", {}),
+        "species": res_j.get("species", {}),
     }
-    # Эталонная матрица обязательных контрольных субтем на каждый орган/систему
-    organs_nodes: Dict[str, List[Tuple[str, Tuple[str, ...]]]] = {
-        "Печень": [
-            ("Обмен ЖК / триглицеридов", ("неэстерифицирован", "nefa", "триглицерид", "лпонп", "vldl")),
-            ("Глюконеогенез и кетогенез", ("глюконеогенез", "кетогенез", "bhb", "бгмк", "глюкоз")),
-            ("Биомаркеры цитолиза и холестаза", ("ast", "аст", "ggt", "ггт", "sdh", "билирубин", "альбумин")),
-            ("Жировая дистрофия / гепатоз", ("жировая дистроф", "fatty liver", "гепатоз", "инфильтрац")),
-            ("Терапия и липотропная защита", ("холин", "метионин", "пропиленгликоль", "ниацин", "choline")),
-        ],
-        "ЖКТ (Рубец / Сычуг / Кишечник)": [
-            ("Микробиом и ферментация рубца", ("микрофлор", "микробиом", "рубц", "rumen", "лжк")),
-            ("Руминальный ацидоз (SARA / острый)", ("ацидоз", "acidosis", "sara", "лактат", "ph рубц")),
-            ("Смещение сычуга и моторика", ("сычуг", "abomasum", "смещени", "атония")),
-            ("Кишечный барьер и пиноцитоз IgG", ("энтероцит", "пиноцитоз", "ворсинк", "всасыван", "кишечник")),
-            ("Буферы и профилактика диареи", ("сода", "буфер", "осмоляльн", "диаре", "диспепс")),
-        ],
-        "Иммунная система и кровь": [
-            ("Колостральный иммунитет и IgG", ("igg", "молозив", "colostrum", "пассивн", "fpt")),
-            ("Клеточный иммунитет (нейтрофилы)", ("нейтрофил", "лейкоцит", "фагоцит", "neutrophil")),
-            ("Гематология (ОАК) и анемии", ("гемоглобин", "эритроцит", "желез", "анеми", "оак")),
-            ("Вакцинопрофилактика и антитела", ("вакцин", "антител", "иммунизац", "серолог")),
-        ],
-        "Молочная железа": [
-            ("Лактогенез и синтез компонентов", ("лактогенез", "казеин", "молочн", "удой", "milk")),
-            ("Маститы (клинические / субклинические)", ("мастит", "mastitis", "соматическ", "scc")),
-            ("Возбудители и антибиотикотерапия", ("staphylococcus", "streptococcus", "цефтиофур", "мrl", "пдк")),
-        ],
-        "Репродуктивная система": [
-            ("Фолликулогенез и овуляция", ("фолликул", "овуляц", "яичник", "эстрадиол", "прогестерон")),
-            ("Перипартальные патологии (метрит, ЗП)", ("метрит", "эндометрит", "задержан", "послед", "metritis")),
-            ("Сервис-период и оплодотворяемость", ("сервис-период", "оплодотвор", "фертильн", "fertility")),
-        ],
-        "Почки и мочевыделение": [
-            ("Фильтрация, клиренс и электролиты", ("почк", "нефрон", "клиренс", "креатинин", "мочевин")),
-            ("Нефропатии и анализ мочи", ("нефрит", "нефроз", "кетонур", "плотность моч", "белок в моч")),
-        ],
+    DT_BENCHMARK_FILE.write_text(json.dumps(bm_obj, ensure_ascii=False, indent=2), encoding="utf-8")
+    return bm_obj
+
+def compute_digital_twin_radar() -> Dict[str, Any]:
+    """Автоматический пересчёт прогресса Цифрового двойника после каждого сохранения карточек против эталона Reasoner."""
+    kb = load_pilot_kb()
+    bm = json.loads(DT_BENCHMARK_FILE.read_text(encoding="utf-8")) if DT_BENCHMARK_FILE.exists() else {}
+
+    def_levels = {"Молекулярный": 350, "Клеточный": 220, "Тканевой": 160, "Органный": 320, "Системный": 280, "Организменный": 260, "Технологический / Популяционный": 240}
+    levels_target = {k: int(bm.get("levels", {}).get(k, v)) for k, v in def_levels.items()}
+
+    def_organs = {
+        "Печень": (180, ("печен", "гепатоц", "liver")),
+        "ЖКТ (Рубец / Сычуг / Кишечник)": (220, ("рубец", "сычуг", "кишечник", "энтероц", "rumen", "abomasum")),
+        "Иммунная система и кровь": (190, ("иммун", "igg", "лейкоцит", "нейтрофил", "кров", "immune", "neutrophil")),
+        "Молочная железа": (150, ("вымя", "молочн", "мастит", "udder", "mammary")),
+        "Репродуктивная система": (160, ("матк", "яичник", "стельност", "фертильн", "метрит", "fertility")),
+        "Почки и мочевыделение": (110, ("почк", "нефрит", "моч", "kidney", "renal")),
+        "Опорно-двигательная и костная система": (120, ("кост", "остеодистроф", "кальц", "фосфор", "копыт", "bone")),
+        "Дыхательная и сердечно-сосудистая": (140, ("лёгк", "бронх", "пневмон", "сердц", "миокард", "lung", "heart")),
+    }
+    def_tissues = {
+        "Эпителиальная и железистая ткань": (150, ("эпители", "желез", "секретор", "альвеол", "epithel")),
+        "Паренхиматозная ткань (гепатоциты, нефроны)": (160, ("паренхим", "гепатоц", "нефрон", "hepatocyt")),
+        "Кровь, лимфа и гемопоэз": (200, ("сыворот", "плазм", "эритроц", "лейкоц", "лимф", "blood", "serum")),
+        "Мышечная и соединительная/костная ткань": (140, ("мышечн", "миоцит", "костн", "соединительн", "muscle", "bone")),
+        "Слизистые оболочки и барьеры": (130, ("слизист", "ворсинк", "барьер", "энтероц", "mucos")),
     }
     species_target = {
-        "КРС (коровы и нетели)": ("крс", "коров", "нетел", "dairy cow", "cattle"),
-        "Телята (0–6 мес.)": ("телён", "телен", "молозив", "зцм", "calf", "calves"),
-        "Свиньи": ("свин", "порос", "swine", "pig"),
-        "Птица": ("птиц", "бройлер", "несушк", "poultry", "broiler"),
-        "МРС и др. виды": ("овц", "коз", "лошад", "собак", "кошк", "sheep", "goat"),
+        "КРС (коровы и нетели)": (650, ("крс", "коров", "нетел", "dairy cow", "cattle")),
+        "Телята (0–6 мес.)": (320, ("телён", "телен", "молозив", "зцм", "calf", "calves")),
+        "Свиньи": (400, ("свин", "порос", "swine", "pig")),
+        "Птица": (350, ("птиц", "бройлер", "несушк", "poultry", "broiler")),
+        "МРС и др. виды": (280, ("овц", "коз", "лошад", "собак", "кошк", "sheep", "goat")),
     }
 
     lvl_rows = []
     for lvl_n, tgt in levels_target.items():
         cnt = sum(1 for c in kb if any(lvl_n.split()[0] in x for x in c.get("bio_levels", [])))
-        pct = min(100, round((cnt / tgt) * 100))
-        lvl_rows.append({"Уровень организации": lvl_n, "Карточек": cnt, "Заполнение (%)": pct})
+        lvl_rows.append({"Уровень организации": lvl_n, "Факт": cnt, "Эталон": tgt, "Готовность (%)": min(100, round((cnt / max(1, tgt)) * 100, 1))})
 
     org_rows = []
-    for org_n, sub_nodes in organs_nodes.items():
-        all_kws = [k for _, kws in sub_nodes for k in kws]
-        cnt = sum(1 for c in kb if any(k in (c.get("fact_summary", "") + " " + " ".join(c.get("organs", []))).lower() for k in all_kws))
-        covered_nodes = 0
-        for _, n_kws in sub_nodes:
-            node_hits = sum(1 for c in kb if any(k in c.get("fact_summary", "").lower() for k in n_kws))
-            if node_hits >= 3:
-                covered_nodes += 1
-            elif node_hits > 0:
-                covered_nodes += 0.4
-        pct = min(100, round((covered_nodes / len(sub_nodes)) * 100))
-        org_rows.append({"Орган / Система": org_n, "Карточек": cnt, "Узлов закрыто": f"{round(covered_nodes, 1)}/{len(sub_nodes)}", "Полнота (%)": pct})
+    for org_n, (def_t, kws) in def_organs.items():
+        tgt = int(bm.get("organs", {}).get(org_n, def_t))
+        cnt = sum(1 for c in kb if any(k in (c.get("fact_summary", "") + " " + " ".join(c.get("organs", []))).lower() for k in kws))
+        org_rows.append({"Орган / Система": org_n, "Факт": cnt, "Эталон": tgt, "Готовность (%)": min(100, round((cnt / max(1, tgt)) * 100, 1))})
+
+    tis_rows = []
+    for tis_n, (def_t, kws) in def_tissues.items():
+        tgt = int(bm.get("tissues", {}).get(tis_n, def_t))
+        cnt = sum(1 for c in kb if any(k in (c.get("fact_summary", "") + " " + " ".join(c.get("bio_levels", []))).lower() for k in kws))
+        tis_rows.append({"Группа тканей": tis_n, "Факт": cnt, "Эталон": tgt, "Готовность (%)": min(100, round((cnt / max(1, tgt)) * 100, 1))})
 
     sp_rows = []
-    for sp_n, kws in species_target.items():
+    for sp_n, (def_t, kws) in species_target.items():
+        tgt = int(bm.get("species", {}).get(sp_n, def_t))
         cnt = sum(1 for c in kb if any(k in (c.get("species", "") + " " + c.get("fact_summary", "")).lower() for k in kws))
-        pct = min(100, round((cnt / 150) * 100))
-        sp_rows.append({"Вид / Категория": sp_n, "Карточек": cnt, "Полнота (%)": pct})
+        sp_rows.append({"Вид / Категория": sp_n, "Факт": cnt, "Эталон": tgt, "Готовность (%)": min(100, round((cnt / max(1, tgt)) * 100, 1))})
 
-    weakest = sorted(org_rows, key=lambda x: x["Полнота (%)"])[:2]
-    next_focus = [w["Орган / Система"] for w in weakest if w["Полнота (%)"] < 80]
-    return {"total_cards": len(kb), "levels": lvl_rows, "organs": org_rows, "species": sp_rows, "next_focus": next_focus}
+    tot_target = sum(r["Эталон"] for r in org_rows)
+    tot_fact = sum(r["Факт"] for r in org_rows)
+    overall_pct = min(100, round((tot_fact / max(1, tot_target)) * 100, 1))
+    weakest = sorted(org_rows, key=lambda x: x["Готовность (%)"])[:2]
+    next_focus = [w["Орган / Система"] for w in weakest if w["Готовность (%)"] < 80]
+    return {
+        "total_cards": len(kb),
+        "overall_pct": overall_pct,
+        "calibrated_at": bm.get("calibrated_at", "Базовый научный норматив"),
+        "rationale": bm.get("rationale", ""),
+        "levels": lvl_rows,
+        "organs": org_rows,
+        "tissues": tis_rows,
+        "species": sp_rows,
+        "next_focus": next_focus,
+    }
