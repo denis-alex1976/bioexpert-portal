@@ -430,8 +430,22 @@ def run_deepseek_multithreaded_extraction(
             "sources": [f"{cit_str} (стр. {c.get('page_num', 1)})"],
         })
 
+    mandatory_stds: List[Dict[str, str]] = []
+    for fc in final_cards:
+        mn = fc.get("modern_standard_note", "")
+        if mn:
+            m_std = re.search(r"Действующий стандарт[^:]*:\s*([^|.\n]+)", mn)
+            std_title = m_std.group(1).strip() if m_std else mn[:110]
+            mandatory_stds.append({
+                "citation": std_title,
+                "why_valuable": f"Обязательная замена устаревшего норматива из «{cit_str}»",
+                "search_query": f"{std_title} official standard veterinary nutrition",
+                "priority": "mandatory_standard",
+            })
+    if mandatory_stds:
+        save_recommended_sources_to_backlog(mandatory_stds, cit_str, default_priority="mandatory_standard")
     if rec_sources:
-        save_recommended_sources_to_backlog(rec_sources[:6], cit_str)
+        save_recommended_sources_to_backlog(rec_sources[:6], cit_str, default_priority="recommended")
     return {"cards": final_cards, "recommended_sources": rec_sources[:5], "citation": cit_str, "stats": tot_stats, "recall_pct": recall_pct, "scan_meta": scan}
 
 ABBR_GLOSSARY: Dict[str, str] = {
@@ -658,8 +672,8 @@ def render_rag_knowledge_box(keywords: List[str], box_title: str = "📚 Нау�
             if h.get("modern_standard_note"):
                 st.warning(h["modern_standard_note"])
 
-def save_recommended_sources_to_backlog(rec_list: List[Dict[str, str]], from_source: str = "") -> int:
-    """Сохраняет рекомендованные нейросетью первоисточники в постоянный накопительный реестр без дублей."""
+def save_recommended_sources_to_backlog(rec_list: List[Dict[str, str]], from_source: str = "", default_priority: str = "recommended") -> int:
+    """Сохраняет рекомендованные первоисточники и обязательные актуальные стандарты в накопительный реестр."""
     existing: Dict[str, Dict[str, Any]] = {}
     if REC_SOURCES_BACKLOG_FILE.exists():
         for ln in REC_SOURCES_BACKLOG_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
@@ -672,9 +686,10 @@ def save_recommended_sources_to_backlog(rec_list: List[Dict[str, str]], from_sou
     added = 0
     for rs in rec_list:
         cit = str(rs.get("citation", "")).strip()
-        if len(cit) < 8:
+        if len(cit) < 6:
             continue
         rh = hashlib.md5(re.sub(r"\W+", "", cit.lower())[:80].encode("utf-8")).hexdigest()[:12]
+        prio = rs.get("priority") or default_priority
         if rh not in existing:
             existing[rh] = {
                 "rec_hash": rh,
@@ -683,9 +698,12 @@ def save_recommended_sources_to_backlog(rec_list: List[Dict[str, str]], from_sou
                 "why_valuable": str(rs.get("why_valuable", "")).strip(),
                 "search_query": str(rs.get("search_query", "")).strip(),
                 "from_source": from_source,
+                "priority": prio,
                 "status": "В поиске",
             }
             added += 1
+        elif prio == "mandatory_standard":
+            existing[rh]["priority"] = "mandatory_standard"
     with REC_SOURCES_BACKLOG_FILE.open("w", encoding="utf-8") as f:
         for r in existing.values():
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -712,20 +730,61 @@ def toggle_recommended_source_status(rec_hash: str) -> None:
         for r in items:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
 
+def generate_literature_recommendations_for_gap(species_name: str, organ_name: str, api_key: str) -> int:
+    """Подбирает ТОП-5 фундаментальных первоисточников через DeepSeek для закрытия конкретного пробела Цифрового двойника."""
+    sys_g = (
+        "Ты — научный библиограф и эксперт по ветеринарии, физиологии, биохимии и кормлению. "
+        "Для указанного вида животных и органа/системы подбери ТОП-5 фундаментальных современных монографий, стандартов (NASEM 2021, CLSI, EUCAST) и обзорных статей, "
+        "необходимых для построения полного Цифрового двойника (от молекулы и клетки до органа, клиники и технологии). "
+        "Верни ТОЛЬКО JSON: {\"recommended_sources\": [{\"citation\": \"Авторы, год, название, журнал/издательство\", \"why_valuable\": \"Какие уровни и пробелы закрывает\", \"search_query\": \"Запрос для PubMed / Google Scholar\"}]}"
+    )
+    res_j, _ = _call_deepseek_single_batch(f"Вид животных: {species_name}\nОрган / система: {organ_name}", api_key, "deepseek-chat", custom_sys=sys_g)
+    recs = res_j.get("recommended_sources", [])
+    return save_recommended_sources_to_backlog(recs, f"Аудит пробела: {species_name} — {organ_name}", default_priority="recommended")
+
 def compute_digital_twin_radar() -> Dict[str, Any]:
-    """Оценивает заполненность базы знаний (%) по уровням, органам и видам для модели Цифрового двойника."""
+    """Честная научная оценка заполненности Цифрового двойника (%) по контрольным узлам тем и 7 уровням организации."""
     kb = load_pilot_kb()
     levels_target = {
-        "Молекулярный": 25, "Клеточный": 20, "Тканевой": 15,
-        "Органный": 25, "Системный": 25, "Организменный": 30, "Технологический / Популяционный": 20,
+        "Молекулярный": 80, "Клеточный": 60, "Тканевой": 50,
+        "Органный": 80, "Системный": 80, "Организменный": 90, "Технологический / Популяционный": 70,
     }
-    organs_target = {
-        "Печень": ("печен", "гепатоц", "liver"),
-        "ЖКТ (Рубец / Сычуг / Кишечник)": ("рубец", "сычуг", "кишечник", "энтероц", "rumen", "abomasum"),
-        "Иммунная система и кровь": ("иммун", "igg", "лейкоцит", "нейтрофил", "кров", "immune", "neutrophil"),
-        "Молочная железа": ("вымя", "молочн", "мастит", "udder", "mammary"),
-        "Репродуктивная система": ("матк", "яичник", "стельност", "фертильн", "метрит", "fertility"),
-        "Почки и мочевыделение": ("почк", "нефрит", "моч", "kidney", "renal"),
+    # Эталонная матрица обязательных контрольных субтем на каждый орган/систему
+    organs_nodes: Dict[str, List[Tuple[str, Tuple[str, ...]]]] = {
+        "Печень": [
+            ("Обмен ЖК / триглицеридов", ("неэстерифицирован", "nefa", "триглицерид", "лпонп", "vldl")),
+            ("Глюконеогенез и кетогенез", ("глюконеогенез", "кетогенез", "bhb", "бгмк", "глюкоз")),
+            ("Биомаркеры цитолиза и холестаза", ("ast", "аст", "ggt", "ггт", "sdh", "билирубин", "альбумин")),
+            ("Жировая дистрофия / гепатоз", ("жировая дистроф", "fatty liver", "гепатоз", "инфильтрац")),
+            ("Терапия и липотропная защита", ("холин", "метионин", "пропиленгликоль", "ниацин", "choline")),
+        ],
+        "ЖКТ (Рубец / Сычуг / Кишечник)": [
+            ("Микробиом и ферментация рубца", ("микрофлор", "микробиом", "рубц", "rumen", "лжк")),
+            ("Руминальный ацидоз (SARA / острый)", ("ацидоз", "acidosis", "sara", "лактат", "ph рубц")),
+            ("Смещение сычуга и моторика", ("сычуг", "abomasum", "смещени", "атония")),
+            ("Кишечный барьер и пиноцитоз IgG", ("энтероцит", "пиноцитоз", "ворсинк", "всасыван", "кишечник")),
+            ("Буферы и профилактика диареи", ("сода", "буфер", "осмоляльн", "диаре", "диспепс")),
+        ],
+        "Иммунная система и кровь": [
+            ("Колостральный иммунитет и IgG", ("igg", "молозив", "colostrum", "пассивн", "fpt")),
+            ("Клеточный иммунитет (нейтрофилы)", ("нейтрофил", "лейкоцит", "фагоцит", "neutrophil")),
+            ("Гематология (ОАК) и анемии", ("гемоглобин", "эритроцит", "желез", "анеми", "оак")),
+            ("Вакцинопрофилактика и антитела", ("вакцин", "антител", "иммунизац", "серолог")),
+        ],
+        "Молочная железа": [
+            ("Лактогенез и синтез компонентов", ("лактогенез", "казеин", "молочн", "удой", "milk")),
+            ("Маститы (клинические / субклинические)", ("мастит", "mastitis", "соматическ", "scc")),
+            ("Возбудители и антибиотикотерапия", ("staphylococcus", "streptococcus", "цефтиофур", "мrl", "пдк")),
+        ],
+        "Репродуктивная система": [
+            ("Фолликулогенез и овуляция", ("фолликул", "овуляц", "яичник", "эстрадиол", "прогестерон")),
+            ("Перипартальные патологии (метрит, ЗП)", ("метрит", "эндометрит", "задержан", "послед", "metritis")),
+            ("Сервис-период и оплодотворяемость", ("сервис-период", "оплодотвор", "фертильн", "fertility")),
+        ],
+        "Почки и мочевыделение": [
+            ("Фильтрация, клиренс и электролиты", ("почк", "нефрон", "клиренс", "креатинин", "мочевин")),
+            ("Нефропатии и анализ мочи", ("нефрит", "нефроз", "кетонур", "плотность моч", "белок в моч")),
+        ],
     }
     species_target = {
         "КРС (коровы и нетели)": ("крс", "коров", "нетел", "dairy cow", "cattle"),
@@ -739,20 +798,28 @@ def compute_digital_twin_radar() -> Dict[str, Any]:
     for lvl_n, tgt in levels_target.items():
         cnt = sum(1 for c in kb if any(lvl_n.split()[0] in x for x in c.get("bio_levels", [])))
         pct = min(100, round((cnt / tgt) * 100))
-        lvl_rows.append({"Уровень организации": lvl_n, "Карточек": cnt, "Эталон фазы 1": tgt, "Заполнение (%)": pct})
+        lvl_rows.append({"Уровень организации": lvl_n, "Карточек": cnt, "Заполнение (%)": pct})
 
     org_rows = []
-    for org_n, kws in organs_target.items():
-        cnt = sum(1 for c in kb if any(k in (c.get("fact_summary", "") + " " + " ".join(c.get("organs", []))).lower() for k in kws))
-        pct = min(100, round((cnt / 20) * 100))
-        org_rows.append({"Орган / Система Цифрового двойника": org_n, "Карточек": cnt, "Заполнение (%)": pct})
+    for org_n, sub_nodes in organs_nodes.items():
+        all_kws = [k for _, kws in sub_nodes for k in kws]
+        cnt = sum(1 for c in kb if any(k in (c.get("fact_summary", "") + " " + " ".join(c.get("organs", []))).lower() for k in all_kws))
+        covered_nodes = 0
+        for _, n_kws in sub_nodes:
+            node_hits = sum(1 for c in kb if any(k in c.get("fact_summary", "").lower() for k in n_kws))
+            if node_hits >= 3:
+                covered_nodes += 1
+            elif node_hits > 0:
+                covered_nodes += 0.4
+        pct = min(100, round((covered_nodes / len(sub_nodes)) * 100))
+        org_rows.append({"Орган / Система": org_n, "Карточек": cnt, "Узлов закрыто": f"{round(covered_nodes, 1)}/{len(sub_nodes)}", "Полнота (%)": pct})
 
     sp_rows = []
     for sp_n, kws in species_target.items():
         cnt = sum(1 for c in kb if any(k in (c.get("species", "") + " " + c.get("fact_summary", "")).lower() for k in kws))
-        pct = min(100, round((cnt / 25) * 100))
-        sp_rows.append({"Вид / Категория животных": sp_n, "Карточек": cnt, "Заполнение (%)": pct})
+        pct = min(100, round((cnt / 150) * 100))
+        sp_rows.append({"Вид / Категория": sp_n, "Карточек": cnt, "Полнота (%)": pct})
 
-    weakest = sorted(org_rows, key=lambda x: x["Заполнение (%)"])[:2]
-    next_focus = [w["Орган / Система Цифрового двойника"] for w in weakest if w["Заполнение (%)"] < 80]
+    weakest = sorted(org_rows, key=lambda x: x["Полнота (%)"])[:2]
+    next_focus = [w["Орган / Система"] for w in weakest if w["Полнота (%)"] < 80]
     return {"total_cards": len(kb), "levels": lvl_rows, "organs": org_rows, "species": sp_rows, "next_focus": next_focus}

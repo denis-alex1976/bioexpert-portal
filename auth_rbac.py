@@ -12,6 +12,7 @@ from pilot_kb_lab import (
     extract_pages_from_uploaded_doc,
     fetch_deepseek_account_balance,
     format_text_with_abbr_tooltips,
+    generate_literature_recommendations_for_gap,
     get_total_token_ledger_summary,
     load_deepseek_api_key,
     load_pilot_kb,
@@ -1124,30 +1125,56 @@ def render_superadmin_cabinet() -> None:
 
         import pandas as pd
         radar = compute_digital_twin_radar()
-        with st.expander(f"🧭 Радар прогресса «Цифрового двойника» (уровни, органы, виды) | В базе: {radar['total_cards']} карточек", expanded=False):
+        with st.expander(f"🧭 Радар прогресса «Цифрового двойника» (контрольные узлы тем, уровни, виды) | В базе: {radar['total_cards']} карточек", expanded=False):
             if radar["next_focus"]:
                 st.info(f"🎯 **Приоритетные пробелы для закрытия в следующих источниках:** {', '.join(radar['next_focus'])}")
             rc1, rc2, rc3 = st.columns(3)
             with rc1:
                 st.markdown("**1. По 7 уровням организации:**")
-                st.dataframe(pd.DataFrame(radar["levels"])[["Уровень организации", "Карточек", "Заполнение (%)"]], use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(radar["levels"]), use_container_width=True, hide_index=True)
             with rc2:
-                st.markdown("**2. По органам и системам:**")
+                st.markdown("**2. По узлам органов и систем:**")
                 st.dataframe(pd.DataFrame(radar["organs"]), use_container_width=True, hide_index=True)
             with rc3:
                 st.markdown("**3. По видам животных:**")
                 st.dataframe(pd.DataFrame(radar["species"]), use_container_width=True, hide_index=True)
 
+            st.markdown("**🔭 Целевой поиск литературы для закрытия пробела:**")
+            gp1, gp2, gp3 = st.columns([1.2, 1.4, 1.4])
+            gap_sp = gp1.selectbox("Вид животных:", ["КРС (коровы и нетели)", "Телята (0–6 мес.)", "Свиньи", "Птица", "МРС (овцы / козы)", "Мелкие домашние"], key="rag_gap_sp")
+            gap_org = gp2.selectbox("Орган / система:", [r["Орган / Система"] for r in radar["organs"]], key="rag_gap_org")
+            if gp3.button("🔭 Подобрать первоисточники (DeepSeek)", key="rag_gen_gap_btn", use_container_width=True):
+                if not ds_key:
+                    st.error("Подключите DEEPSEEK_API_KEY!")
+                else:
+                    with st.spinner("Подбираем фундаментальные первоисточники..."):
+                        add_r = generate_literature_recommendations_for_gap(gap_sp, gap_org, ds_key)
+                        st.success(f"✅ В Реестр источников добавлено новых рекомендаций: **{add_r}**!")
+                        st.rerun()
+
         backlog_items = load_recommended_sources_backlog()
-        if backlog_items:
-            in_search_cnt = sum(1 for x in backlog_items if x.get("status") == "В поиске")
-            with st.expander(f"📚 Накопительный Реестр рекомендованных первоисточников (Всего: {len(backlog_items)} | В поиске: {in_search_cnt})", expanded=False):
-                for b_idx, bi in enumerate(backlog_items):
+        mand_items = [x for x in backlog_items if x.get("priority") == "mandatory_standard"]
+        rec_items = [x for x in backlog_items if x.get("priority") != "mandatory_standard"]
+        in_search_cnt = sum(1 for x in backlog_items if x.get("status") == "В поиске")
+        with st.expander(f"📚 Накопительный Реестр первоисточников (Обязательные стандарты: {len(mand_items)} | Рекомендации: {len(rec_items)} | В поиске: {in_search_cnt})", expanded=bool(mand_items)):
+            if mand_items:
+                st.markdown("#### 🚨 1. Обязательно к извлечению (Актуальные стандарты на замену устаревшим):")
+                for m_idx, mi in enumerate(mand_items):
+                    mc1, mc2 = st.columns([3.2, 0.8])
+                    mc1.error(f"**{mi['status']}** | **{mi['citation']}** — {mi['why_valuable']}  \n*Запрос:* `{mi['search_query']}`")
+                    if mc2.button("🔄 Статус", key=f"tog_m_{mi['rec_hash']}_{m_idx}", use_container_width=True):
+                        toggle_recommended_source_status(mi["rec_hash"])
+                        st.rerun()
+            if rec_items:
+                st.markdown("#### 🔭 2. Рекомендованные первоисточники для расширения базы знаний:")
+                for b_idx, bi in enumerate(rec_items):
                     bc1, bc2 = st.columns([3.2, 0.8])
                     bc1.markdown(f"**{bi['status']}** | **{bi['citation']}** — {bi['why_valuable']}  \n*Запрос:* `{bi['search_query']}` *(из: {bi.get('from_source', '—')})*")
                     if bc2.button("🔄 Статус", key=f"tog_rec_{bi['rec_hash']}_{b_idx}", use_container_width=True):
                         toggle_recommended_source_status(bi["rec_hash"])
                         st.rerun()
+            if not backlog_items:
+                st.info("Реестр пока пуст. Выберите вид и орган в «Радаре Цифрового двойника» выше и нажмите «🔭 Подобрать первоисточники» — или загрузите новую научную статью.")
 
         kb_all = load_pilot_kb()
         kc_files = sorted(KC_DIR.glob("kb_*.jsonl"))
