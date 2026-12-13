@@ -544,7 +544,29 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
     if scan_meta and (added_new > 0 or merged_dup > 0):
         with SOURCES_REGISTRY_FILE.open("a", encoding="utf-8") as f_reg:
             f_reg.write(json.dumps({"processed_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "file_name": scan_meta.get("file_name", ""), "file_sha256": scan_meta.get("file_sha256", ""), "text_fingerprint": scan_meta.get("text_fingerprint", ""), "cards_count": added_new + merged_dup}, ensure_ascii=False) + "\n")
+        _auto_mark_backlog_fulfilled(cards, scan_meta.get("file_name", ""))
     return added_new, merged_dup
+
+def _auto_mark_backlog_fulfilled(cards: List[Dict[str, Any]], file_name: str = "") -> int:
+    """Автоматически отмечает позиции в Реестре первоисточников как выполненные при загрузке соответствующего документа."""
+    if not REC_SOURCES_BACKLOG_FILE.exists():
+        return 0
+    items = load_recommended_sources_backlog()
+    src_blob = (file_name + " " + " ".join(" ".join(c.get("sources", [])) + " " + c.get("fact_summary", "")[:120] for c in cards[:15])).lower()
+    src_toks = {w for w in re.findall(r"[а-яa-z0-9]{4,}", src_blob)}
+    closed_cnt = 0
+    for it in items:
+        if it.get("status") != "В поиске":
+            continue
+        cit_toks = {w for w in re.findall(r"[а-яa-z0-9]{4,}", str(it.get("citation", "")).lower())}
+        if cit_toks and len(cit_toks & src_toks) / max(1, len(cit_toks)) >= 0.45:
+            it["status"] = f"✅ Выполнено ({datetime.now().strftime('%d.%m.%Y')})"
+            closed_cnt += 1
+    if closed_cnt > 0:
+        with REC_SOURCES_BACKLOG_FILE.open("w", encoding="utf-8") as f:
+            for r in items:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return closed_cnt
 
 def deduplicate_semantic_kb(api_key: str = "") -> Tuple[int, int]:
     """Очищает базу knowledge_core/ от близких по смыслу дублей (50–74% сходства) через Reasoner или локально."""

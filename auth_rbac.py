@@ -1127,16 +1127,23 @@ def render_superadmin_cabinet() -> None:
         import pandas as pd
         radar = compute_digital_twin_radar()
         with st.expander(f"🧭 Радар прогресса «Цифрового двойника»: общая готовность {radar['overall_pct']}% | В базе: {radar['total_cards']} карточек (эталон: {radar['calibrated_at']})", expanded=False):
-            cal_c1, cal_c2 = st.columns([2.5, 1.5])
             if radar.get("rationale"):
-                cal_c1.caption(f"📐 **Обоснование эталона (Reasoner):** {radar['rationale']}")
-            if cal_c2.button("🧠 Откалибровать эталон норм через Reasoner", key="rag_cal_bm_btn", use_container_width=True):
-                if not ds_key:
-                    st.error("Подключите DEEPSEEK_API_KEY!")
-                else:
-                    with st.spinner("DeepSeek Reasoner рассчитывает научный эталон карточек по уровням, тканям и органам..."):
-                        calibrate_digital_twin_benchmark_with_reasoner(ds_key)
-                        st.rerun()
+                st.info(f"📐 **Обоснование эталона (DeepSeek Reasoner):** {radar['rationale']}")
+            _, cal_mid, _ = st.columns([1.1, 1.8, 1.1])
+            with cal_mid:
+                if st.button("🧠 Откалибровать эталон норм через Reasoner", key="rag_cal_bm_btn", use_container_width=True):
+                    if not ds_key:
+                        st.error("Подключите DEEPSEEK_API_KEY!")
+                    else:
+                        with st.spinner("DeepSeek Reasoner рассчитывает научный эталон карточек по уровням, тканям и органам..."):
+                            calibrate_digital_twin_benchmark_with_reasoner(ds_key)
+                            st.rerun()
+                cal_status = "🟢 Актуальна (перекалибровка рекомендуется после добавления +200 новых карточек или нового вида животных)" if radar["calibrated_at"] != "Базовый научный норматив" else "🟡 Рекомендуется первичная калибровка под текущую базу"
+                st.caption(
+                    f"📅 **Последняя калибровка:** {radar['calibrated_at']}  \n"
+                    f"📌 **Статус:** {cal_status}  \n"
+                    f"⏱️ **Время и стоимость:** ~15–20 сек | ~$0.004 (~0,013 BYN)"
+                )
 
             if radar["next_focus"]:
                 st.info(f"🎯 **Приоритетные пробелы для закрытия в следующих источниках:** {', '.join(radar['next_focus'])}")
@@ -1175,13 +1182,15 @@ def render_superadmin_cabinet() -> None:
         mand_items = [x for x in backlog_items if x.get("priority") == "mandatory_standard"]
         rec_items = [x for x in backlog_items if x.get("priority") != "mandatory_standard"]
         in_search_cnt = sum(1 for x in backlog_items if x.get("status") == "В поиске")
-        with st.expander(f"📚 Накопительный Реестр первоисточников (Обязательные стандарты: {len(mand_items)} | Рекомендации: {len(rec_items)} | В поиске: {in_search_cnt})", expanded=bool(mand_items)):
+        done_cnt = len(backlog_items) - in_search_cnt
+        with st.expander(f"📚 Накопительный Реестр первоисточников (Всего: {len(backlog_items)} | В поиске: {in_search_cnt} | ✅ Выполнено: {done_cnt})", expanded=bool(mand_items)):
+            st.caption(f"📊 **Статистика поиска литературы:** Обязательных стандартов — **{len(mand_items)}**, рекомендаций — **{len(rec_items)}**, в поиске — **{in_search_cnt}**, **✅ выполнено (автоматически закрыто при загрузке) — {done_cnt}**.")
             if mand_items:
                 st.markdown("#### 🚨 1. Обязательно к извлечению (Актуальные стандарты на замену устаревшим):")
                 for m_idx, mi in enumerate(mand_items):
                     mc1, mc2 = st.columns([3.2, 0.8])
                     mc1.error(f"**{mi['status']}** | **{mi['citation']}** — {mi['why_valuable']}  \n*Запрос:* `{mi['search_query']}`")
-                    if mc2.button("🔄 Статус", key=f"tog_m_{mi['rec_hash']}_{m_idx}", use_container_width=True):
+                    if mc2.button("✅ Закрыть" if mi["status"] == "В поиске" else "↩️ В поиск", key=f"tog_m_{mi['rec_hash']}_{m_idx}", use_container_width=True):
                         toggle_recommended_source_status(mi["rec_hash"])
                         st.rerun()
             if rec_items:
@@ -1189,7 +1198,7 @@ def render_superadmin_cabinet() -> None:
                 for b_idx, bi in enumerate(rec_items):
                     bc1, bc2 = st.columns([3.2, 0.8])
                     bc1.markdown(f"**{bi['status']}** | **{bi['citation']}** — {bi['why_valuable']}  \n*Запрос:* `{bi['search_query']}` *(из: {bi.get('from_source', '—')})*")
-                    if bc2.button("🔄 Статус", key=f"tog_rec_{bi['rec_hash']}_{b_idx}", use_container_width=True):
+                    if bc2.button("✅ Закрыть" if bi["status"] == "В поиске" else "↩️ В поиск", key=f"tog_rec_{bi['rec_hash']}_{b_idx}", use_container_width=True):
                         toggle_recommended_source_status(bi["rec_hash"])
                         st.rerun()
             if not backlog_items:
