@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "min_weight_threshold": 0.3,
+  "predicate_weights": {
+    "synthesizes": 0.95,
+    "produces": 0.85,
+    "activates": 0.80,
+    "inhibits": 0.80,
+    "transports": 0.75,
+    "substrate_for": 0.70,
+    "causes": 0.65,
+    "part_of": 0.50
+  },
+  "origin_modifiers": {
+    "M1_EXTRACTED": 1.0,
+    "M3_DETERMINISTIC_COMPLEX": 0.9,
+    "M3_DETERMINISTIC_INVERTED": 0.85,
+    "M3_LLM_EVIDENCE_PROVED": 0.80,
+    "M3_AI_REFINED": 0.75,
+    "M3_AI_RESTORED": 0.70
+  },
+  "exceptions": []
+}

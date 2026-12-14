@@ -1,0 +1,85 @@
+{
+  "module": "M5",
+  "version": "5.2",
+  "description": "Калибровочные сценарии для GAP-анализа",
+  "scenarios": [
+    {
+      "id": "M5-001",
+      "name": "Закрытый GAP с избытком рёбер",
+      "input": {
+        "gap_priority": "MEDIUM",
+        "relevant_edges": 10,
+        "threshold": 2
+      },
+      "expected": {
+        "status": "CLOSED",
+        "coverage": "sufficient"
+      }
+    },
+    {
+      "id": "M5-002",
+      "name": "Открытый GAP с нулём рёбер",
+      "input": {
+        "gap_priority": "HIGH",
+        "relevant_edges": 0,
+        "threshold": 3
+      },
+      "expected": {
+        "status": "OPEN",
+        "coverage": "zero"
+      }
+    },
+    {
+      "id": "M5-003",
+      "name": "Пограничный случай — на 1 ребро меньше порога",
+      "input": {
+        "gap_priority": "CRITICAL",
+        "relevant_edges": 4,
+        "threshold": 5
+      },
+      "expected": {
+        "status": "OPEN",
+        "coverage": "insufficient"
+      }
+    },
+    {
+      "id": "M5-004",
+      "name": "Точное совпадение порога",
+      "input": {
+        "gap_priority": "HIGH",
+        "relevant_edges": 3,
+        "threshold": 3
+      },
+      "expected": {
+        "status": "CLOSED",
+        "coverage": "exact"
+      }
+    },
+    {
+      "id": "M5-005",
+      "name": "Низкий приоритет с минимальным порогом",
+      "input": {
+        "gap_priority": "MEDIUM",
+        "relevant_edges": 1,
+        "threshold": 2
+      },
+      "expected": {
+        "status": "OPEN",
+        "coverage": "insufficient"
+      }
+    },
+    {
+      "id": "M5-006",
+      "name": "Высокий приоритет с большим запасом",
+      "input": {
+        "gap_priority": "CRITICAL",
+        "relevant_edges": 15,
+        "threshold": 5
+      },
+      "expected": {
+        "status": "CLOSED",
+        "coverage": "abundant"
+      }
+    }
+  ]
+}

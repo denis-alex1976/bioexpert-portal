@@ -1,0 +1,63 @@
+{
+  "summary": {
+    "total_input_edges": 3,
+    "total_accepted_edges": 3,
+    "total_rejected_edges": 0,
+    "symmetric_contradictions_filtered": 0,
+    "rejected_low_weight_edges": 0,
+    "rejected_ontology_gate": 0,
+    "unique_nodes_count": 6,
+    "graph_density_ratio": 0.5
+  },
+  "weight_distribution": {
+    "0.3-0.5 (W4)": 2,
+    "0.5-0.7 (W3)": 1
+  },
+  "top_10_highest_weighted_edges": [
+    {
+      "source": "Витамин К",
+      "target": "печень",
+      "type": "synthesizes",
+      "weight": 0.61
+    },
+    {
+      "source": "аминокислоты",
+      "target": "глюконеогенез",
+      "type": "substrate_for",
+      "weight": 0.45
+    },
+    {
+      "source": "Метионин",
+      "target": "гомоцистеинметилтрансфераза",
+      "type": "substrate_for",
+      "weight": 0.45
+    }
+  ],
+  "top_10_topology_hubs": [
+    {
+      "node_name": "аминокислоты",
+      "total_connections": 1
+    },
+    {
+      "node_name": "глюконеогенез",
+      "total_connections": 1
+    },
+    {
+      "node_name": "метионин",
+      "total_connections": 1
+    },
+    {
+      "node_name": "гомоцистеинметилтрансфераза",
+      "total_connections": 1
+    },
+    {
+      "node_name": "витамин к",
+      "total_connections": 1
+    },
+    {
+      "node_name": "печень",
+      "total_connections": 1
+    }
+  ],
+  "rejected_edges_details": []
+}

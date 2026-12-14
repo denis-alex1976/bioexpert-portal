@@ -1,0 +1,30 @@
+{
+  "summary": {
+    "total_input_facts": 19,
+    "total_verified_facts_passed": 17,
+    "total_rejected_facts": 2,
+    "duplicates_found": 0,
+    "gate_efficiency_pct": 89.5,
+    "new_terms_collected": 10,
+    "evolution_pool_total": 63,
+    "fallback_mode_used": false,
+    "entities_used_count": 0,
+    "quarantined_rejected_count": 0,
+    "elapsed_time_sec": 1.06,
+    "processing_speed_facts_per_sec": 16.0,
+    "checkpoint_used": false,
+    "predicates_loaded": 58
+  },
+  "rejection_statistics": {
+    "SKIP: [бета-оксибутират] не в онтологии": 1,
+    "SKIP: [руминококки] не в онтологии": 1
+  },
+  "calibration_metrics": {
+    "true_positive": 10,
+    "false_positive": 4,
+    "false_negative": 6,
+    "precision": 0.714,
+    "recall": 0.625,
+    "f1_score": 0.667
+  }
+}

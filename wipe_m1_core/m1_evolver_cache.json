@@ -1,0 +1,333 @@
+{
+  "Facilitated difuf sion": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Облегченная диффузия",
+    "level": "molecular",
+    "synonyms": [
+      "Facilitated diffusion",
+      "Облегченный транспорт",
+      "Пассивный транспорт через белки-переносчики"
+    ],
+    "confidence": 0.95
+  },
+  "Mn, мг/кг": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "марганец (мг/кг)",
+    "level": "molecular",
+    "synonyms": [
+      "Mn",
+      "manganese"
+    ],
+    "confidence": 0.95
+  },
+  "Mucoid (mucous) connective tis": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Слизистая соединительная ткань",
+    "level": "tissue",
+    "synonyms": [
+      "Mucous connective tissue",
+      "Слизистая ткань",
+      "Вартонов студень"
+    ],
+    "confidence": 0.95
+  },
+  "ventricle": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "желудочек",
+    "level": "organ",
+    "synonyms": [
+      "ventricle",
+      "желудочек сердца",
+      "мозговой желудочек"
+    ],
+    "confidence": 0.95
+  },
+  "testicular artery (coiled": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "извитая тестикулярная артерия",
+    "level": "organ",
+    "synonyms": [
+      "testicular artery (coiled)",
+      "извитая семенная артерия",
+      "coiled testicular artery"
+    ],
+    "confidence": 0.9
+  },
+  "Nasopharynx and posterior orop": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "носоглотка и задняя часть ротоглотки",
+    "level": "organ",
+    "synonyms": [
+      "носоглотка",
+      "задняя ротоглотка",
+      "nasopharynx",
+      "posterior oropharynx"
+    ],
+    "confidence": 0.9
+  },
+  "СЖ, %": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Содержание жира, %",
+    "level": "tissue",
+    "synonyms": [
+      "жирность",
+      "fat content, %"
+    ],
+    "confidence": 0.8
+  },
+  "voluted tubule": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "извитой каналец",
+    "level": "tissue",
+    "synonyms": [
+      "convoluted tubule",
+      "извитый каналец"
+    ],
+    "confidence": 0.9
+  },
+  "Cu (мг/кг": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "медь (мг/кг)",
+    "level": "molecular",
+    "synonyms": [
+      "Cu",
+      "copper"
+    ],
+    "confidence": 0.9
+  },
+  "Пальмитиновая": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "пальмитиновая кислота",
+    "level": "molecular",
+    "synonyms": [
+      "гексадекановая кислота",
+      "palmitic acid",
+      "hexadecanoic acid"
+    ],
+    "confidence": 1.0
+  },
+  "α-Internexin": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "α-интернексин",
+    "level": "molecular",
+    "synonyms": [
+      "alpha-internexin",
+      "α-интернексин",
+      "internexin alpha"
+    ],
+    "confidence": 0.95
+  },
+  "Specialized Connective Tissues": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Специализированные соединительные ткани",
+    "level": "tissue",
+    "synonyms": [
+      "специализированные соединительные ткани",
+      "specialized connective tissues"
+    ],
+    "confidence": 0.95
+  },
+  "Сухая молочн. сыворотка": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Сухая молочная сыворотка",
+    "level": "molecular",
+    "synonyms": [
+      "СМС",
+      "сухая сыворотка",
+      "dried whey",
+      "dry whey",
+      "whey powder"
+    ],
+    "confidence": 0.95
+  },
+  "ACTIVE PROCESSES": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "активные процессы",
+    "level": "cellular",
+    "synonyms": [
+      "активные транспортные процессы",
+      "энергозависимые процессы",
+      "active transport processes",
+      "energy-dependent processes"
+    ],
+    "confidence": 0.9
+  },
+  "Цистин, %": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Цистин",
+    "level": "molecular",
+    "synonyms": [
+      "Cystine",
+      "L-цистин",
+      "дицистеин"
+    ],
+    "confidence": 0.95
+  },
+  "Гамма-глутамилтранспептидаза (": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Гамма-глутамилтранспептидаза",
+    "level": "molecular",
+    "synonyms": [
+      "ГГТ",
+      "Гамма-глутамилтрансфераза",
+      "Gamma-glutamyl transpeptidase",
+      "Gamma-glutamyltransferase",
+      "GGT"
+    ],
+    "confidence": 0.95
+  },
+  "Eosinophils": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "эозинофилы",
+    "level": "cellular",
+    "synonyms": [
+      "эозинофильные гранулоциты",
+      "eosinophilic granulocytes",
+      "acidophils"
+    ],
+    "confidence": 1.0
+  },
+  "N cells": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "N-клетки",
+    "level": "cellular",
+    "synonyms": [
+      "N cells",
+      "N-лимфоциты",
+      "нулевые клетки"
+    ],
+    "confidence": 0.7
+  },
+  "Pinocytosis": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "пиноцитоз",
+    "level": "cellular",
+    "synonyms": [
+      "пиноцитоз",
+      "клеточное питье",
+      "pinocytosis",
+      "cell drinking"
+    ],
+    "confidence": 1.0
+  },
+  "Cell Type": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Тип клетки",
+    "level": "cellular",
+    "synonyms": [
+      "клеточный тип",
+      "cell type"
+    ],
+    "confidence": 0.95
+  },
+  "6. Лигазы (синтетазы": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Лигазы (синтетазы)",
+    "level": "molecular",
+    "synonyms": [
+      "синтетазы",
+      "ligases",
+      "synthetases"
+    ],
+    "confidence": 0.95
+  },
+  "Пантотеновая кислота, мг": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Пантотеновая кислота",
+    "level": "molecular",
+    "synonyms": [
+      "витамин B5",
+      "пантотенат",
+      "pantothenic acid",
+      "vitamin B5"
+    ],
+    "confidence": 1.0
+  },
+  "Loose (areolar) connective tis": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Рыхлая (ареолярная) соединительная ткань",
+    "level": "tissue",
+    "synonyms": [
+      "Рыхлая волокнистая соединительная ткань",
+      "Loose connective tissue",
+      "Areolar tissue"
+    ],
+    "confidence": 1.0
+  },
+  "TNF-α, TGF-β, IL-1": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Фактор некроза опухоли-альфа, трансформирующий фактор роста-бета, интерлейкин-1",
+    "level": "molecular",
+    "synonyms": [
+      "TNF-α, TGF-β, IL-1",
+      "Tumor necrosis factor-alpha, transforming growth factor-beta, interleukin-1"
+    ],
+    "confidence": 0.95
+  },
+  "Аммонийный N, г/кг общ. N": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "Аммонийный азот в пересчете на общий азот",
+    "level": "molecular",
+    "synonyms": [
+      "Аммонийный N, г/кг общ. N",
+      "Аммонийный азот, г/кг общего азота",
+      "Ammoniacal nitrogen, g/kg total N"
+    ],
+    "confidence": 0.9
+  },
+  "РНК полимеразы I –": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "РНК-полимераза I",
+    "level": "molecular",
+    "synonyms": [
+      "RNA polymerase I",
+      "Pol I",
+      "РНК-полимераза 1"
+    ],
+    "confidence": 0.95
+  },
+  "Specific cytokeratins": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "специфические цитокератины",
+    "level": "molecular",
+    "synonyms": [
+      "цитокератины специфические",
+      "specific cytokeratins",
+      "specific keratins"
+    ],
+    "confidence": 0.95
+  },
+  "monocytes": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "моноциты",
+    "level": "cellular",
+    "synonyms": [
+      "моноцит",
+      "monocyte"
+    ],
+    "confidence": 1.0
+  },
+  "руминококки": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "руминококки",
+    "level": "cellular",
+    "synonyms": [
+      "Ruminococcus",
+      "руминококк"
+    ],
+    "confidence": 0.9
+  },
+  "бета-оксибутират": {
+    "is_valid_biochemistry": true,
+    "canonical_name": "бета-гидроксибутират",
+    "level": "molecular",
+    "synonyms": [
+      "β-гидроксибутират",
+      "3-гидроксибутират",
+      "бета-оксимасляная кислота",
+      "beta-hydroxybutyrate",
+      "3-hydroxybutyrate"
+    ],
+    "confidence": 0.98
+  }
+}

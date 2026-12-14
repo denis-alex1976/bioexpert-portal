@@ -1,0 +1,14 @@
+{
+  "summary": {
+    "total_facts": 1306,
+    "repaired_facts": 79,
+    "skipped_facts": 0,
+    "modal_skipped": 0,
+    "tautology_skipped": 9,
+    "validated_facts": 1297,
+    "unrepairable_terms": 0,
+    "success_rate_pct": 99.3,
+    "elapsed_time_sec": 1.04,
+    "processing_speed": 1247.1
+  }
+}

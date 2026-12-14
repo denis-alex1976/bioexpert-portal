@@ -1,0 +1,599 @@
+{
+  "module": "Audit",
+  "version": "1.0",
+  "timestamp": "2026-08-24T00:52:06.389782",
+  "summary": {
+    "total_edges": 524,
+    "total_contradictions": 23,
+    "critical_contradictions": 0,
+    "semantic_contradictions": 2,
+    "warning_contradictions": 21,
+    "high_weight_conflicts": 3
+  },
+  "by_type": {
+    "part_of ↔ synthesizes": 2,
+    "activates ↔ inhibits": 1,
+    "activates ↔ produces": 1,
+    "part_of ↔ causes": 1,
+    "synthesizes ↔ substrate_for": 1,
+    "produces ↔ substrate_for": 1,
+    "part_of ↔ substrate_for": 2,
+    "causes ↔ part_of": 1,
+    "causes ↔ synthesizes": 1,
+    "activates ↔ substrate_for": 2,
+    "catalyzes ↔ substrate_for": 1,
+    "causes ↔ inhibits": 2,
+    "substrate_for ↔ marker_of": 1,
+    "marker_of ↔ part_of": 1,
+    "substrate_for ↔ activates": 1,
+    "produces ↔ activates": 1,
+    "produces ↔ catalyzes": 1,
+    "substrate_for ↔ synthesizes": 1,
+    "produces ↔ synthesizes": 1
+  },
+  "top_conflicts": [
+    {
+      "edge_1": {
+        "source": "инсулин",
+        "target": "глюкоза",
+        "type": "activates",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "глюкоза",
+        "target": "инсулин",
+        "type": "inhibits",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "лизин",
+        "target": "аминокислоты",
+        "type": "causes",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "аминокислоты",
+        "target": "лизин",
+        "type": "inhibits",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "SEMANTIC"
+    },
+    {
+      "edge_1": {
+        "source": "афлатоксин В1",
+        "target": "железо",
+        "type": "causes",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "железо",
+        "target": "афлатоксин В1",
+        "type": "inhibits",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "SEMANTIC"
+    },
+    {
+      "edge_1": {
+        "source": "глюкокортикоиды",
+        "target": "глицерин",
+        "type": "causes",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "глицерин",
+        "target": "глюкокортикоиды",
+        "type": "synthesizes",
+        "weight": 0.7,
+        "origin": "M1_EXTRACTED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "НАДН",
+        "target": "АТФ",
+        "type": "activates",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "АТФ",
+        "target": "НАДН",
+        "type": "produces",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "тромбин",
+        "target": "фибриноген",
+        "type": "activates",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "фибриноген",
+        "target": "тромбин",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "биотин",
+        "target": "глюконеогенез",
+        "type": "activates",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "глюконеогенез",
+        "target": "биотин",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "биотин",
+        "target": "пируват",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "пируват",
+        "target": "биотин",
+        "type": "activates",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "глюконеогенез",
+        "target": "ферменты глюконеогенеза",
+        "type": "produces",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "ферменты глюконеогенеза",
+        "target": "глюконеогенез",
+        "type": "activates",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "глюкозо-6-фосфатдегидрогеназа",
+        "target": "пентозофосфатный цикл",
+        "type": "part_of",
+        "weight": 0.4,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "пентозофосфатный цикл",
+        "target": "глюкозо-6-фосфатдегидрогеназа",
+        "type": "causes",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "conflict_level": "WARNING"
+    }
+  ],
+  "all_contradictions": [
+    {
+      "edge_1": {
+        "source": "гликоген",
+        "target": "гликогенсинтаза",
+        "type": "part_of",
+        "weight": 0.4,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "гликогенсинтаза",
+        "target": "гликоген",
+        "type": "synthesizes",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "инсулин",
+        "target": "глюкоза",
+        "type": "activates",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "глюкоза",
+        "target": "инсулин",
+        "type": "inhibits",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "НАДН",
+        "target": "АТФ",
+        "type": "activates",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "АТФ",
+        "target": "НАДН",
+        "type": "produces",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "глюкозо-6-фосфатдегидрогеназа",
+        "target": "пентозофосфатный цикл",
+        "type": "part_of",
+        "weight": 0.4,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "пентозофосфатный цикл",
+        "target": "глюкозо-6-фосфатдегидрогеназа",
+        "type": "causes",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "пальмитиновая кислота",
+        "target": "ацетил-КоА",
+        "type": "synthesizes",
+        "weight": 0.7,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "ацетил-КоА",
+        "target": "пальмитиновая кислота",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "пальмитиновая кислота",
+        "target": "ацетил-КоА",
+        "type": "produces",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "ацетил-КоА",
+        "target": "пальмитиновая кислота",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "дезаминирование",
+        "target": "аминокислоты",
+        "type": "part_of",
+        "weight": 0.4,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "аминокислоты",
+        "target": "дезаминирование",
+        "type": "substrate_for",
+        "weight": 0.56,
+        "origin": "M3_AI_REFINED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "глутамин",
+        "target": "аммиак",
+        "type": "part_of",
+        "weight": 0.4,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "аммиак",
+        "target": "глутамин",
+        "type": "synthesizes",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "тирозин",
+        "target": "гомогентизиновая кислота",
+        "type": "causes",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "гомогентизиновая кислота",
+        "target": "тирозин",
+        "type": "part_of",
+        "weight": 0.32,
+        "origin": "M3_AI_REFINED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "глюкокортикоиды",
+        "target": "глицерин",
+        "type": "causes",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "глицерин",
+        "target": "глюкокортикоиды",
+        "type": "synthesizes",
+        "weight": 0.7,
+        "origin": "M1_EXTRACTED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "тромбин",
+        "target": "фибриноген",
+        "type": "activates",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "фибриноген",
+        "target": "тромбин",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "тромбин",
+        "target": "фибриноген",
+        "type": "catalyzes",
+        "weight": 0.64,
+        "origin": "M3_AI_REFINED"
+      },
+      "edge_2": {
+        "source": "фибриноген",
+        "target": "тромбин",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "лизин",
+        "target": "аминокислоты",
+        "type": "causes",
+        "weight": 1.0,
+        "origin": "M1_EXTRACTED"
+      },
+      "edge_2": {
+        "source": "аминокислоты",
+        "target": "лизин",
+        "type": "inhibits",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "SEMANTIC"
+    },
+    {
+      "edge_1": {
+        "source": "жирорастворимые витамины",
+        "target": "витамины",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "витамины",
+        "target": "жирорастворимые витамины",
+        "type": "marker_of",
+        "weight": 0.54,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "афлатоксин В1",
+        "target": "железо",
+        "type": "causes",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "железо",
+        "target": "афлатоксин В1",
+        "type": "inhibits",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "SEMANTIC"
+    },
+    {
+      "edge_1": {
+        "source": "пальмитат",
+        "target": "пальмитиновая кислота",
+        "type": "marker_of",
+        "weight": 0.54,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "пальмитиновая кислота",
+        "target": "пальмитат",
+        "type": "part_of",
+        "weight": 0.24,
+        "origin": "M3_DETERMINISTIC_COMPLEX"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "биотин",
+        "target": "глюконеогенез",
+        "type": "activates",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "глюконеогенез",
+        "target": "биотин",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "биотин",
+        "target": "глюконеогенез",
+        "type": "part_of",
+        "weight": 0.32,
+        "origin": "M3_AI_REFINED"
+      },
+      "edge_2": {
+        "source": "глюконеогенез",
+        "target": "биотин",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "биотин",
+        "target": "пируват",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "пируват",
+        "target": "биотин",
+        "type": "activates",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "глюконеогенез",
+        "target": "ферменты глюконеогенеза",
+        "type": "produces",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "ферменты глюконеогенеза",
+        "target": "глюконеогенез",
+        "type": "activates",
+        "weight": 0.9,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "глюконеогенез",
+        "target": "ферменты глюконеогенеза",
+        "type": "produces",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "ферменты глюконеогенеза",
+        "target": "глюконеогенез",
+        "type": "catalyzes",
+        "weight": 0.64,
+        "origin": "M3_AI_REFINED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "глицерин",
+        "target": "глюкоза",
+        "type": "substrate_for",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "глюкоза",
+        "target": "глицерин",
+        "type": "synthesizes",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    },
+    {
+      "edge_1": {
+        "source": "АТФ",
+        "target": "гликолиз",
+        "type": "produces",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "edge_2": {
+        "source": "гликолиз",
+        "target": "АТФ",
+        "type": "synthesizes",
+        "weight": 0.63,
+        "origin": "M3_LLM_EVIDENCE_PROVED"
+      },
+      "conflict_level": "WARNING"
+    }
+  ]
+}

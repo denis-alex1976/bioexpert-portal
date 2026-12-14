@@ -1,0 +1,115 @@
+{
+  "version": "3.1",
+  "description": "Расширенная матрица калибровки M3 (6 сценариев)",
+  "scenarios": [
+    {
+      "id": "BENCH-M3-001",
+      "gap_id": "GAP-02",
+      "description": "Положительный: аммиак → мочевина (substrate_for)",
+      "input_mock_batch": [
+        {
+          "pair_index": 0,
+          "entity_A": "аммиак",
+          "entity_B": "мочевина",
+          "quotes_context": [
+            "Аммиак токсичен.",
+            "В печени аммиак превращается в мочевину в орнитиновом цикле."
+          ]
+        }
+      ],
+      "expected_edges": [
+        {"source": "аммиак", "target": "мочевина", "relationship_type": "substrate_for"}
+      ]
+    },
+    {
+      "id": "BENCH-M3-002",
+      "gap_id": "GAP-01",
+      "description": "Отрицательный: альбумин ↔ изоферменты (нет связи)",
+      "input_mock_batch": [
+        {
+          "pair_index": 0,
+          "entity_A": "альбумин",
+          "entity_B": "изоферменты",
+          "quotes_context": [
+            "Альбумин синтезируется в печени.",
+            "Изоферменты — разные формы ферментов."
+          ]
+        }
+      ],
+      "expected_edges": []
+    },
+    {
+      "id": "BENCH-M3-003",
+      "gap_id": "GAP-09",
+      "description": "Положительный: гликоген → глюкоза (produces или substrate_for)",
+      "input_mock_batch": [
+        {
+          "pair_index": 0,
+          "entity_A": "гликоген",
+          "entity_B": "глюкоза",
+          "quotes_context": [
+            "Гликогенфосфорилаза отщепляет глюкозу от гликогена."
+          ]
+        }
+      ],
+      "expected_edges": [
+        {"source": "гликоген", "target": "глюкоза", "relationship_type": "produces"},
+        {"source": "гликоген", "target": "глюкоза", "relationship_type": "substrate_for"}
+      ],
+      "validation_rule": "any_match"
+    },
+    {
+      "id": "BENCH-M3-004",
+      "gap_id": "GAP-08",
+      "description": "Положительный: инсулин → глюконеогенез (inhibits)",
+      "input_mock_batch": [
+        {
+          "pair_index": 0,
+          "entity_A": "инсулин",
+          "entity_B": "глюконеогенез",
+          "quotes_context": [
+            "Инсулин тормозит глюконеогенез в печени."
+          ]
+        }
+      ],
+      "expected_edges": [
+        {"source": "инсулин", "target": "глюконеогенез", "relationship_type": "inhibits"}
+      ]
+    },
+    {
+      "id": "BENCH-M3-005",
+      "gap_id": "GAP-11",
+      "description": "Положительный: ферритин → дефицит железа (marker_of)",
+      "input_mock_batch": [
+        {
+          "pair_index": 0,
+          "entity_A": "ферритин",
+          "entity_B": "дефицит железа",
+          "quotes_context": [
+            "Низкий ферритин — маркер дефицита железа."
+          ]
+        }
+      ],
+      "expected_edges": [
+        {"source": "ферритин", "target": "дефицит железа", "relationship_type": "marker_of"}
+      ]
+    },
+    {
+      "id": "BENCH-M3-006",
+      "gap_id": "GAP-18",
+      "description": "Отрицательный: разные органы без связи",
+      "input_mock_batch": [
+        {
+          "pair_index": 0,
+          "entity_A": "лейцин",
+          "entity_B": "гликоген",
+          "quotes_context": [
+            "Лейцин стимулирует синтез белка в мышцах.",
+            "Гликоген запасается в печени."
+          ]
+        }
+      ],
+      "expected_edges": []
+    }
+  ]
+}

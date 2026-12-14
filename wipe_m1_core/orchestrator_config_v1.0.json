@@ -1,0 +1,21 @@
+{
+  "pipeline_name": "Bioinformatics Knowledge Extraction Graph",
+  "version": "1.0",
+  "concurrency": {
+    "max_workers": 8
+  },
+  "paths": {
+    "gaps_config": "gaps_config.json",
+    "few_shots": "few_shots.json",
+    "prompt_m1": "prompt_MODULE_M1_CLASSIFY_v5.0.txt",
+    "relative_input_dir": "../../../PARSER.WIPE/output",
+    "relative_output_dir": "../../LIVER"
+  },
+  "llm_config": {
+    "api_base": "https://api.deepseek.com",
+    "model_name": "deepseek-chat",
+    "temperature": 0.0,
+    "max_tokens": 4000,
+    "timeout_seconds": 45
+  }
+}

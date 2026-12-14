@@ -1,0 +1,851 @@
+{
+  "module": "M5",
+  "version": "1.0",
+  "timestamp": "2026-08-23T23:32:48.663603",
+  "summary": {
+    "total_active_gaps": 20,
+    "closed_gaps": 0,
+    "open_gaps": 20,
+    "closed_gap_ids": [],
+    "open_gap_ids": [
+      "GAP-01",
+      "GAP-02",
+      "GAP-03",
+      "GAP-04",
+      "GAP-05",
+      "GAP-06",
+      "GAP-07",
+      "GAP-08",
+      "GAP-09",
+      "GAP-10",
+      "GAP-11",
+      "GAP-12",
+      "GAP-13",
+      "GAP-14",
+      "GAP-15",
+      "GAP-16",
+      "GAP-17",
+      "GAP-18",
+      "GAP-19",
+      "GAP-20"
+    ]
+  },
+  "gaps": [
+    {
+      "gap_id": "GAP-18",
+      "name": "Метаболизм аминокислот",
+      "priority": "MEDIUM",
+      "threshold": 0.7,
+      "coverage": 0.54,
+      "relevant_edges_count": 510,
+      "found_markers_count": 60,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "витамины",
+          "target": "провитамины",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "ТПФ",
+          "target": "гиповитаминоз",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "пиридоксальфосфат",
+          "target": "декарбоксилазы",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "пиридоксальфосфат",
+          "target": "гем",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "пиридоксальфосфат",
+          "target": "триптофан",
+          "type": "part_of",
+          "weight": 0.4
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-01",
+      "name": "Синтез белков плазмы",
+      "priority": "HIGH",
+      "threshold": 0.6,
+      "coverage": 0.48,
+      "relevant_edges_count": 197,
+      "found_markers_count": 14,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "незаменимые аминокислоты",
+          "target": "азотистый баланс",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "аммиак",
+          "target": "аминокислоты",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "пул аминокислот",
+          "target": "протеолиз",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "пул аминокислот",
+          "target": "синтез de novo",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "пул аминокислот",
+          "target": "свободные аминокислоты",
+          "type": "synthesizes",
+          "weight": 0.7
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-19",
+      "name": "Метаболизм углеводов (общий)",
+      "priority": "MEDIUM",
+      "threshold": 0.7,
+      "coverage": 0.47,
+      "relevant_edges_count": 506,
+      "found_markers_count": 51,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "ТПФ",
+          "target": "гиповитаминоз",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "гиповитаминоз",
+          "target": "авитаминоз",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "цикл трикарбоновых кислот",
+          "target": "соотношение НАДН/НАД+",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "ацетил-КоА",
+          "target": "восстановительные эквиваленты",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "восстановительные эквиваленты",
+          "target": "АТФ",
+          "type": "causes",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-02",
+      "name": "Детоксикация аммиака (цикл мочевины)",
+      "priority": "CRITICAL",
+      "threshold": 0.5,
+      "coverage": 0.45,
+      "relevant_edges_count": 216,
+      "found_markers_count": 15,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "ЦТК",
+          "target": "окислительное фосфорилирование",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "ЦТК",
+          "target": "субстратное фосфорилирование",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "ЦТК",
+          "target": "ацетилКоА",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "глюкозо-6-фосфатаза",
+          "target": "гликоген печени",
+          "type": "activates",
+          "weight": 1.0
+        },
+        {
+          "source": "печень",
+          "target": "фосфолипиды",
+          "type": "causes",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-06",
+      "name": "Депонирование витаминов",
+      "priority": "MEDIUM",
+      "threshold": 0.7,
+      "coverage": 0.45,
+      "relevant_edges_count": 239,
+      "found_markers_count": 30,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "метил-В12",
+          "target": "ДА-В12",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "метотрексат",
+          "target": "ТГФК",
+          "type": "inhibits",
+          "weight": 1.0
+        },
+        {
+          "source": "глюкозо-6-фосфатаза",
+          "target": "гликоген печени",
+          "type": "activates",
+          "weight": 1.0
+        },
+        {
+          "source": "биотин",
+          "target": "синтаза жирных кислот",
+          "type": "activates",
+          "weight": 1.0
+        },
+        {
+          "source": "печень",
+          "target": "фосфолипиды",
+          "type": "causes",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-17",
+      "name": "Синтез факторов свёртывания",
+      "priority": "HIGH",
+      "threshold": 0.6,
+      "coverage": 0.4,
+      "relevant_edges_count": 137,
+      "found_markers_count": 17,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "цитрат",
+          "target": "ацетил-КоА-карбоксилаза",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "печень",
+          "target": "фосфолипиды",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "нейтральные жиры",
+          "target": "синтез фосфолипидов",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "S-аденозилметионин",
+          "target": "синтез фосфолипидов",
+          "type": "activates",
+          "weight": 1.0
+        },
+        {
+          "source": "аммиак",
+          "target": "аминокислоты",
+          "type": "synthesizes",
+          "weight": 0.7
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-11",
+      "name": "Метаболизм железа",
+      "priority": "MEDIUM",
+      "threshold": 0.7,
+      "coverage": 0.39,
+      "relevant_edges_count": 97,
+      "found_markers_count": 11,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "ЦТК",
+          "target": "окислительное фосфорилирование",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "ЦТК",
+          "target": "субстратное фосфорилирование",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "НАДФН",
+          "target": "фосфорибозы",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "биотин",
+          "target": "синтаза жирных кислот",
+          "type": "activates",
+          "weight": 1.0
+        },
+        {
+          "source": "синтез жиров",
+          "target": "жирные кислоты",
+          "type": "activates",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-05",
+      "name": "Липидный обмен",
+      "priority": "MEDIUM",
+      "threshold": 0.7,
+      "coverage": 0.37,
+      "relevant_edges_count": 291,
+      "found_markers_count": 22,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "цикл трикарбоновых кислот",
+          "target": "соотношение НАДН/НАД+",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "ацетил-КоА",
+          "target": "восстановительные эквиваленты",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "восстановительные эквиваленты",
+          "target": "АТФ",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "ЦТК",
+          "target": "окислительное фосфорилирование",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "ЦТК",
+          "target": "субстратное фосфорилирование",
+          "type": "part_of",
+          "weight": 0.4
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-12",
+      "name": "Детоксикация ксенобиотиков (P450)",
+      "priority": "HIGH",
+      "threshold": 0.6,
+      "coverage": 0.37,
+      "relevant_edges_count": 500,
+      "found_markers_count": 57,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "витамины",
+          "target": "провитамины",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "ТПФ",
+          "target": "гиповитаминоз",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "метотрексат",
+          "target": "ТГФК",
+          "type": "inhibits",
+          "weight": 1.0
+        },
+        {
+          "source": "авитаминоз",
+          "target": "флавоноиды",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "гиповитаминоз",
+          "target": "авитаминоз",
+          "type": "causes",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-09",
+      "name": "Метаболизм гликогена",
+      "priority": "MEDIUM",
+      "threshold": 0.7,
+      "coverage": 0.32,
+      "relevant_edges_count": 179,
+      "found_markers_count": 12,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "восстановительные эквиваленты",
+          "target": "АТФ",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "гликоген",
+          "target": "гликогенсинтаза",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "гликогенсинтаза",
+          "target": "УДФ-глюкоза",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "УДФ-глюкоза",
+          "target": "1,4→1,6-трансгликозидаза",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "глюкозо-6-фосфатаза",
+          "target": "гликоген печени",
+          "type": "activates",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-10",
+      "name": "Кетогенез",
+      "priority": "MEDIUM",
+      "threshold": 0.7,
+      "coverage": 0.32,
+      "relevant_edges_count": 16,
+      "found_markers_count": 6,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "кетоновые тела",
+          "target": "ОМГ-SКоА-лиаза",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "глюконеогенез",
+          "target": "кетоацидоз",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "липиды",
+          "target": "кетоновые тела",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "жирные кислоты",
+          "target": "кетоновые тела",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "кетоновые тела",
+          "target": "ожиревшая печень",
+          "type": "causes",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-14",
+      "name": "Метаболизм пуринов (мочевая кислота)",
+      "priority": "HIGH",
+      "threshold": 0.6,
+      "coverage": 0.32,
+      "relevant_edges_count": 43,
+      "found_markers_count": 11,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "аспартат",
+          "target": "фумарат",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "аспартат",
+          "target": "мочевина",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "глицин",
+          "target": "аспартат",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "глицин",
+          "target": "фолиевая кислота",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "аденин и гуанин",
+          "target": "пуриновые основания",
+          "type": "part_of",
+          "weight": 0.4
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-08",
+      "name": "Эндокринная функция",
+      "priority": "MEDIUM",
+      "threshold": 0.7,
+      "coverage": 0.31,
+      "relevant_edges_count": 445,
+      "found_markers_count": 47,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "супероксиданион",
+          "target": "пероксинитрит",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "гликогенсинтаза",
+          "target": "УДФ-глюкоза",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "УДФ-глюкоза",
+          "target": "1,4→1,6-трансгликозидаза",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "глюкозо-6-фосфатаза",
+          "target": "гликоген печени",
+          "type": "activates",
+          "weight": 1.0
+        },
+        {
+          "source": "инсулин",
+          "target": "глюкоза",
+          "type": "activates",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-03",
+      "name": "Глюконеогенез",
+      "priority": "CRITICAL",
+      "threshold": 0.5,
+      "coverage": 0.3,
+      "relevant_edges_count": 183,
+      "found_markers_count": 14,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "глюкозо-6-фосфатаза",
+          "target": "гликоген печени",
+          "type": "activates",
+          "weight": 1.0
+        },
+        {
+          "source": "глюкоза",
+          "target": "3-фосфоглицериновый альдегид",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "пируват",
+          "target": "глюкоза",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "пируват",
+          "target": "гликоген",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "незаменимые аминокислоты",
+          "target": "азотистый баланс",
+          "type": "part_of",
+          "weight": 0.4
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-16",
+      "name": "Регенерация печени",
+      "priority": "HIGH",
+      "threshold": 0.6,
+      "coverage": 0.25,
+      "relevant_edges_count": 190,
+      "found_markers_count": 10,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "глюкозо-6-фосфатаза",
+          "target": "гликоген печени",
+          "type": "activates",
+          "weight": 1.0
+        },
+        {
+          "source": "печень",
+          "target": "фосфолипиды",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "заболевания печени",
+          "target": "биосинтез мочевины",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "свертывающая система крови",
+          "target": "фибриноген",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "печень",
+          "target": "гепатоциты",
+          "type": "part_of",
+          "weight": 0.4
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-13",
+      "name": "Метаболизм билирубина",
+      "priority": "HIGH",
+      "threshold": 0.6,
+      "coverage": 0.24,
+      "relevant_edges_count": 61,
+      "found_markers_count": 6,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "пиридоксальфосфат",
+          "target": "гем",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "талассемия",
+          "target": "HbА2",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "гемоглобин",
+          "target": "гем",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "гем",
+          "target": "железо",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "изоцитратдегидрогеназа",
+          "target": "α-кетоглутаратдегидрогеназный комплекс",
+          "type": "synthesizes",
+          "weight": 0.7
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-07",
+      "name": "Иммунитет и воспаление",
+      "priority": "MEDIUM",
+      "threshold": 0.7,
+      "coverage": 0.2,
+      "relevant_edges_count": 202,
+      "found_markers_count": 12,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "витамины",
+          "target": "провитамины",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "ТПФ",
+          "target": "гиповитаминоз",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "авитаминоз",
+          "target": "флавоноиды",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "гиповитаминоз",
+          "target": "авитаминоз",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "незаменимые аминокислоты",
+          "target": "азотистый баланс",
+          "type": "part_of",
+          "weight": 0.4
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-15",
+      "name": "Конъюгация (глютатион, УДФ-глюкуронат)",
+      "priority": "HIGH",
+      "threshold": 0.6,
+      "coverage": 0.19,
+      "relevant_edges_count": 25,
+      "found_markers_count": 5,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "глютатионпероксидаза",
+          "target": "селен",
+          "type": "part_of",
+          "weight": 0.4
+        },
+        {
+          "source": "глютатионпероксидаза",
+          "target": "дефицит селена",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "глютатион-пероксидаза",
+          "target": "некроз печени",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "госсипол",
+          "target": "сернокислое железо",
+          "type": "inhibits",
+          "weight": 1.0
+        },
+        {
+          "source": "глютатион",
+          "target": "фавизм",
+          "type": "causes",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-04",
+      "name": "Желчеобразование",
+      "priority": "HIGH",
+      "threshold": 0.6,
+      "coverage": 0.09,
+      "relevant_edges_count": 5,
+      "found_markers_count": 2,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "холестерин",
+          "target": "желчные кислоты",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "липиды",
+          "target": "желчные кислоты",
+          "type": "synthesizes",
+          "weight": 0.7
+        },
+        {
+          "source": "желчные кислоты",
+          "target": "энтерокиназа",
+          "type": "activates",
+          "weight": 1.0
+        },
+        {
+          "source": "поражение печени",
+          "target": "желчь и филлоеритрин",
+          "type": "causes",
+          "weight": 1.0
+        },
+        {
+          "source": "холестерин",
+          "target": "желчные соли",
+          "type": "synthesizes",
+          "weight": 0.63
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-20",
+      "name": "Метаболизм ксенобиотиков (фаза II)",
+      "priority": "MEDIUM",
+      "threshold": 0.7,
+      "coverage": 0.04,
+      "relevant_edges_count": 1,
+      "found_markers_count": 1,
+      "status": "OPEN",
+      "top_edges": [
+        {
+          "source": "моноаминооксидаза",
+          "target": "обезвреживание",
+          "type": "causes",
+          "weight": 0.9
+        }
+      ]
+    }
+  ]
+}

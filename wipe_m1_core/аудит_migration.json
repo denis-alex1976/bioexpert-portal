@@ -1,0 +1,13 @@
+{
+  "summary": {
+    "total_entities": 1016,
+    "valid_levels": 1007,
+    "fixed_levels": 9,
+    "ru_synonyms": 523,
+    "en_synonyms": 1179,
+    "mixed_synonyms": 36,
+    "entities_with_canonical_ru": 1016,
+    "entities_with_canonical_en": 998,
+    "elapsed_time_sec": 5.12
+  }
+}

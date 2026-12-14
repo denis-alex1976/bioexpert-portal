@@ -1,0 +1,16 @@
+{
+  "summary": {
+    "mode": "DRY_RUN",
+    "to_archive": 0,
+    "to_deprecate": 0,
+    "kept_due_to_edges": 6,
+    "skipped_fresh": 1012,
+    "skipped_used": 0,
+    "days_threshold": 30,
+    "min_usage": 0,
+    "elapsed_time_sec": 0.97
+  },
+  "to_archive_list": [],
+  "to_deprecate_list": [],
+  "timestamp": "2026-09-12T12:00:02.576713"
+}

@@ -1,0 +1,390 @@
+{
+  "version": "1.3_PROD",
+  "last_updated": "2026-08-30",
+  "core_predicates": {
+    "causes": {
+      "weight": 1.0,
+      "usage_count": 89,
+      "quarantine": false,
+      "scientific_reason": "Причинно-следственная связь",
+      "synonyms": [
+        "вызывает",
+        "приводит к",
+        "causes",
+        "leads to"
+      ],
+      "examples": [],
+      "confidence": 1.0,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": "2026-09-13T11:17:45.099134",
+      "total_uses": 89,
+      "success_rate": 0.0,
+      "context": [
+        "M3",
+        "M5"
+      ],
+      "approved": true,
+      "category": "biological",
+      "tags": [
+        "регуляция",
+        "патология"
+      ],
+      "related_to": [
+        "inhibits",
+        "activates"
+      ],
+      "inverse": null
+    },
+    "inhibits": {
+      "weight": 1.0,
+      "usage_count": 120,
+      "quarantine": false,
+      "scientific_reason": "Ингибирование фермента или процесса",
+      "synonyms": [
+        "ингибирует",
+        "подавляет",
+        "inhibits",
+        "suppresses"
+      ],
+      "examples": [],
+      "confidence": 1.0,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": "2026-09-13T11:17:45.831048",
+      "total_uses": 120,
+      "success_rate": 0.0,
+      "context": [
+        "M3",
+        "M5"
+      ],
+      "approved": true,
+      "category": "biological",
+      "tags": [
+        "регуляция"
+      ],
+      "related_to": [
+        "causes",
+        "activates"
+      ],
+      "inverse": "activated_by"
+    },
+    "activates": {
+      "weight": 1.0,
+      "usage_count": 210,
+      "quarantine": false,
+      "scientific_reason": "Активация фермента или процесса",
+      "synonyms": [
+        "активирует",
+        "стимулирует",
+        "activates",
+        "stimulates"
+      ],
+      "examples": [],
+      "confidence": 1.0,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": "2026-09-13T11:17:45.866917",
+      "total_uses": 210,
+      "success_rate": 0.0,
+      "context": [
+        "M3",
+        "M5"
+      ],
+      "approved": true,
+      "category": "biological",
+      "tags": [
+        "регуляция"
+      ],
+      "related_to": [
+        "causes",
+        "inhibits"
+      ],
+      "inverse": "inhibited_by"
+    },
+    "transports": {
+      "weight": 0.8,
+      "usage_count": 18,
+      "quarantine": false,
+      "scientific_reason": "Транспорт веществ",
+      "synonyms": [
+        "транспортирует",
+        "переносит",
+        "transports",
+        "carries"
+      ],
+      "examples": [],
+      "confidence": 0.8,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": "2026-09-13T11:17:42.076144",
+      "total_uses": 18,
+      "success_rate": 0.0,
+      "context": [
+        "M3"
+      ],
+      "approved": true,
+      "category": "biological",
+      "tags": [
+        "транспорт"
+      ],
+      "related_to": [
+        "binds"
+      ],
+      "inverse": "transported_by"
+    },
+    "produces": {
+      "weight": 0.7,
+      "usage_count": 134,
+      "quarantine": false,
+      "scientific_reason": "Продукция метаболита",
+      "synonyms": [
+        "производит",
+        "образует",
+        "produces",
+        "forms"
+      ],
+      "examples": [],
+      "confidence": 0.7,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": "2026-09-13T11:17:45.578460",
+      "total_uses": 134,
+      "success_rate": 0.0,
+      "context": [
+        "M3",
+        "M5"
+      ],
+      "approved": true,
+      "category": "biological",
+      "tags": [
+        "метаболизм"
+      ],
+      "related_to": [
+        "synthesizes",
+        "catalyzes"
+      ],
+      "inverse": "produced_by"
+    },
+    "synthesizes": {
+      "weight": 0.7,
+      "usage_count": 156,
+      "quarantine": false,
+      "scientific_reason": "Синтез молекулы",
+      "synonyms": [
+        "синтезирует",
+        "вырабатывает",
+        "synthesizes",
+        "generates"
+      ],
+      "examples": [],
+      "confidence": 0.7,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": "2026-09-13T11:17:43.821469",
+      "total_uses": 156,
+      "success_rate": 0.0,
+      "context": [
+        "M3",
+        "M5"
+      ],
+      "approved": true,
+      "category": "biological",
+      "tags": [
+        "метаболизм"
+      ],
+      "related_to": [
+        "produces",
+        "catalyzes"
+      ],
+      "inverse": "synthesized_by"
+    },
+    "substrate_for": {
+      "weight": 0.7,
+      "usage_count": 354,
+      "quarantine": false,
+      "scientific_reason": "Метаболическое превращение",
+      "synonyms": [
+        "субстрат для",
+        "превращается в",
+        "substrate for",
+        "converted to"
+      ],
+      "examples": [],
+      "confidence": 0.7,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": "2026-09-13T11:17:45.063630",
+      "total_uses": 354,
+      "success_rate": 0.0,
+      "context": [
+        "M3",
+        "M5"
+      ],
+      "approved": true,
+      "category": "chemical",
+      "tags": [
+        "метаболизм"
+      ],
+      "related_to": [
+        "produces",
+        "catalyzes"
+      ],
+      "inverse": "product_of"
+    },
+    "marker_of": {
+      "weight": 0.6,
+      "usage_count": 56,
+      "quarantine": false,
+      "scientific_reason": "Клинический маркер",
+      "synonyms": [
+        "маркер",
+        "показатель",
+        "marker of",
+        "indicates"
+      ],
+      "examples": [],
+      "confidence": 0.6,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": "2026-09-13T11:17:45.645131",
+      "total_uses": 56,
+      "success_rate": 0.0,
+      "context": [
+        "M1",
+        "M5"
+      ],
+      "approved": true,
+      "category": "clinical",
+      "tags": [
+        "диагностика"
+      ],
+      "related_to": [
+        "causes"
+      ],
+      "inverse": "marked_by"
+    },
+    "part_of": {
+      "weight": 0.4,
+      "usage_count": 2154,
+      "quarantine": false,
+      "scientific_reason": "Структурная часть",
+      "synonyms": [
+        "является частью",
+        "входит в состав",
+        "part of",
+        "component of"
+      ],
+      "examples": [],
+      "confidence": 0.4,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": "2026-09-13T11:17:35.804334",
+      "total_uses": 2154,
+      "success_rate": 0.0,
+      "context": [
+        "M3"
+      ],
+      "approved": true,
+      "category": "structural",
+      "tags": [
+        "структура"
+      ],
+      "related_to": [
+        "contains"
+      ],
+      "inverse": "contains"
+    }
+  },
+  "extended_predicates": {
+    "catalyzes": {
+      "weight": 0.8,
+      "usage_count": 0,
+      "quarantine": false,
+      "scientific_reason": "Катализ реакции",
+      "synonyms": [
+        "катализирует",
+        "catalyzes"
+      ],
+      "examples": [],
+      "confidence": 0.8,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": null,
+      "total_uses": 0,
+      "success_rate": 0.0,
+      "context": [
+        "M3"
+      ],
+      "approved": true,
+      "category": "chemical",
+      "tags": [
+        "ферменты"
+      ],
+      "related_to": [
+        "produces",
+        "substrate_for"
+      ],
+      "inverse": "catalyzed_by"
+    },
+    "binds": {
+      "weight": 0.7,
+      "usage_count": 2,
+      "quarantine": false,
+      "scientific_reason": "Связывание молекул",
+      "synonyms": [
+        "связывается",
+        "binds"
+      ],
+      "examples": [],
+      "confidence": 0.7,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": "2026-09-05T15:36:06.542652",
+      "total_uses": 2,
+      "success_rate": 0.0,
+      "context": [
+        "M3"
+      ],
+      "approved": true,
+      "category": "chemical",
+      "tags": [
+        "взаимодействие"
+      ],
+      "related_to": [
+        "transports"
+      ],
+      "inverse": "bound_by"
+    },
+    "contains": {
+      "weight": 0.3,
+      "usage_count": 4,
+      "quarantine": false,
+      "scientific_reason": "Содержание компонента",
+      "synonyms": [
+        "содержит",
+        "contains"
+      ],
+      "examples": [],
+      "confidence": 0.3,
+      "source": "ontology",
+      "first_seen": "2026-08-30",
+      "last_used": "2026-09-06T15:41:42.838477",
+      "total_uses": 4,
+      "success_rate": 0.0,
+      "context": [
+        "M3"
+      ],
+      "approved": true,
+      "category": "structural",
+      "tags": [
+        "структура"
+      ],
+      "related_to": [
+        "part_of"
+      ],
+      "inverse": "part_of"
+    }
+  },
+  "auto_discovered": {}
+}

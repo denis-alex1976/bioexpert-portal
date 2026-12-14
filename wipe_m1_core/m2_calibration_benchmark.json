@@ -1,0 +1,111 @@
+{
+  "version": "2.1",
+  "module": "M2",
+  "description": "Калибровка синтеза микрофайлов (Fact Fusion)",
+  "scenarios": [
+    {
+      "id": "BENCH-M2-001",
+      "gap_id": "GAP-01",
+      "entity_subject": "Альбумин",
+      "system_level": "молекулярный",
+      "input_mock_facts": [
+        {
+          "quote": "Альбумин синтезируется в печени",
+          "organ": "печень",
+          "confidence": 0.95,
+          "pathological": false
+        },
+        {
+          "quote": "Альбумин переносит желчные кислоты, лекарственные вещества",
+          "organ": "печень",
+          "confidence": 0.9,
+          "pathological": false
+        },
+        {
+          "quote": "При патологии печени падение альбумина вызывает отёки",
+          "organ": "печень",
+          "confidence": 0.95,
+          "pathological": true
+        }
+      ],
+      "expected_card_checks": {
+        "1_what_is_it": "альбумин",
+        "2_where_located": "печень",
+        "4_why_important": "перенос",
+        "6_consequences": "отёк",
+        "fused_confidence_range": [0.9, 0.95],
+        "pathological_focus": true,
+        "evidence_count": 3
+      }
+    },
+    {
+      "id": "BENCH-M2-002",
+      "gap_id": "GAP-02",
+      "entity_subject": "Аммиак",
+      "system_level": "молекулярный",
+      "input_mock_facts": [
+        {
+          "quote": "Аммиак токсичен для нервной системы",
+          "organ": "нет",
+          "confidence": 0.9,
+          "pathological": true
+        },
+        {
+          "quote": "Аммиак превращается в мочевину в печени",
+          "organ": "печень",
+          "confidence": 0.95,
+          "pathological": false
+        },
+        {
+          "quote": "Цикл мочевины обезвреживает аммиак",
+          "organ": "печень",
+          "confidence": 0.9,
+          "pathological": false
+        }
+      ],
+      "expected_card_checks": {
+        "1_what_is_it": "аммиак",
+        "3_how_it_works": "мочевин",
+        "4_why_important": "обезвреж",
+        "6_consequences": "токсич",
+        "fused_confidence_range": [0.9, 0.95],
+        "pathological_focus": true,
+        "evidence_count": 3
+      }
+    },
+    {
+      "id": "BENCH-M2-003",
+      "gap_id": "GAP-09",
+      "entity_subject": "Гликоген",
+      "system_level": "органный",
+      "input_mock_facts": [
+        {
+          "quote": "Гликоген — депо глюкозы в печени",
+          "organ": "печень",
+          "confidence": 0.95,
+          "pathological": false
+        },
+        {
+          "quote": "Гликогенфосфорилаза расщепляет гликоген",
+          "organ": "печень",
+          "confidence": 0.9,
+          "pathological": false
+        },
+        {
+          "quote": "Адреналин активирует распад гликогена",
+          "organ": "печень",
+          "confidence": 0.9,
+          "pathological": false
+        }
+      ],
+      "expected_card_checks": {
+        "1_what_is_it": "депо",
+        "3_how_it_works": "фосфорилаз",
+        "5_causes_and_triggers": "адреналин",
+        "fused_confidence_range": [0.9, 0.95],
+        "pathological_focus": false,
+        "evidence_count": 3
+      }
+    }
+  ]
+}

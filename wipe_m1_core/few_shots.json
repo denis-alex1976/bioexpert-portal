@@ -1,0 +1,156 @@
+{
+  "version": "1.0",
+  "created": "2026-08-21",
+  "description": "Few-shot примеры для M1 — извлечение фактов о печени (7 примеров, 6 GAP)",
+  "total_examples": 7,
+  "gaps_covered": ["GAP-01", "GAP-02", "GAP-03", "GAP-05", "GAP-06", "GAP-13"],
+  "examples": [
+    {
+      "id": "example_001",
+      "gap": "GAP-05",
+      "source": "ЭТАЛОН_Bovine_Fatty_Liver_20260817",
+      "input_chunk": "Hepatic function can be severely impaired by fatty infiltration of the liver. One of many results of this impairment of liver function is a drop in serum albumin levels.",
+      "output": {
+        "facts": [
+          {
+            "organ": "печень",
+            "quote": "Hepatic function can be severely impaired by fatty infiltration of the liver",
+            "subject": "печень",
+            "gap": "GAP-05",
+            "level": "органный",
+            "confidence": 0.95,
+            "species": "КРС",
+            "pathological": true,
+            "context": "Bovine fatty liver syndrome"
+          }
+        ]
+      }
+    },
+    {
+      "id": "example_002",
+      "gap": "GAP-01",
+      "source": "ЭТАЛОН_Bovine_Fatty_Liver_20260817",
+      "input_chunk": "Hepatic function can be severely impaired by fatty infiltration of the liver. One of many results of this impairment of liver function is a drop in serum albumin levels.",
+      "output": {
+        "facts": [
+          {
+            "organ": "печень",
+            "quote": "One of many results of this impairment of liver function is a drop in serum albumin levels",
+            "subject": "альбумин",
+            "gap": "GAP-01",
+            "level": "органный",
+            "confidence": 0.95,
+            "species": "КРС",
+            "pathological": true,
+            "context": "Fatty liver syndrome"
+          }
+        ]
+      }
+    },
+    {
+      "id": "example_003",
+      "gap": "GAP-06",
+      "source": "ЭТАЛОН_Bovine_Fatty_Liver_20260817",
+      "input_chunk": "Vitamin K is important in the management of animals with liver disease. The normal liver stores vitamin K, which may become significantly depleted in liver disease.",
+      "output": {
+        "facts": [
+          {
+            "organ": "печень",
+            "quote": "The normal liver stores vitamin K",
+            "subject": "витамин K",
+            "gap": "GAP-06",
+            "level": "органный",
+            "confidence": 0.95,
+            "species": "КРС",
+            "pathological": false,
+            "context": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "example_004",
+      "gap": "GAP-05",
+      "source": "ЭТАЛОН_Bovine_Fatty_Liver_20260817",
+      "input_chunk": "When fatty acids are mobilized faster than they can be broken down and utilized by the animal, they are deposited in skeletal muscle fibers and in vital organs including liver, kidney, heart muscle and adrenal gland.",
+      "output": {
+        "facts": [
+          {
+            "organ": "печень",
+            "quote": "fatty acids are mobilized faster than they can be broken down and utilized by the animal, they are deposited in skeletal muscle fibers and in vital organs including liver",
+            "subject": "жирные кислоты",
+            "gap": "GAP-05",
+            "level": "органный",
+            "confidence": 0.9,
+            "species": "КРС",
+            "pathological": true,
+            "context": "Fatty liver pathogenesis"
+          }
+        ]
+      }
+    },
+    {
+      "id": "example_005",
+      "gap": "GAP-03",
+      "source": "ЭТАЛОН_Bovine_Fatty_Liver_20260817",
+      "input_chunk": "However, while endogenous or exogenous corticosteroids help reduce fat stores and increase gluconeogenesis and are beneficial to the fatty liver cow, they also tend to antagonize the effects of insulin.",
+      "output": {
+        "facts": [
+          {
+            "organ": "печень",
+            "quote": "corticosteroids help reduce fat stores and increase gluconeogenesis",
+            "subject": "глюконеогенез",
+            "gap": "GAP-03",
+            "level": "органный",
+            "confidence": 0.9,
+            "species": "КРС",
+            "pathological": true,
+            "context": "Fatty liver treatment"
+          }
+        ]
+      }
+    },
+    {
+      "id": "example_006",
+      "gap": "GAP-02",
+      "source": "SYNTHETIC",
+      "input_chunk": "Ammonia is a toxic byproduct of protein metabolism. In the liver, ammonia is converted to urea via the urea cycle, which involves ornithine, citrulline, and arginine. This detoxification process prevents hyperammonemia.",
+      "output": {
+        "facts": [
+          {
+            "organ": "печень",
+            "quote": "Ammonia is converted to urea in the liver via the urea cycle",
+            "subject": "аммиак",
+            "gap": "GAP-02",
+            "level": "органный",
+            "confidence": 0.95,
+            "species": "КРС",
+            "pathological": false,
+            "context": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "example_007",
+      "gap": "GAP-13",
+      "source": "SYNTHETIC",
+      "input_chunk": "Bilirubin, a breakdown product of hemoglobin, is transported to the liver where it is conjugated with glucuronic acid in hepatocytes. This conjugation makes bilirubin water-soluble for excretion into bile.",
+      "output": {
+        "facts": [
+          {
+            "organ": "печень",
+            "quote": "Bilirubin is conjugated with glucuronic acid in hepatocytes before excretion into bile",
+            "subject": "билирубин",
+            "gap": "GAP-13",
+            "level": "клеточный",
+            "confidence": 0.95,
+            "species": "КРС",
+            "pathological": false,
+            "context": null
+          }
+        ]
+      }
+    }
+  ]
+}

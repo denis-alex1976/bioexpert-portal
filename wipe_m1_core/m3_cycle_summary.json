@@ -1,0 +1,69 @@
+{
+  "cycle": "M3_FULL_CYCLE_CALIBRATION",
+  "final_status": "WARN",
+  "otc_report": {
+    "total_input": 114,
+    "accepted": 76,
+    "rejected": {
+      "self_loops": 0,
+      "duplicates": 36,
+      "inversions": 2,
+      "invalid_predicates": 0,
+      "level_violations": 0
+    },
+    "f1_metrics": {
+      "true_positives": 69,
+      "false_positives": 7,
+      "false_negatives": 7,
+      "precision": 0.9078947368421053,
+      "recall": 0.9078947368421053,
+      "f1_score": 0.9078947368421053,
+      "total_unique_calibration": 76,
+      "total_actual_unique": 76
+    },
+    "status": "WARN"
+  },
+  "evolver_report": {
+    "total_rejected_analyzed": 2,
+    "new_exceptions_added": 0,
+    "confirmed_rejects": [
+      {
+        "edge": {
+          "edge_id": "E3-I1-005",
+          "source": "желчные кислоты",
+          "target": "холестерин",
+          "relationship_type": "synthesizes",
+          "predicate_weight": 0.7,
+          "expected_inverse": "synthesized_by",
+          "justification": "Мягкая инверсия (I1)",
+          "origin": "M1_EXTRACTED",
+          "expected_category": "I1",
+          "expected_action": "INVERT",
+          "source_hub_id": "M2-A-013",
+          "target_hub_id": "M2-GAP04-674cee49"
+        },
+        "verdict": "INCORRECT",
+        "confidence": 0.0
+      },
+      {
+        "edge": {
+          "edge_id": "E3-I1-008",
+          "source": "глюкоза",
+          "target": "глюконеогенез",
+          "relationship_type": "produces",
+          "predicate_weight": 0.7,
+          "expected_inverse": "produced_by",
+          "justification": "Мягкая инверсия (I1)",
+          "origin": "M1_EXTRACTED",
+          "expected_category": "I1",
+          "expected_action": "INVERT",
+          "source_hub_id": "M2-GAP03-0e8e10a0",
+          "target_hub_id": "M2-GAP03-21d337a6"
+        },
+        "verdict": "INCORRECT",
+        "confidence": 0.0
+      }
+    ],
+    "new_exceptions": []
+  }
+}

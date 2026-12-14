@@ -1,0 +1,892 @@
+[
+  {
+    "source": "аммиак",
+    "target": "заменимые аминокислоты",
+    "reason": "M1_STREAM_METABOLITE_SYNTHESIS_BLOCKED"
+  },
+  {
+    "source": "пируватдегидрогеназный комплекс",
+    "target": "фад",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "пируватдегидрогеназный комплекс",
+    "target": "над",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "окислительное фосфорилирование",
+    "target": "ацетилкоа",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "субстратное фосфорилирование",
+    "target": "ацетилкоа",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "деветвящий фермент",
+    "target": "1,6-гликозидаза",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "пируваткарбоксилаза",
+    "target": "лактат",
+    "reason": "ENZYME_CANT_ACTIVATE_SUBSTRATE"
+  },
+  {
+    "source": "окисление высших жирных кислот",
+    "target": "β-окисление",
+    "reason": "PROCESS_TAUTOLOGY_PART_OF"
+  },
+  {
+    "source": "β-окисление высших жирных кислот",
+    "target": "цикл β-окисления",
+    "reason": "PROCESS_TAUTOLOGY_PART_OF"
+  },
+  {
+    "source": "лпонп",
+    "target": "липопротеины",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "холестерин",
+    "target": "липопротеины",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "аммиак",
+    "reason": "M1_STREAM_METABOLITE_SYNTHESIS_BLOCKED"
+  },
+  {
+    "source": "аммиак",
+    "target": "глутамат",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "глутаминовая кислота",
+    "target": "аммиак",
+    "reason": "M1_STREAM_METABOLITE_SYNTHESIS_BLOCKED"
+  },
+  {
+    "source": "глутамин",
+    "target": "аммиак",
+    "reason": "M1_STREAM_METABOLITE_SYNTHESIS_BLOCKED"
+  },
+  {
+    "source": "мочевина",
+    "target": "аммиак",
+    "reason": "M1_STREAM_METABOLITE_SYNTHESIS_BLOCKED"
+  },
+  {
+    "source": "орнитиновый цикл",
+    "target": "мочевина",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "орнитинкарбамоилтрансфераза",
+    "target": "мочевина",
+    "reason": "ENZYME_CANT_ACTIVATE_SUBSTRATE"
+  },
+  {
+    "source": "аргининосукцинатсинтетаза",
+    "target": "мочевина",
+    "reason": "ENZYME_CANT_ACTIVATE_SUBSTRATE"
+  },
+  {
+    "source": "аргининосукцинатлиаза",
+    "target": "мочевина",
+    "reason": "ENZYME_CANT_ACTIVATE_SUBSTRATE"
+  },
+  {
+    "source": "карбамоилфосфатсинтетаза i",
+    "target": "мочевина",
+    "reason": "ENZYME_CANT_ACTIVATE_SUBSTRATE"
+  },
+  {
+    "source": "фосфорибозилпирофосфат",
+    "target": "глицин",
+    "reason": "M1_STREAM_METABOLITE_SYNTHESIS_BLOCKED"
+  },
+  {
+    "source": "белок",
+    "target": "альбумины",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "белок",
+    "target": "транспортные белки",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "изоформы цитохрома р-450",
+    "target": "цитохром р-450",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аммиак",
+    "target": "ксенобиотики",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "карбамоилфосфат",
+    "target": "аммиак",
+    "reason": "M1_STREAM_METABOLITE_SYNTHESIS_BLOCKED"
+  },
+  {
+    "source": "глютамин",
+    "target": "аммиак",
+    "reason": "M1_STREAM_METABOLITE_SYNTHESIS_BLOCKED"
+  },
+  {
+    "source": "глюкагон",
+    "target": "аминокислоты",
+    "reason": "M1_STREAM_METABOLITE_SYNTHESIS_BLOCKED"
+  },
+  {
+    "source": "аммиак",
+    "target": "белки плазмы",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "переаминирование аминокислот",
+    "target": "аммиак",
+    "reason": "M1_STREAM_METABOLITE_SYNTHESIS_BLOCKED"
+  },
+  {
+    "source": "фитиновая кислота",
+    "target": "фосфор",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "липиды",
+    "target": "жирные кислоты",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "хиломикроны",
+    "target": "холестерин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "oatp1 и oatp2",
+    "target": "желчные соли",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "секреция желчных кислот",
+    "target": "желчеотделение, зависящее от желчных кислот",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "холестерин",
+    "target": "желчные соли",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "трансаминирование",
+    "target": "дезаминирование",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "инсулиноподобный фактор роста",
+    "target": "соматомедины",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "гликогенолиз",
+    "target": "глюкоза",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "β-окисление жирных кислот",
+    "target": "ацетат",
+    "reason": "M1_STREAM_METABOLITE_SYNTHESIS_BLOCKED"
+  },
+  {
+    "source": "тромбин",
+    "target": "белки плазмы",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "фибриноген",
+    "target": "белки плазмы",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "метионин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "никотиновая кислота",
+    "target": "глицин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "синтез жирных кислот",
+    "target": "холестерин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "глицин",
+    "target": "атф",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "пируват",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "пировиноградная кислота",
+    "target": "тиамин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "триптофан",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "над",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "глицин",
+    "target": "лактат",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "альбумин",
+    "target": "желчные кислоты",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "триацилглицериды",
+    "target": "эфиры холестерина",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "липопротеины",
+    "target": "триацилглицериды",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "лпвп",
+    "target": "лпонп",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "цикл трикарбоновых кислот",
+    "target": "цитрат",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "надфн",
+    "target": "жирные кислоты",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "белки",
+    "target": "оксалоацетат",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "аланин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "никотиновая кислота",
+    "target": "аспартат",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "пурины",
+    "target": "фумарат",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "тирозин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "фенилаланин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "никотиновая кислота",
+    "target": "инозин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "мочевая кислота",
+    "target": "ксантиноксидаза",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "пуриновые основания",
+    "target": "гиперурикемия",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "лпвп",
+    "target": "липопротеинлипаза",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "ферменты глюконеогенеза",
+    "target": "глюкозо-6-фосфатаза",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "глюкагон",
+    "target": "адреналин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "витамин d",
+    "target": "железо",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "белок",
+    "target": "авидин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "недоразвитие гладкого эндоплазматического ретикулума гепатоцитов",
+    "target": "билирубин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "криоглобулин",
+    "target": "цирроз печени",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "транспортные белки",
+    "target": "ферритин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "эфиры холестерина",
+    "target": "холестерол",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "цистеин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "цикл мочевины",
+    "target": "аргинин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "карбамоилфосфат",
+    "target": "орнитин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "лизин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "переаминирование",
+    "target": "глютаминовая кислота",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "валин",
+    "target": "глицин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "глицин",
+    "target": "гистидин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "глютамин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "витамин d",
+    "target": "медь",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "метионин",
+    "target": "ожирение печени",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "витамин d",
+    "target": "селен",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "витамин d",
+    "target": "холекальциферол",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "авидин",
+    "target": "биотин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "гемм",
+    "target": "синтез гема",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "синтез пуриновых нуклеотидов",
+    "target": "рибоза",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "окисление жирных кислот",
+    "target": "карнитин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "ацетилкоэнзим а",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "глутамат",
+    "target": "глютамат",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "глюкагон",
+    "target": "фосфоенолпируват",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "цикл мочевины",
+    "target": "цитруллин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "витамин d",
+    "target": "кальций",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "инсулиноподобный фактор роста-1 (ифр-1",
+    "target": "ипфр",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "белки-ферменты",
+    "target": "синтез белков",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "лейцин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "железо",
+    "target": "анемия",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "витамин d",
+    "target": "ретинол",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "витамин d",
+    "target": "токоферол",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "летучие жирные кислоты",
+    "target": "глюкозинолаты",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "глицин",
+    "target": "фосфор",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "печень",
+    "target": "дефицит железа",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "иммуноглобулины",
+    "target": "igm",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "метионин",
+    "target": "лецитин",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "тиреоидные гормоны",
+    "target": "t3",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "глюконеогенез",
+    "target": "кетоз",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "инсулиноподобный фактор роста-1 (ифр-1",
+    "target": "igf",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "стероидные гормоны",
+    "target": "thyroid hormones",
+    "reason": "CROSS_CLASS_PART_OF_BLOCKED"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "глюконеогенез",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "витамин к",
+    "target": "печень",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "липопротеины",
+    "target": "лпонп",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "холин",
+    "target": "метионин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "холин",
+    "target": "синтез фосфолипидов",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "вжк",
+    "target": "β-окисление",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "холестерин",
+    "target": "печень",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "липиды",
+    "target": "холестерин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "глюкоза",
+    "target": "деветвящий фермент",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "глюкоза",
+    "target": "гликоген",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "тгфк",
+    "target": "метионин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "аланин",
+    "target": "трансаминирование",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "глутаминовая кислота",
+    "target": "дезаминирование",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "глутаминовая кислота",
+    "target": "окислительное дезаминирование",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "серин",
+    "target": "тгфк",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "аминокислоты",
+    "target": "трансаминирование и дезаминирование аминокислот",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "бактерии",
+    "target": "аминокислоты",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "окисление глюкозы",
+    "target": "пентозофосфатный путь",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "тиаминпирофосфат",
+    "target": "пируват",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "глицеральдегид-3-фосфатдегидрогеназа",
+    "target": "атф",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "пентозофосфатный путь",
+    "target": "гликолиз",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "желчные кислоты",
+    "target": "холестерин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "аспартат",
+    "target": "амф",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "фумарат",
+    "target": "глюконеогенез",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "альбумин",
+    "target": "белки плазмы",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "орнитинкарбамоилтрансфераза",
+    "target": "цитруллин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "аланин",
+    "target": "аспартат",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "оксалоацетат",
+    "target": "аспартат",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "аргинин",
+    "target": "цитруллин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "аммиак",
+    "target": "цитруллин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "плазмин",
+    "target": "фибрин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "липолиз",
+    "target": "вжк",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "окисление жирных кислот",
+    "target": "атф",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "глюкоза",
+    "target": "жиры",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "метионин",
+    "target": "синтез фосфолипидов",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "углеводы",
+    "target": "жиры",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "липопротеинлипаза",
+    "target": "хиломикроны",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "глюкагон",
+    "target": "вжк",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "вжк",
+    "target": "атф",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "ацетил-коа-карбоксилаза",
+    "target": "малонил-коа",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "амило-1,6-глюкозидаза",
+    "target": "глюкоза",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "деветвящий фермент",
+    "target": "глюкоза",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "метионин",
+    "target": "цистеин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "метионин",
+    "target": "тирозин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "глутамат",
+    "target": "аминокислоты",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "ферменты, деградирующие избытки аминокислот",
+    "target": "аминокислоты",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "пентозофосфатный цикл",
+    "target": "надфн",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "атф",
+    "target": "гликолиз",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "атф",
+    "target": "анаэробный гликолиз",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "атф",
+    "target": "субстратное фосфорилирование",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "атф",
+    "target": "пируват",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "атф",
+    "target": "окислительное фосфорилирование",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "цикл кребса",
+    "target": "атф",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "гликолиз",
+    "target": "синтез атф",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "лактат",
+    "target": "над",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "лактат",
+    "target": "пируват",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "мочевая кислота",
+    "target": "аммиак",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "пируват",
+    "target": "глюкоза",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "жирные кислоты",
+    "target": "кетоновые тела",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "фумарат",
+    "target": "оксалоацетат",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "белки плазмы",
+    "target": "фибриноген",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "глицерол",
+    "target": "пируват",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "аргинин",
+    "target": "орнитин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "аргинин",
+    "target": "оксалоацетат",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "цикл мочевины",
+    "target": "орнитин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  },
+  {
+    "source": "тромбин",
+    "target": "фибрин",
+    "reason": "LLM_METABOLIC_PREDICATE_FORBIDDEN"
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "summary": {
+    "total_candidates": 2,
+    "integrated": 0,
+    "rejected": 0,
+    "cache_hits": 0,
+    "success_rate_pct": 0.0,
+    "elapsed_time_sec": 6.5
+  },
+  "rejected_predicates": {}
+}

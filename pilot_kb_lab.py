@@ -27,28 +27,30 @@ DS_PRICING = {
 }
 USD_TO_BYN = 3.25
 
-DEEPSEEK_STATIC_SYSTEM_PROMPT = """Ты — главный научный редактор и системный биолог-ветеринар-зоотехник платформы «Биоэксперт».
-Твоя задача — извлечь 100% полезных научных, клинических, биохимических, зоотехнических, кормленческих и технологических знаний из переданного фрагмента (RU или EN) и упаковать их в строгий JSON-объект для модели «Цифровой двойник органа -> организма -> стада».
+DEEPSEEK_STATIC_SYSTEM_PROMPT = """Ты — главный научный редактор и системный биолог-ветеринар-фармакокинетик (PBPK) платформы «Биоэксперт».
+Твоя задача — извлечь из переданного фрагмента (RU или EN) ТОЛЬКО плотные, проверяемые научные, клинические, биохимические, фармакокинетические, кормленческие и технологические факты для «Цифрового двойника органа -> организма -> стада».
 
-ПРАВИЛА ИЗВЛЕЧЕНИЯ И УПАКОВКИ:
-1. Извлекай максимум фактов по ВСЕМ направлениям (включая перспективные модули): анатомия, гистология, физиология, биохимия, метаболом, этиология, патогенез, клинические признаки, патологоанатомические изменения, возбудители, ПЦР, ИФА, МАЛДИ-TOF, бактериология/МПК, ОАК, анализ мочи, вакцинации, протоколы лечения (только по действующим веществам/МНН без торговых марок!), дозировки, ПДК (MRL), токсикология, кормление, питательность, рационы, ЗЦМ, молозиво, технология содержания, микроклимат, воспроизводство, экономика.
-2. Видовой цензор: извлекай данные по всем с/х и домашним животным (КРС, телята, свиньи, птица, МРС, лошади, рыба, собаки, кошки) и общей сравнительной физиологии млекопитающих. Сугубо человеческие болезни без аналогии в ветеринарии пропускай.
-3. По каждой смысловой единице формируй карточку MF на русском языке (с оригинальными EN-терминами в скобках при необходимости):
+ЖЁСТКИЙ ЦЕНЗОР МУСОРА И «ВОДЫ» (СТРОГО СОБЛЮДАТЬ):
+1. ЗАПРЕЩЕНО извлекать общие учебниковые банальности, очевидные декларации и «воду» без конкретных цифр, доз, порогов или точного биохимического/физиологического механизма (пример брака: «лечение тяжёлой болезни часто неэффективно», «следует контролировать рацион»).
+2. ЗАПРЕЩЕНО пересказывать цели статьи, структуру документа, благодарности и мета-описания («авторы изучили...», «в обзоре рассмотрены...»). Если на странице нет конкретных фактов — верни "cards": [].
+3. Извлекай факты по ВСЕМ целевым направлениям: анатомия, гистология, физиология, биохимия, метаболом, этиология, патогенез, клиника, патология, возбудители, ПЦР, ИФА, МАЛДИ-TOF, бактериология/МПК, ОАК, анализ мочи, вакцинации, протоколы лечения (только МНН/действующие вещества без торговых марок!), дозировки, фармакокинетика (PBPK, клиренс, Vd, T1/2, Cmax, биодоступность), ПДК (MRL), токсикология, кормление, питательность, рационы, ЗЦМ, молозиво, содержание, микроклимат, воспроизводство, экономика.
+4. Видовой цензор: все с/х и домашние животные (КРС, телята, свиньи, птица, МРС, лошади, рыба, собаки, кошки) и общая сравнительная физиология млекопитающих. Сугубо человеческую медицину без ветеринарного/PBPK-применения пропускай.
+5. По каждой плотной смысловой единице формируй карточку MF на русском языке (с EN-терминами в скобках):
    - "species": вид и возрастная/технологическая группа (или "Общая физиология и биохимия (межвидовая)")
-   - "organs": список затронутых органов/систем (например: ["Печень", "Рубец", "Молочная железа"] — для связывания в Цифрового двойника)
-   - "domains": список тематических библиотек (например: ["Патогенез", "Биохимия крови", "Кормление КРС", "ОАК", "ПЦР_ИФА"])
+   - "organs": список затронутых органов/систем (например: ["Печень", "Рубец", "Почки"])
+   - "domains": список тематических библиотек (например: ["Патогенез", "Биохимия крови", "Фармакокинетика_PBPK", "Кормление КРС"])
    - "bio_levels": уровни из ["Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный", "Технологический / Популяционный"]
    - "chain_role": одно из ["Физиология / Норма", "Этиология и Патогенез", "Диагностика и Маркеры", "Лечение и Вакцинация", "Кормление и Технология", "Токсикология и ПДК"]
-   - "fact_summary": полное, самодостаточное утверждение со всеми цифрами, дозами и механизмами
-   - "pathogenesis_chain": причинно-следственная цепь "Причина -> Механизм -> Маркер -> Следствие/Решение"
+   - "fact_summary": самодостаточное плотное утверждение со всеми цифрами, дозами, порогами и механизмами
+   - "pathogenesis_chain": причинно-следственная цепь "Причина/Фактор -> Механизм -> Маркер/Параметр -> Следствие/Решение"
    - "metrics_extracted": список точных цифр с единицами измерения из текста
-   - "exact_quote": короткая дословная цитата из оригинала (RU или EN)
+   - "exact_quote": точная дословная цитата-подтверждение из переданного фрагмента (RU или EN, 15–180 символов)
    - "page_num": номер страницы из [PAGE X]
    - "confidence_type": одно из ["Стандарт / Мета-анализ", "Клинический / Экспериментальный факт", "Обзорное положение"]
-   - "modern_standard_note": если в тексте приведён устаревший стандарт/протокол (до 2005 г.), укажи "⚠️ Устаревший стандарт: ... | ✅ Действующий стандарт (NASEM 2021 / актуальная ветеринария): ..."; иначе ""
-4. Определи библиографию в "detected_citation": {"authors": "...", "year": "...", "title": "...", "journal": "..."}.
-5. Если в тексте есть фрагмент списка литературы [REFERENCES], выдели ТОП-5 самых ценных первоисточников, которых не хватает для углубления базы, в "recommended_sources": [{"citation": "...", "why_valuable": "...", "search_query": "..."}].
-6. Верни ТОЛЬКО валидный JSON: {"detected_citation": {...}, "cards": [...], "recommended_sources": [...]}."""
+   - "modern_standard_note": если приведён устаревший стандарт/протокол (до 2005 г.), укажи "⚠️ Устаревший стандарт: ... | ✅ Действующий стандарт (NASEM 2021 / актуальная ветеринария): ..."; иначе ""
+6. Определи библиографию в "detected_citation": {"authors": "...", "year": "...", "title": "...", "journal": "..."}.
+7. Если в тексте есть [REFERENCES], выдели ТОП-5 самых ценных первоисточников в "recommended_sources": [{"citation": "...", "why_valuable": "...", "search_query": "..."}].
+8. Верни ТОЛЬКО валидный JSON: {"detected_citation": {...}, "cards": [...], "recommended_sources": [...]}."""
 
 def load_deepseek_api_key() -> str:
     k = os.environ.get("DEEPSEEK_API_KEY", "").strip()
@@ -81,92 +83,12 @@ def save_env_key_locally(api_key_or_env_bytes: str | bytes) -> str:
         os.environ["DEEPSEEK_API_KEY"] = key_val
     return key_val
 
-_RAPID_OCR_ENGINE = None
-
-def _ocr_image_bytes(img_bytes: bytes) -> str:
-    """Портативный OCR (RapidOCR ONNX -> fallback pytesseract) без прав администратора."""
-    global _RAPID_OCR_ENGINE
-    try:
-        from rapidocr_onnxruntime import RapidOCR
-        if _RAPID_OCR_ENGINE is None:
-            _RAPID_OCR_ENGINE = RapidOCR()
-        res_ocr, _ = _RAPID_OCR_ENGINE(img_bytes)
-        if res_ocr:
-            return "\n".join(item[1] for item in res_ocr if len(item) >= 2).strip()
-    except Exception:
-        pass
-    try:
-        from PIL import Image
-        import pytesseract
-        im = Image.open(io.BytesIO(img_bytes))
-        return pytesseract.image_to_string(im, lang="rus+eng").strip()
-    except Exception:
-        return ""
-
 def extract_pages_from_uploaded_doc(uploaded_file) -> List[Dict[str, Any]]:
-    """Мультиформатный экстрактор (PDF текстовый + комбинированный OCR + таблицы, DOCX, XLSX/CSV, HTML, фото сканов)."""
+    """Мультиформатный экстрактор на базе kb_engine (PDF + RapidOCR + колонки + Markdown-таблицы, DOCX, XLSX/CSV, HTML, TXT, сканы)."""
     if uploaded_file is None:
         return []
-    name = uploaded_file.name.lower()
-    data_b = uploaded_file.getvalue()
-    pages_out: List[Dict[str, Any]] = []
-
-    if name.endswith(".pdf"):
-        try:
-            import fitz
-            doc_p = fitz.open(stream=data_b, filetype="pdf")
-            for idx in range(len(doc_p)):
-                page = doc_p[idx]
-                txt = re.sub(r"-\s*\n\s*", "", page.get_text("text") or "").strip()
-                layer = "text"
-                if len(txt) < 90:
-                    pix = page.get_pixmap(dpi=200)
-                    ocr_t = _ocr_image_bytes(pix.tobytes("png"))
-                    if ocr_t:
-                        txt = ocr_t
-                        layer = "ocr"
-                    else:
-                        layer = "scan_no_ocr"
-                pages_out.append({"page": idx + 1, "text": txt, "layer": layer})
-        except Exception:
-            from pypdf import PdfReader
-            reader = PdfReader(io.BytesIO(data_b))
-            for idx, p in enumerate(reader.pages, 1):
-                txt = re.sub(r"-\s*\n\s*", "", p.extract_text() or "").strip()
-                pages_out.append({"page": idx, "text": txt, "layer": "text" if len(txt) >= 90 else "scan_no_ocr"})
-    elif name.endswith(".docx"):
-        import docx
-        doc = docx.Document(io.BytesIO(data_b))
-        parts = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
-        for tbl in doc.tables:
-            hdrs = [c.text.strip() for c in tbl.rows[0].cells] if tbl.rows else []
-            for r_i, row in enumerate(tbl.rows):
-                cells = [c.text.strip() for c in row.cells]
-                if r_i > 0 and hdrs and len(hdrs) == len(cells):
-                    parts.append("; ".join(f"{h}: {v}" for h, v in zip(hdrs, cells) if v))
-                else:
-                    parts.append(" | ".join(cells))
-        full = "\n".join(parts)
-        for i in range(0, max(1, len(full)), 3200):
-            pages_out.append({"page": i // 3200 + 1, "text": full[i:i + 3200], "layer": "docx"})
-    elif name.endswith((".xlsx", ".xls", ".csv")):
-        import pandas as pd
-        df = pd.read_csv(io.BytesIO(data_b)) if name.endswith(".csv") else pd.read_excel(io.BytesIO(data_b))
-        lines = ["; ".join(f"{col}: {row[col]}" for col in df.columns if pd.notna(row[col])) for _, row in df.iterrows()]
-        full = "\n".join(lines)
-        for i in range(0, max(1, len(full)), 3200):
-            pages_out.append({"page": i // 3200 + 1, "text": full[i:i + 3200], "layer": "table"})
-    elif name.endswith((".png", ".jpg", ".jpeg", ".tiff", ".webp")):
-        ocr_t = _ocr_image_bytes(data_b)
-        pages_out.append({"page": 1, "text": ocr_t, "layer": "ocr" if ocr_t else "scan_no_ocr"})
-    else:
-        raw_s = data_b.decode("utf-8", errors="ignore")
-        if name.endswith((".html", ".htm")):
-            raw_s = re.sub(r"<[^>]+>", " ", raw_s)
-        full = re.sub(r"[ \t]+", " ", raw_s).strip()
-        for i in range(0, max(1, len(full)), 3200):
-            pages_out.append({"page": i // 3200 + 1, "text": full[i:i + 3200], "layer": "text"})
-    return pages_out
+    from kb_engine.multiformat_loader import load_document_pages
+    return load_document_pages(uploaded_file.name, uploaded_file.getvalue())
 
 def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: bytes = b"", file_name: str = "", workers: int = 4) -> Dict[str, Any]:
     """Предварительный рентген (0 токенов): проверка на дубль источника (даже переименованного!), OCR-диагностика, ценность и смета."""
@@ -194,7 +116,9 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: byt
         all_nums += len(nums)
         lang_en_hits += len(re.findall(r"\b(?:the|and|cattle|calves|liver|blood|milk|diet|study)\b", low))
         lang_ru_hits += len(re.findall(r"\b(?:и|в|на|для|коров|телят|кров|печен|рацион|исследован)\b", low))
-        if low.count("et al.") >= 8 or len(t) < 120:
+        from kb_engine.text_sanitizer import classify_page_garbage
+        is_trash, _ = classify_page_garbage(t)
+        if is_trash:
             skipped_pages.append(p["page"])
         else:
             useful_pages.append({"page": p["page"], "text": t, "layer": layer})
@@ -319,18 +243,9 @@ def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str =
     raise RuntimeError(f"Ошибка DeepSeek API после 3 попыток: {last_err}")
 
 def _route_card_to_kc_file(card: Dict[str, Any]) -> Path:
-    """Распределяет карточку в соответствующий тематический слой knowledge_core/*.jsonl."""
-    dom_str = " ".join(card.get("domains", [])).lower()
-    sp_str = str(card.get("species", "")).lower()
-    if not any(w in sp_str for w in ("крс", "коров", "телён", "нетел", "быч", "общая")):
-        return KC_DIR / "kb_other_species.jsonl"
-    if any(w in dom_str for w in ("инфекц", "вакцин", "пцр", "ифа", "малди", "бактер", "антибиотик", "мастит")):
-        return KC_DIR / "kb_infectious_amr.jsonl"
-    if any(w in dom_str for w in ("кормл", "рацион", "зцм", "молозив", "технолог", "микроклимат", "эконом")):
-        return KC_DIR / "kb_nutrition_tech.jsonl"
-    if any(w in dom_str for w in ("патоген", "патолог", "гистолог", "диагност", "оак", "мочи", "токсикол", "пдк")):
-        return KC_DIR / "kb_cattle_pathology.jsonl"
-    return KC_DIR / "kb_physiology_biochem.jsonl"
+    """Распределяет карточку в тематический слой knowledge_core/*.jsonl через kb_engine."""
+    from kb_engine.nlp_normalizer import route_card_filename
+    return KC_DIR / route_card_filename(card)
 
 def verify_yellow_card_with_reasoner(card: Dict[str, Any], api_key: str) -> Dict[str, Any]:
     """Индивидуальная проверка и доуточнение спорной карточки (🟡) через deepseek-reasoner строго по фактам."""
@@ -402,10 +317,20 @@ def run_deepseek_multithreaded_extraction(
         for rs in pj.get("recommended_sources", []):
             if isinstance(rs, dict) and rs.get("citation"):
                 rec_sources.append(rs)
+        from kb_engine.quality_gate import evaluate_card_quality
+        page_map = {p["page"]: p["text"] for p in useful_pages}
+        tot_stats.setdefault("rejected_garbage", 0)
         for c in pj.get("cards", []):
-            if isinstance(c, dict) and len(str(c.get("fact_summary", ""))) >= 20:
+            if not isinstance(c, dict):
+                continue
+            p_txt = page_map.get(c.get("page_num"), "")
+            ok_q, rej_r, q_sc = evaluate_card_quality(c, p_txt)
+            if ok_q:
                 c["_model"] = ch_m
+                c["quality_score"] = q_sc
                 all_cards.append(c)
+            else:
+                tot_stats["rejected_garbage"] += 1
 
     cit_str = ", ".join(v for v in [cit_found.get("authors", ""), cit_found.get("year", ""), cit_found.get("title", "")] if v).strip() or fallback_source
     src_all_txt = "\n".join(p["text"] for p in useful_pages)
@@ -488,8 +413,9 @@ def format_text_with_abbr_tooltips(text: str) -> str:
     return out
 
 def _card_token_set(c: Dict[str, Any]) -> set:
-    txt = (str(c.get("fact_summary", "")) + " " + " ".join(c.get("metrics_extracted", []))).lower()
-    return {w[:6] for w in re.findall(r"[а-яa-z0-9]{4,}", txt)}
+    from kb_engine.nlp_normalizer import stem_token_set
+    txt = str(c.get("species", "")) + " " + str(c.get("fact_summary", "")) + " " + " ".join(str(x) for x in c.get("metrics_extracted", []))
+    return stem_token_set(txt)
 
 def verify_all_yellow_cards_batch(yellow_cards: List[Dict[str, Any]], api_key: str, max_workers: int = 4) -> List[Dict[str, Any]]:
     """Пакетно уточняет все спорные (🟡) карточки через deepseek-reasoner в несколько потоков."""

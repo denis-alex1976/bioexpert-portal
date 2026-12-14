@@ -1,0 +1,240 @@
+{
+  "zn, г/кг": {
+    "canonical_form": "has_zn_content_g_per_kg",
+    "type": "structural",
+    "allowed_source_levels": [
+      "nutrient",
+      "feed"
+    ],
+    "allowed_target_levels": [
+      "feed"
+    ],
+    "confidence": 0.95,
+    "scientific_reason": "The predicate indicates the content of zinc (Zn) in grams per kilogram in feed, which is a structural component of feed composition.",
+    "category": "chemical",
+    "tags": [
+      "zinc",
+      "feed composition",
+      "mineral content"
+    ],
+    "inverse": "is_zn_content_of_g_per_kg",
+    "related_to": [
+      "has_metionine_cystine_content",
+      "has_metionine_cystine_available_content"
+    ]
+  },
+  "mn, мг/кг": {
+    "canonical_form": "has_manganese_content_mg_per_kg",
+    "type": "clinical_diagnostic",
+    "allowed_source_levels": [
+      "feed",
+      "diet",
+      "ingredient"
+    ],
+    "allowed_target_levels": [
+      "feed",
+      "diet",
+      "ingredient"
+    ],
+    "confidence": 0.95,
+    "scientific_reason": "The predicate indicates the concentration of manganese (Mn) in mg/kg in a feed or diet, which is a nutritional parameter used in veterinary biochemistry to assess mineral adequacy.",
+    "category": "chemical",
+    "tags": [
+      "manganese",
+      "mineral",
+      "nutrition",
+      "feed",
+      "diet"
+    ],
+    "inverse": "is_manganese_content_of",
+    "related_to": [
+      "has_copper_content",
+      "has_zinc_content",
+      "has_iron_content"
+    ]
+  },
+  "2,0": {
+    "canonical_form": "has_value",
+    "type": "structural",
+    "allowed_source_levels": [
+      "amino_acid"
+    ],
+    "allowed_target_levels": [
+      "numeric_value"
+    ],
+    "confidence": 0.95,
+    "scientific_reason": "The predicate '2,0' appears in tables listing amino acid content values, indicating a structural relationship between an amino acid and its numeric value in a given context.",
+    "category": "chemical",
+    "tags": [
+      "amino acid",
+      "nutrition",
+      "cattle",
+      "table"
+    ],
+    "inverse": "value_of",
+    "related_to": [
+      "has_concentration",
+      "has_requirement"
+    ]
+  },
+  "se (через селплекс), мг/кг": {
+    "canonical_form": "supplemented_with_selenium_through_selplex",
+    "type": "regulatory",
+    "allowed_source_levels": [
+      "nutrient",
+      "feed_additive"
+    ],
+    "allowed_target_levels": [
+      "feed",
+      "diet"
+    ],
+    "confidence": 0.85,
+    "scientific_reason": "The predicate indicates the addition of selenium in the form of Selplex to animal feed, which is a regulatory practice to meet nutritional requirements.",
+    "category": "chemical",
+    "tags": [
+      "selenium",
+      "selplex",
+      "supplementation",
+      "cattle",
+      "nutrition"
+    ],
+    "inverse": "contains_selenium_through_selplex",
+    "related_to": [
+      "selenium_supplementation",
+      "mineral_nutrition",
+      "feed_formulation"
+    ]
+  },
+  "витамин е, мг/кг": {
+    "canonical_form": "contains_vitamin_e_mg_per_kg",
+    "type": "structural",
+    "allowed_source_levels": [
+      "feed_ingredient",
+      "feed_additive",
+      "premix"
+    ],
+    "allowed_target_levels": [
+      "feed"
+    ],
+    "confidence": 0.95,
+    "scientific_reason": "The predicate indicates the amount of vitamin E (in mg/kg) present in a feed component or additive, which is a structural property of the feed composition.",
+    "category": "chemical",
+    "tags": [
+      "vitamin E",
+      "feed composition",
+      "nutrition",
+      "cattle"
+    ],
+    "inverse": "has_vitamin_e_mg_per_kg",
+    "related_to": [
+      "contains_vitamin_a",
+      "contains_vitamin_d",
+      "contains_tocopherol"
+    ]
+  },
+  "холин-хлорид, мг/кг": {
+    "canonical_form": "холин-хлорид, мг/кг",
+    "type": "structural",
+    "allowed_source_levels": [
+      "diet",
+      "feed"
+    ],
+    "allowed_target_levels": [
+      "feed"
+    ],
+    "confidence": 0.95,
+    "scientific_reason": "Предикат описывает содержание холин-хлорида в корме (мг/кг), что является структурной характеристикой корма, а не метаболическим или клиническим показателем.",
+    "category": "chemical",
+    "tags": [
+      "холин",
+      "кормление",
+      "КРС",
+      "витаминоподобное вещество"
+    ],
+    "inverse": "содержит холин-хлорид, мг/кг",
+    "related_to": [
+      "норма холина",
+      "потребность в холине",
+      "рацион"
+    ]
+  },
+  "фолиевая кислота, мг/кг": {
+    "canonical_form": "contains_folic_acid",
+    "type": "structural",
+    "allowed_source_levels": [
+      "feed"
+    ],
+    "allowed_target_levels": [
+      "feed"
+    ],
+    "confidence": 0.95,
+    "scientific_reason": "The predicate indicates the folic acid content in feed, which is a structural component of the feed composition.",
+    "category": "chemical",
+    "tags": [
+      "folic acid",
+      "vitamin",
+      "feed composition",
+      "nutrition"
+    ],
+    "inverse": "is_folic_acid_content_of",
+    "related_to": [
+      "has_metabolizable_energy",
+      "has_dry_matter",
+      "has_crude_protein"
+    ]
+  },
+  "витамин рр (в), мг/кг 5": {
+    "canonical_form": "содержит витамин РР (В)",
+    "type": "structural",
+    "allowed_source_levels": [
+      "корм",
+      "ингредиент корма"
+    ],
+    "allowed_target_levels": [
+      "витамин РР (В)"
+    ],
+    "confidence": 0.95,
+    "scientific_reason": "Предикат описывает содержание витамина РР (ниацина) в корме, что является структурной характеристикой корма, а не процессом или клиническим показателем.",
+    "category": "chemical",
+    "tags": [
+      "витамин",
+      "корм",
+      "питание",
+      "КРС"
+    ],
+    "inverse": "входит в состав",
+    "related_to": [
+      "содержит сырой белок",
+      "содержит клетчатку",
+      "содержит минеральные вещества"
+    ]
+  },
+  "са-пантотенат (в), мг/кг 3": {
+    "canonical_form": "содержит_са_пантотенат_в_мг_кг",
+    "type": "structural",
+    "allowed_source_levels": [
+      "корм",
+      "ингредиент",
+      "рацион"
+    ],
+    "allowed_target_levels": [
+      "значение_концентрации"
+    ],
+    "confidence": 0.95,
+    "scientific_reason": "Предикат описывает содержание кальция пантотената (витамина В5) в корме или его компоненте, что является структурной характеристикой питательного состава.",
+    "category": "chemical",
+    "tags": [
+      "витамин",
+      "пантотеновая_кислота",
+      "кормление",
+      "КРС",
+      "питательность"
+    ],
+    "inverse": "является_концентрацией_са_пантотената_в",
+    "related_to": [
+      "содержит_витамин_В5",
+      "содержит_кальций",
+      "питательная_ценность"
+    ]
+  }
+}

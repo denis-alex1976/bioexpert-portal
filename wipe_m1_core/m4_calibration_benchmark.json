@@ -1,0 +1,85 @@
+{
+  "test_suite": "M4_EXTENDED_MATHEMATICAL_AND_STRUCTURAL_VALIDATION",
+  "scenarios": [
+    {
+      "id": "BENCH-M4-001",
+      "name": "Жесткая фильтрация невалидных предикатов",
+      "input_edge": {
+        "edge_id": "E3-CON-11111111",
+        "source": "тест_А",
+        "target": "тест_Б",
+        "relationship_type": "interacts_with",
+        "origin": "M1_EXTRACTED"
+      },
+      "expected_action": "REJECT",
+      "reason": "Предикат interacts_with запрещен онтологией"
+    },
+    {
+      "id": "BENCH-M4-002",
+      "name": "Расчет максимального веса (M1 + inhibits)",
+      "input_edge": {
+        "edge_id": "E3-INH-22222222",
+        "source": "инсулин",
+        "target": "глюконеогенез",
+        "relationship_type": "inhibits",
+        "origin": "M1_EXTRACTED"
+      },
+      "expected_action": "ACCEPT",
+      "expected_weight": 1.0
+    },
+    {
+      "id": "BENCH-M4-003",
+      "name": "Расчет веса с модификатором сита (part_of + Complex)",
+      "input_edge": {
+        "edge_id": "E3-PAR-33333333",
+        "source": "микотоксины",
+        "target": "зеараленон",
+        "relationship_type": "part_of",
+        "origin": "M3_DETERMINISTIC_COMPLEX"
+      },
+      "expected_action": "ACCEPT",
+      "expected_weight": 0.24
+    },
+    {
+      "id": "BENCH-M4-004",
+      "name": "Нормализация регистра предиката",
+      "input_edge": {
+        "edge_id": "E3-ACT-44444444",
+        "source": "гормон",
+        "target": "фермент",
+        "relationship_type": "  ACTIVATES  ",
+        "origin": "M1_EXTRACTED"
+      },
+      "expected_action": "ACCEPT",
+      "expected_weight": 1.0,
+      "expected_normalized_predicate": "activates"
+    },
+    {
+      "id": "BENCH-M4-005",
+      "name": "Сохранение исходного edge_id",
+      "input_edge": {
+        "edge_id": "E3-PRO-55555555",
+        "source": "Аминокислоты",
+        "target": "ИМФ",
+        "relationship_type": "produces",
+        "origin": "M3_AI_REFINED"
+      },
+      "expected_action": "ACCEPT",
+      "expected_weight": 0.56,
+      "expected_id": "E3-PRO-55555555"
+    },
+    {
+      "id": "BENCH-M4-006",
+      "name": "Блокировка петель (Целостность: source != target)",
+      "input_edge": {
+        "edge_id": "E3-CAU-66666666",
+        "source": "лактат",
+        "target": "лактат",
+        "relationship_type": "causes",
+        "origin": "M1_EXTRACTED"
+      },
+      "expected_action": "REJECT",
+      "reason": "Селф-луп (петля) обнаружен и заблокирован"
+    }
+  ]
+}

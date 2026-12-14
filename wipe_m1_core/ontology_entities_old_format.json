@@ -1,0 +1,6812 @@
+{
+  "ontology_meta": "Канонические сущности метаболизма печени КРС v1.0",
+  "allowed_levels": [
+    "molecular",
+    "cellular",
+    "tissue",
+    "organ",
+    "pathology"
+  ],
+  "entities": {
+    "глюкоза": {
+      "level": "molecular",
+      "synonyms": [
+        "d-глюкоза",
+        "глюкозы",
+        "декстроза",
+        "glucose",
+        "glucoses",
+        "dextrose"
+      ]
+    },
+    "гликоген": {
+      "level": "molecular",
+      "synonyms": [
+        "гликогена",
+        "печеночный гликоген",
+        "glycogen"
+      ]
+    },
+    "инсулин": {
+      "level": "molecular",
+      "synonyms": [
+        "инсулина",
+        "гормон инсулин",
+        "insulin",
+        "insulins"
+      ]
+    },
+    "глюкагон": {
+      "level": "molecular",
+      "synonyms": [
+        "глюкагона",
+        "glucagon"
+      ]
+    },
+    "мочевина": {
+      "level": "molecular",
+      "synonyms": [
+        "мочевины",
+        "карбамид",
+        "urea",
+        "carbamide"
+      ]
+    },
+    "аммиак": {
+      "level": "molecular",
+      "synonyms": [
+        "аммиака",
+        "nh3",
+        "ammonia"
+      ]
+    },
+    "лактат": {
+      "level": "molecular",
+      "synonyms": [
+        "лактата",
+        "молочная кислота",
+        "лактат анион",
+        "lactate",
+        "lactic acid"
+      ]
+    },
+    "пируват": {
+      "level": "molecular",
+      "synonyms": [
+        "пирувата",
+        "пировиноградная кислота",
+        "pyruvate"
+      ]
+    },
+    "ацетил-коа": {
+      "level": "molecular",
+      "synonyms": [
+        "ацетил-кофермент а",
+        "ацетил-коа",
+        "acetyl-coa"
+      ]
+    },
+    "аминокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "смесь аминокислот без лизина",
+        "аминокислот",
+        "аминокислотные остатки",
+        "amino acids",
+        "amino acid",
+        "proteins"
+      ]
+    },
+    "лизин": {
+      "level": "molecular",
+      "synonyms": [
+        "l-лизин",
+        "лизина",
+        "lysine"
+      ]
+    },
+    "треонин": {
+      "level": "molecular",
+      "synonyms": [
+        "l-треонин",
+        "треонина"
+      ]
+    },
+    "метионин": {
+      "level": "molecular",
+      "synonyms": [
+        "l-метионин",
+        "метионина"
+      ]
+    },
+    "триптофан": {
+      "level": "molecular",
+      "synonyms": [
+        "l-триптофан",
+        "триптофана"
+      ]
+    },
+    "трансферрин": {
+      "level": "molecular",
+      "synonyms": [
+        "трансферрина",
+        "сидерофилин",
+        "transferrin"
+      ]
+    },
+    "ферритин": {
+      "level": "molecular",
+      "synonyms": [
+        "ферритина",
+        "ferritin"
+      ]
+    },
+    "железо": {
+      "level": "molecular",
+      "synonyms": [
+        "fe",
+        "ионы железа",
+        "феррум",
+        "iron"
+      ]
+    },
+    "гемоглобин": {
+      "level": "molecular",
+      "synonyms": [
+        "гемоглобина",
+        "hemoglobin"
+      ]
+    },
+    "гем": {
+      "level": "molecular",
+      "synonyms": [
+        "гема",
+        "железопорфирин",
+        "heme"
+      ]
+    },
+    "глицин": {
+      "level": "molecular",
+      "synonyms": [
+        "аминоуксусная кислота",
+        "глицина",
+        "glycine"
+      ]
+    },
+    "аланин": {
+      "level": "molecular",
+      "synonyms": [
+        "l-аланин",
+        "аланина"
+      ]
+    },
+    "аспартат": {
+      "level": "molecular",
+      "synonyms": [
+        "аспартата",
+        "аспарагиновая кислота",
+        "aspartate"
+      ]
+    },
+    "глутамин": {
+      "level": "molecular",
+      "synonyms": [
+        "глутамина",
+        "glutamine"
+      ]
+    },
+    "глутамат": {
+      "level": "molecular",
+      "synonyms": [
+        "глутамата",
+        "глутаминовая кислота",
+        "glutamate"
+      ]
+    },
+    "печень": {
+      "level": "organ",
+      "synonyms": [
+        "печени",
+        "печенью",
+        "паренхима печени",
+        "liver",
+        "livers"
+      ]
+    },
+    "кетонурия": {
+      "level": "pathology",
+      "synonyms": [
+        "кетонурии",
+        "выделение кетоновых тел",
+        "ketonuria"
+      ]
+    },
+    "кетоацидоз": {
+      "level": "pathology",
+      "synonyms": [
+        "кетоацидоза",
+        "ketoacidosis"
+      ]
+    },
+    "метаболический ацидоз": {
+      "level": "pathology",
+      "synonyms": [
+        "системный ацидоз",
+        "ацидоз",
+        "metabolic acidosis"
+      ]
+    },
+    "глюконеогенез": {
+      "level": "cellular",
+      "synonyms": [
+        "путь глюконеогенеза",
+        "глюконеогенеза",
+        "gluconeogenesis"
+      ]
+    },
+    "синтез мочевины": {
+      "level": "cellular",
+      "synonyms": [
+        "орнитиновый цикл",
+        "цикл мочевины",
+        "urea synthesis",
+        "urea cycle"
+      ]
+    },
+    "кетогенез": {
+      "level": "cellular",
+      "synonyms": [
+        "кетогенеза",
+        "синтез кетоновых тел",
+        "ketogenesis"
+      ]
+    },
+    "липогенез": {
+      "level": "cellular",
+      "synonyms": [
+        "липогенеза",
+        "синтез жирных кислот",
+        "lipogenesis"
+      ]
+    },
+    "гликолиз": {
+      "level": "cellular",
+      "synonyms": [
+        "гликолиза",
+        "путь эмбдена-мейергофа",
+        "glycolysis"
+      ]
+    },
+    "цикл трикарбоновых кислот": {
+      "level": "cellular",
+      "synonyms": [
+        "цтк",
+        "цикл кребса",
+        "трикарбоновых кислот",
+        "citric acid cycle",
+        "krebs cycle",
+        "tca cycle"
+      ]
+    },
+    "глутаматдегидрогеназа": {
+      "level": "molecular",
+      "synonyms": [
+        "глутаматдегидрогеназы",
+        "glutamate dehydrogenase"
+      ]
+    },
+    "салицилаты": {
+      "level": "molecular",
+      "synonyms": [
+        "салицилаты",
+        "salicylates"
+      ]
+    },
+    "заболевания печени": {
+      "level": "molecular",
+      "synonyms": [
+        "liver diseases",
+        "hepatic diseases"
+      ]
+    },
+    "цитохромоксидаза": {
+      "level": "molecular",
+      "synonyms": [
+        "cytochrome oxidase"
+      ]
+    },
+    "цианиды": {
+      "level": "molecular",
+      "synonyms": [
+        "цианиды",
+        "cyanides"
+      ]
+    },
+    "ферменты": {
+      "level": "molecular",
+      "synonyms": [
+        "enzymes"
+      ]
+    },
+    "ионы тяжелых металлов": {
+      "level": "molecular",
+      "synonyms": [
+        "ионы тяжелых металлов",
+        "heavy metal ions"
+      ]
+    },
+    "холинэстераза": {
+      "level": "molecular",
+      "synonyms": [
+        "cholinesterase"
+      ]
+    },
+    "ингибиторы холинэстеразы": {
+      "level": "molecular",
+      "synonyms": [
+        "ингибиторы холинэстеразы",
+        "cholinesterase inhibitors"
+      ]
+    },
+    "флавопротеины": {
+      "level": "molecular",
+      "synonyms": [
+        "flavoproteins"
+      ]
+    },
+    "фмн и фад": {
+      "level": "molecular",
+      "synonyms": [
+        "ФМН и ФАД",
+        "fmn and fad"
+      ]
+    },
+    "биомембраны": {
+      "level": "molecular",
+      "synonyms": [
+        "biomembranes"
+      ]
+    },
+    "жирорастворимые витамины": {
+      "level": "molecular",
+      "synonyms": [
+        "жирорастворимые витамины",
+        "fat-soluble vitamins"
+      ]
+    },
+    "пища": {
+      "level": "molecular",
+      "synonyms": [
+        "food"
+      ]
+    },
+    "фолиевая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "фолиевая кислота",
+        "folic acid",
+        "folate"
+      ]
+    },
+    "тетрагидрофолиевая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "tetrahydrofolic acid",
+        "thf"
+      ]
+    },
+    "структурные аналоги витаминов": {
+      "level": "molecular",
+      "synonyms": [
+        "структурные аналоги витаминов",
+        "structural analogs of vitamins",
+        "vitamin analogs"
+      ]
+    },
+    "витамин рр": {
+      "level": "molecular",
+      "synonyms": [
+        "vitamin pp",
+        "niacin",
+        "nicotinic acid"
+      ]
+    },
+    "изониазид": {
+      "level": "molecular",
+      "synonyms": [
+        "изониазид",
+        "isoniazid"
+      ]
+    },
+    "тиамин": {
+      "level": "molecular",
+      "synonyms": [
+        "thiamine"
+      ]
+    },
+    "тиаминаза": {
+      "level": "molecular",
+      "synonyms": [
+        "тиаминаза",
+        "thiaminase"
+      ]
+    },
+    "пируватдегидрогеназный комплекс": {
+      "level": "molecular",
+      "synonyms": [
+        "pyruvate dehydrogenase complex"
+      ]
+    },
+    "тпф": {
+      "level": "molecular",
+      "synonyms": [
+        "ТПФ",
+        "tpf"
+      ]
+    },
+    "полиневрит": {
+      "level": "molecular",
+      "synonyms": [
+        "polyneuritis"
+      ]
+    },
+    "гиповитаминоз": {
+      "level": "molecular",
+      "synonyms": [
+        "гиповитаминоз",
+        "hypovitaminosis"
+      ]
+    },
+    "одноуглеродные фрагменты": {
+      "level": "molecular",
+      "synonyms": [
+        "one-carbon units",
+        "one-carbon fragments"
+      ]
+    },
+    "тгфк": {
+      "level": "molecular",
+      "synonyms": [
+        "ТГФК",
+        "thfa"
+      ]
+    },
+    "мегалобластическая анемия": {
+      "level": "molecular",
+      "synonyms": [
+        "megaloblastic anemia"
+      ]
+    },
+    "реакции трансметилирования": {
+      "level": "molecular",
+      "synonyms": [
+        "transmethylation reactions"
+      ]
+    },
+    "метил-в12": {
+      "level": "molecular",
+      "synonyms": [
+        "метил-В12",
+        "methyl-b12",
+        "methylcobalamin"
+      ]
+    },
+    "метилмалонил-коа-мутаза": {
+      "level": "molecular",
+      "synonyms": [
+        "methylmalonyl-coa mutase"
+      ]
+    },
+    "витамин в12": {
+      "level": "molecular",
+      "synonyms": [
+        "витамин В12",
+        "vitamin b12",
+        "cobalamin"
+      ]
+    },
+    "реакции декарбоксилирования": {
+      "level": "molecular",
+      "synonyms": [
+        "decarboxylation reactions"
+      ]
+    },
+    "декарбоксилазы": {
+      "level": "molecular",
+      "synonyms": [
+        "декарбоксилазы",
+        "decarboxylases"
+      ]
+    },
+    "пеллагроподобный дерматит": {
+      "level": "molecular",
+      "synonyms": [
+        "pellagra-like dermatitis"
+      ]
+    },
+    "пиридоксин": {
+      "level": "molecular",
+      "synonyms": [
+        "пиридоксин",
+        "pyridoxine"
+      ]
+    },
+    "активация ацетата и жирных кислот": {
+      "level": "molecular",
+      "synonyms": [
+        "activation of acetate and fatty acids"
+      ]
+    },
+    "hs-коа": {
+      "level": "molecular",
+      "synonyms": [
+        "HS-КоА"
+      ]
+    },
+    "цинга": {
+      "level": "molecular",
+      "synonyms": [
+        "scurvy"
+      ]
+    },
+    "авитаминоз": {
+      "level": "molecular",
+      "synonyms": [
+        "авитаминоз",
+        "avitaminosis"
+      ]
+    },
+    "гиалуронидаза": {
+      "level": "molecular",
+      "synonyms": [
+        "hyaluronidase"
+      ]
+    },
+    "флавоноиды": {
+      "level": "molecular",
+      "synonyms": [
+        "флавоноиды",
+        "flavonoids"
+      ]
+    },
+    "повышение проницаемости сосудов": {
+      "level": "molecular",
+      "synonyms": [
+        "increased vascular permeability"
+      ]
+    },
+    "гидроксилирование аминокислот лизина и пролина": {
+      "level": "molecular",
+      "synonyms": [
+        "hydroxylation of lysine and proline"
+      ]
+    },
+    "гидроксилирование": {
+      "level": "molecular",
+      "synonyms": [
+        "гидроксилирование",
+        "hydroxylation"
+      ]
+    },
+    "биосинтез пуриновых нуклеотидов": {
+      "level": "molecular",
+      "synonyms": [
+        "purine nucleotide biosynthesis"
+      ]
+    },
+    "биотин": {
+      "level": "molecular",
+      "synonyms": [
+        "биотин",
+        "biotin"
+      ]
+    },
+    "микросомы печени": {
+      "level": "molecular",
+      "synonyms": [
+        "liver microsomes"
+      ]
+    },
+    "ксенобиотики": {
+      "level": "molecular",
+      "synonyms": [
+        "ксенобиотики",
+        "xenobiotics"
+      ]
+    },
+    "стероидные гормоны и желчные кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "steroid hormones and bile acids"
+      ]
+    },
+    "холестерин": {
+      "level": "molecular",
+      "synonyms": [
+        "холестерин",
+        "cholesterol"
+      ]
+    },
+    "атф-аза": {
+      "level": "molecular",
+      "synonyms": [
+        "atpase"
+      ]
+    },
+    "синтез атф": {
+      "level": "molecular",
+      "synonyms": [
+        "atp synthesis"
+      ]
+    },
+    "протонный электрохимический потенциал": {
+      "level": "molecular",
+      "synonyms": [
+        "протонный электрохимический потенциал",
+        "proton electrochemical potential"
+      ]
+    },
+    "атф": {
+      "level": "molecular",
+      "synonyms": [
+        "atp"
+      ]
+    },
+    "атф-синтаза": {
+      "level": "molecular",
+      "synonyms": [
+        "АТФ-синтаза",
+        "atp synthase"
+      ]
+    },
+    "ацетил-sкоа": {
+      "level": "molecular",
+      "synonyms": [
+        "ацетил-SКоА"
+      ]
+    },
+    "матрикс и внутренняя мембрана митохондрий": {
+      "level": "molecular",
+      "synonyms": [
+        "mitochondrial matrix and inner membrane"
+      ]
+    },
+    "ферменты цтк": {
+      "level": "molecular",
+      "synonyms": [
+        "ферменты ЦТК",
+        "tca cycle enzymes",
+        "citric acid cycle enzymes"
+      ]
+    },
+    "дыхательная цепь": {
+      "level": "molecular",
+      "synonyms": [
+        "respiratory chain",
+        "electron transport chain"
+      ]
+    },
+    "восстановительные эквиваленты": {
+      "level": "molecular",
+      "synonyms": [
+        "восстановительные эквиваленты",
+        "reducing equivalents"
+      ]
+    },
+    "глюкокиназа": {
+      "level": "molecular",
+      "synonyms": [
+        "glucokinase"
+      ]
+    },
+    "глюкозо-6фосфат": {
+      "level": "molecular",
+      "synonyms": [
+        "glucose-6-phosphate"
+      ]
+    },
+    "гексокиназа": {
+      "level": "molecular",
+      "synonyms": [
+        "гексокиназа",
+        "hexokinase"
+      ]
+    },
+    "перенос концевого олигосахарида": {
+      "level": "molecular",
+      "synonyms": [
+        "terminal oligosaccharide transfer"
+      ]
+    },
+    "1 4 1 6-трансгликозидаза": {
+      "level": "molecular",
+      "synonyms": [
+        "1,4→1,6-трансгликозидаза",
+        "1,4-1,6-transglycosidase"
+      ]
+    },
+    "синтез и распад гликогена": {
+      "level": "molecular",
+      "synonyms": [
+        "glycogen synthesis and breakdown",
+        "glycogenesis and glycogenolysis"
+      ]
+    },
+    "гликогенсинтаза и гликогенфосфорилаза": {
+      "level": "molecular",
+      "synonyms": [
+        "гликогенсинтаза и гликогенфосфорилаза",
+        "glycogen synthase and glycogen phosphorylase"
+      ]
+    },
+    "глюкозо-6-фосфатаза": {
+      "level": "molecular",
+      "synonyms": [
+        "глюкозо-6-фосфатаза",
+        "glucose-6-phosphatase"
+      ]
+    },
+    "поддержание концентрации глюкозы в крови": {
+      "level": "molecular",
+      "synonyms": [
+        "maintenance of blood glucose concentration"
+      ]
+    },
+    "гликоген печени": {
+      "level": "molecular",
+      "synonyms": [
+        "гликоген печени",
+        "liver glycogen"
+      ]
+    },
+    "гидролиз олиго- и полисахаридов": {
+      "level": "molecular",
+      "synonyms": [
+        "hydrolysis of oligo- and polysaccharides"
+      ]
+    },
+    "переваривание углеводов": {
+      "level": "molecular",
+      "synonyms": [
+        "переваривание углеводов",
+        "carbohydrate digestion"
+      ]
+    },
+    "гидролиз 1,4-гликозидных связей": {
+      "level": "molecular",
+      "synonyms": [
+        "hydrolysis of 1,4-glycosidic bonds"
+      ]
+    },
+    "α-амилаза слюны": {
+      "level": "molecular",
+      "synonyms": [
+        "α-амилаза слюны",
+        "salivary α-amylase"
+      ]
+    },
+    "разрыв 1,6-связей": {
+      "level": "molecular",
+      "synonyms": [
+        "cleavage of 1,6-bonds"
+      ]
+    },
+    "деветвящий фермент": {
+      "level": "molecular",
+      "synonyms": [
+        "деветвящий фермент",
+        "debranching enzyme"
+      ]
+    },
+    "окисление": {
+      "level": "molecular",
+      "synonyms": [
+        "oxidation"
+      ]
+    },
+    "3-фосфоглицериновый альдегид": {
+      "level": "molecular",
+      "synonyms": [
+        "3-фосфоглицериновый альдегид",
+        "3-phosphoglyceraldehyde",
+        "glyceraldehyde 3-phosphate"
+      ]
+    },
+    "энзимопатии": {
+      "level": "molecular",
+      "synonyms": [
+        "enzymopathies"
+      ]
+    },
+    "болезни гликогена": {
+      "level": "molecular",
+      "synonyms": [
+        "болезни гликогена",
+        "glycogen storage diseases",
+        "glycogenoses"
+      ]
+    },
+    "восстановление пирувата до молочной кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "reduction of pyruvate to lactic acid"
+      ]
+    },
+    "надн н": {
+      "level": "molecular",
+      "synonyms": [
+        "НАДН Н+",
+        "nadh",
+        "nad"
+      ]
+    },
+    "метаболический процесс": {
+      "level": "molecular",
+      "synonyms": [
+        "metabolic process"
+      ]
+    },
+    "анаэробный гликолиз": {
+      "level": "molecular",
+      "synonyms": [
+        "анаэробный гликолиз",
+        "anaerobic glycolysis"
+      ]
+    },
+    "регуляция метаболического процесса": {
+      "level": "molecular",
+      "synonyms": [
+        "regulation of metabolic process"
+      ]
+    },
+    "регуляторные ферменты": {
+      "level": "molecular",
+      "synonyms": [
+        "регуляторные ферменты",
+        "regulatory enzymes"
+      ]
+    },
+    "этиловый спирт": {
+      "level": "molecular",
+      "synonyms": [
+        "ethanol",
+        "ethyl alcohol"
+      ]
+    },
+    "спиртовое брожение": {
+      "level": "molecular",
+      "synonyms": [
+        "спиртовое брожение",
+        "alcoholic fermentation"
+      ]
+    },
+    "метаболизм в печени": {
+      "level": "molecular",
+      "synonyms": [
+        "hepatic metabolism",
+        "liver metabolism"
+      ]
+    },
+    "этанол": {
+      "level": "molecular",
+      "synonyms": [
+        "этанол",
+        "ethanol"
+      ]
+    },
+    "ритм питания": {
+      "level": "molecular",
+      "synonyms": [
+        "feeding rhythm",
+        "meal pattern"
+      ]
+    },
+    "метаболизм глюкозы": {
+      "level": "molecular",
+      "synonyms": [
+        "метаболизм глюкозы",
+        "glucose metabolism"
+      ]
+    },
+    "регуляция необратимых стадий": {
+      "level": "molecular",
+      "synonyms": [
+        "regulation of irreversible steps"
+      ]
+    },
+    "гликолиз и глюконеогенез": {
+      "level": "molecular",
+      "synonyms": [
+        "гликолиз и глюконеогенез",
+        "glycolysis and gluconeogenesis"
+      ]
+    },
+    "регуляция активности ферментов": {
+      "level": "molecular",
+      "synonyms": [
+        "regulation of enzyme activity"
+      ]
+    },
+    "ферменты гликолиза и глюконеогенеза": {
+      "level": "molecular",
+      "synonyms": [
+        "ферменты гликолиза и глюконеогенеза",
+        "enzymes of glycolysis and gluconeogenesis"
+      ]
+    },
+    "пентозо-фосфатный цикл": {
+      "level": "molecular",
+      "synonyms": [
+        "пентозо-фосфатный цикл",
+        "pentose phosphate cycle",
+        "pentose phosphate pathway"
+      ]
+    },
+    "восстановленные коферменты": {
+      "level": "molecular",
+      "synonyms": [
+        "reduced coenzymes"
+      ]
+    },
+    "надфн": {
+      "level": "molecular",
+      "synonyms": [
+        "НАДФН",
+        "nadph"
+      ]
+    },
+    "фосфопентозы": {
+      "level": "molecular",
+      "synonyms": [
+        "phosphopentoses"
+      ]
+    },
+    "глюкозо-6-фосфат": {
+      "level": "molecular",
+      "synonyms": [
+        "glucose-6-phosphate"
+      ]
+    },
+    "фосфорибозы": {
+      "level": "molecular",
+      "synonyms": [
+        "фосфорибозы",
+        "phosphoriboses"
+      ]
+    },
+    "6-фосфоглюконатдегидрогеназа": {
+      "level": "molecular",
+      "synonyms": [
+        "6-фосфоглюконатдегидрогеназа",
+        "6-phosphogluconate dehydrogenase"
+      ]
+    },
+    "пентозофосфатный цикл": {
+      "level": "molecular",
+      "synonyms": [
+        "пентозофосфатный цикл",
+        "pentose phosphate cycle",
+        "pentose phosphate pathway"
+      ]
+    },
+    "мультиферментный комплекс": {
+      "level": "molecular",
+      "synonyms": [
+        "мультиферментный комплекс",
+        "multienzyme complex"
+      ]
+    },
+    "галактоземия": {
+      "level": "molecular",
+      "synonyms": [
+        "galactosemia"
+      ]
+    },
+    "галактозо-1-фосфат-уридилтрансфераза": {
+      "level": "molecular",
+      "synonyms": [
+        "галактозо-1-фосфат-уридилтрансфераза",
+        "galactose-1-phosphate uridylyltransferase"
+      ]
+    },
+    "распад гликогена": {
+      "level": "molecular",
+      "synonyms": [
+        "glycogen breakdown",
+        "glycogenolysis"
+      ]
+    },
+    "фруктозо-1-фосфат": {
+      "level": "molecular",
+      "synonyms": [
+        "фруктозо-1-фосфат",
+        "fructose-1-phosphate"
+      ]
+    },
+    "фруктоземия": {
+      "level": "molecular",
+      "synonyms": [
+        "fructosemia"
+      ]
+    },
+    "остаточные хиломикроны": {
+      "level": "molecular",
+      "synonyms": [
+        "остаточные хиломикроны",
+        "remnant chylomicrons",
+        "chylomicron remnants"
+      ]
+    },
+    "триацилглицеролы": {
+      "level": "molecular",
+      "synonyms": [
+        "triacylglycerols"
+      ]
+    },
+    "хиломикроны": {
+      "level": "molecular",
+      "synonyms": [
+        "хиломикроны",
+        "chylomicrons"
+      ]
+    },
+    "карнитин": {
+      "level": "molecular",
+      "synonyms": [
+        "carnitine"
+      ]
+    },
+    "ацил-коа": {
+      "level": "molecular",
+      "synonyms": [
+        "ацил-КоА",
+        "acyl-coa"
+      ]
+    },
+    "кетоновые тела": {
+      "level": "molecular",
+      "synonyms": [
+        "ketone bodies"
+      ]
+    },
+    "бета-окисление": {
+      "level": "molecular",
+      "synonyms": [
+        "beta-oxidation"
+      ]
+    },
+    "высшие жирные кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "высшие жирные кислоты",
+        "higher fatty acids",
+        "long-chain fatty acids"
+      ]
+    },
+    "энергия": {
+      "level": "molecular",
+      "synonyms": [
+        "energy"
+      ]
+    },
+    "ацетоацетат": {
+      "level": "molecular",
+      "synonyms": [
+        "ацетоацетат",
+        "acetoacetate"
+      ]
+    },
+    "мевалонат": {
+      "level": "molecular",
+      "synonyms": [
+        "mevalonate"
+      ]
+    },
+    "омг-sкоа-редуктаза": {
+      "level": "molecular",
+      "synonyms": [
+        "ОМГ-SКоА-редуктаза"
+      ]
+    },
+    "витамин d3": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "липиды": {
+      "level": "molecular",
+      "synonyms": [
+        "lipids"
+      ]
+    },
+    "липопротеиды": {
+      "level": "molecular",
+      "synonyms": [
+        "липопротеиды",
+        "lipoproteins"
+      ]
+    },
+    "лпвп": {
+      "level": "molecular",
+      "synonyms": [
+        "ЛПВП",
+        "hdl"
+      ]
+    },
+    "эфир холестерина": {
+      "level": "molecular",
+      "synonyms": [
+        "cholesterol ester"
+      ]
+    },
+    "лецитинхолестеролацетилтрансфераза лхат": {
+      "level": "molecular",
+      "synonyms": [
+        "лецитинхолестеролацетилтрансфераза (ЛХАТ)",
+        "lecithin-cholesterol acyltransferase (lcat)"
+      ]
+    },
+    "гидрофобное ядро": {
+      "level": "molecular",
+      "synonyms": [
+        "hydrophobic core"
+      ]
+    },
+    "ядро липопротеидов": {
+      "level": "molecular",
+      "synonyms": [
+        "lipoprotein core"
+      ]
+    },
+    "триацилглицериды": {
+      "level": "molecular",
+      "synonyms": [
+        "триацилглицериды",
+        "triacylglycerides"
+      ]
+    },
+    "метаболизм жирных кислот": {
+      "level": "molecular",
+      "synonyms": [
+        "fatty acid metabolism"
+      ]
+    },
+    "биосинтез жирных кислот": {
+      "level": "molecular",
+      "synonyms": [
+        "биосинтез жирных кислот",
+        "fatty acid biosynthesis"
+      ]
+    },
+    "липопротеинлипаза": {
+      "level": "molecular",
+      "synonyms": [
+        "липопротеинлипаза",
+        "lipoprotein lipase"
+      ]
+    },
+    "остаточные хиломикроны и остаточные лпонп": {
+      "level": "molecular",
+      "synonyms": [
+        "остаточные хиломикроны и остаточные ЛПОНП",
+        "chylomicron remnants and remnant lipoproteins"
+      ]
+    },
+    "пальмитат": {
+      "level": "molecular",
+      "synonyms": [
+        "palmitate"
+      ]
+    },
+    "синтаза жирных кислот": {
+      "level": "molecular",
+      "synonyms": [
+        "синтаза жирных кислот",
+        "fatty acid synthase"
+      ]
+    },
+    "цикл кребса": {
+      "level": "molecular",
+      "synonyms": [
+        "krebs cycle",
+        "citric acid cycle"
+      ]
+    },
+    "цитрат": {
+      "level": "molecular",
+      "synonyms": [
+        "цитрат",
+        "citrate"
+      ]
+    },
+    "малонил-коа": {
+      "level": "molecular",
+      "synonyms": [
+        "malonyl-coa"
+      ]
+    },
+    "ацетил-коа-карбоксилаза": {
+      "level": "molecular",
+      "synonyms": [
+        "ацетил-КоА-карбоксилаза",
+        "acetyl-coa carboxylase"
+      ]
+    },
+    "ацетил": {
+      "level": "molecular",
+      "synonyms": [
+        "acetyl"
+      ]
+    },
+    "синтез жиров": {
+      "level": "molecular",
+      "synonyms": [
+        "fat synthesis",
+        "lipid synthesis"
+      ]
+    },
+    "липопротеины": {
+      "level": "molecular",
+      "synonyms": [
+        "lipoproteins"
+      ]
+    },
+    "синтез фосфолипидов": {
+      "level": "molecular",
+      "synonyms": [
+        "phospholipid synthesis"
+      ]
+    },
+    "фосфолипиды": {
+      "level": "molecular",
+      "synonyms": [
+        "фосфолипиды",
+        "phospholipids"
+      ]
+    },
+    "атеросклероз": {
+      "level": "molecular",
+      "synonyms": [
+        "atherosclerosis"
+      ]
+    },
+    "ишемическая болезнь сердца": {
+      "level": "molecular",
+      "synonyms": [
+        "ischemic heart disease",
+        "coronary artery disease"
+      ]
+    },
+    "бляшки": {
+      "level": "molecular",
+      "synonyms": [
+        "бляшки",
+        "plaques"
+      ]
+    },
+    "гиперхолестеринемия": {
+      "level": "molecular",
+      "synonyms": [
+        "гиперхолестеринемия",
+        "hypercholesterolemia"
+      ]
+    },
+    "жировая инфильтрация печени": {
+      "level": "molecular",
+      "synonyms": [
+        "fatty liver infiltration",
+        "hepatic steatosis"
+      ]
+    },
+    "нейтральные жиры": {
+      "level": "molecular",
+      "synonyms": [
+        "нейтральные жиры",
+        "neutral fats",
+        "triglycerides"
+      ]
+    },
+    "s-аденозилметионин": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "омг-коа-редуктаза": {
+      "level": "molecular",
+      "synonyms": [
+        "hmg-coa reductase"
+      ]
+    },
+    "статины": {
+      "level": "molecular",
+      "synonyms": [
+        "статины",
+        "statins"
+      ]
+    },
+    "желчные кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "bile acids"
+      ]
+    },
+    "секвестранты желчных кислот": {
+      "level": "molecular",
+      "synonyms": [
+        "секвестранты желчных кислот",
+        "bile acid sequestrants"
+      ]
+    },
+    "лп-липаза": {
+      "level": "molecular",
+      "synonyms": [
+        "lipoprotein lipase"
+      ]
+    },
+    "фибраты": {
+      "level": "molecular",
+      "synonyms": [
+        "фибраты",
+        "fibrates"
+      ]
+    },
+    "лпонп": {
+      "level": "molecular",
+      "synonyms": [
+        "vldl"
+      ]
+    },
+    "никотиновая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "никотиновая кислота",
+        "nicotinic acid",
+        "niacin"
+      ]
+    },
+    "пул аминокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "пул аминокислот",
+        "amino acid pool"
+      ]
+    },
+    "белки": {
+      "level": "molecular",
+      "synonyms": [
+        "proteins"
+      ]
+    },
+    "свободные аминокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "свободные аминокислоты",
+        "free amino acids"
+      ]
+    },
+    "аминокислота": {
+      "level": "molecular",
+      "synonyms": [
+        "amino acid"
+      ]
+    },
+    "дезаминирование": {
+      "level": "molecular",
+      "synonyms": [
+        "дезаминирование",
+        "deamination"
+      ]
+    },
+    "глутаминовая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "глутаминовая кислота",
+        "glutamic acid",
+        "glutamate"
+      ]
+    },
+    "аминотрансферазы": {
+      "level": "molecular",
+      "synonyms": [
+        "aminotransferases"
+      ]
+    },
+    "α-кетоглутарат": {
+      "level": "molecular",
+      "synonyms": [
+        "α-кетоглутарат",
+        "α-ketoglutarate",
+        "alpha-ketoglutarate"
+      ]
+    },
+    "трансаминирование": {
+      "level": "molecular",
+      "synonyms": [
+        "transamination"
+      ]
+    },
+    "аланинаминотрансфераза": {
+      "level": "molecular",
+      "synonyms": [
+        "аланинаминотрансфераза",
+        "alanine aminotransferase"
+      ]
+    },
+    "заболевание": {
+      "level": "molecular",
+      "synonyms": [
+        "disease"
+      ]
+    },
+    "активность индикаторных ферментов": {
+      "level": "molecular",
+      "synonyms": [
+        "активность индикаторных ферментов",
+        "indicator enzyme activity"
+      ]
+    },
+    "цтк": {
+      "level": "molecular",
+      "synonyms": [
+        "tca cycle",
+        "citric acid cycle",
+        "krebs cycle"
+      ]
+    },
+    "глутаминсинтетаза": {
+      "level": "molecular",
+      "synonyms": [
+        "глутаминсинтетаза",
+        "glutamine synthetase"
+      ]
+    },
+    "оксалоацетат": {
+      "level": "molecular",
+      "synonyms": [
+        "oxaloacetate"
+      ]
+    },
+    "фумарат": {
+      "level": "molecular",
+      "synonyms": [
+        "фумарат",
+        "fumarate"
+      ]
+    },
+    "биосинтез мочевины": {
+      "level": "molecular",
+      "synonyms": [
+        "биосинтез мочевины",
+        "urea biosynthesis",
+        "urea synthesis"
+      ]
+    },
+    "гипераммониемия": {
+      "level": "molecular",
+      "synonyms": [
+        "hyperammonemia"
+      ]
+    },
+    "фенилаланин и тирозин": {
+      "level": "molecular",
+      "synonyms": [
+        "фенилаланин и тирозин",
+        "phenylalanine and tyrosine"
+      ]
+    },
+    "основной обмен": {
+      "level": "molecular",
+      "synonyms": [
+        "basal metabolism",
+        "basal metabolic rate"
+      ]
+    },
+    "адреналин": {
+      "level": "molecular",
+      "synonyms": [
+        "адреналин",
+        "adrenaline",
+        "epinephrine"
+      ]
+    },
+    "биогенные амины": {
+      "level": "molecular",
+      "synonyms": [
+        "biogenic amines"
+      ]
+    },
+    "моноаминооксидаза": {
+      "level": "molecular",
+      "synonyms": [
+        "моноаминооксидаза",
+        "monoamine oxidase"
+      ]
+    },
+    "метильные группы": {
+      "level": "molecular",
+      "synonyms": [
+        "methyl groups"
+      ]
+    },
+    "sam": {
+      "level": "molecular",
+      "synonyms": [
+        "s-аденозилметионин",
+        "адеметионин"
+      ]
+    },
+    "парные желчные кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "парные желчные кислоты",
+        "conjugated bile acids"
+      ]
+    },
+    "белок": {
+      "level": "molecular",
+      "synonyms": [
+        "protein"
+      ]
+    },
+    "альбинизм": {
+      "level": "molecular",
+      "synonyms": [
+        "albinism"
+      ]
+    },
+    "меланин": {
+      "level": "molecular",
+      "synonyms": [
+        "меланин",
+        "melanin"
+      ]
+    },
+    "тирозинемия": {
+      "level": "molecular",
+      "synonyms": [
+        "tyrosinemia"
+      ]
+    },
+    "тирозин": {
+      "level": "molecular",
+      "synonyms": [
+        "тирозин",
+        "tyrosine"
+      ]
+    },
+    "серин": {
+      "level": "molecular",
+      "synonyms": [
+        "серин",
+        "serine"
+      ]
+    },
+    "цитруллин": {
+      "level": "molecular",
+      "synonyms": [
+        "citrulline"
+      ]
+    },
+    "орнитин": {
+      "level": "molecular",
+      "synonyms": [
+        "орнитин",
+        "ornithine"
+      ]
+    },
+    "орнитиновый цикл": {
+      "level": "molecular",
+      "synonyms": [
+        "ornithine cycle",
+        "urea cycle"
+      ]
+    },
+    "катаболизм пуринов": {
+      "level": "process",
+      "synonyms": [
+        "purine catabolism"
+      ]
+    },
+    "пуриновые нуклеозиды": {
+      "level": "molecular",
+      "synonyms": [
+        "пуриновые нуклеозиды",
+        "purine nucleosides"
+      ]
+    },
+    "фосфорибозиламин": {
+      "level": "molecular",
+      "synonyms": [
+        "phosphoribosylamine"
+      ]
+    },
+    "фрпф": {
+      "level": "molecular",
+      "synonyms": [
+        "ФРПФ",
+        "prpp",
+        "phosphoribosyl pyrophosphate"
+      ]
+    },
+    "инозинмонофосфат": {
+      "level": "molecular",
+      "synonyms": [
+        "inosine monophosphate",
+        "imp"
+      ]
+    },
+    "имф": {
+      "level": "molecular",
+      "synonyms": [
+        "ИМФ",
+        "imp",
+        "inosine monophosphate"
+      ]
+    },
+    "нуклеозидмонофосфаты": {
+      "level": "molecular",
+      "synonyms": [
+        "nucleoside monophosphates"
+      ]
+    },
+    "аденин и гуанин": {
+      "level": "molecular",
+      "synonyms": [
+        "аденин и гуанин",
+        "adenine and guanine"
+      ]
+    },
+    "синтез нуклеиновых кислот": {
+      "level": "process",
+      "synonyms": [
+        "nucleic acid synthesis"
+      ]
+    },
+    "пуриновые основания": {
+      "level": "molecular",
+      "synonyms": [
+        "пуриновые основания",
+        "purine bases"
+      ]
+    },
+    "нарушение превращения оротовой кислоты в умф": {
+      "level": "process",
+      "synonyms": [
+        "disorder of orotic acid conversion to ump"
+      ]
+    },
+    "оротацидурия": {
+      "level": "molecular",
+      "synonyms": [
+        "оротацидурия",
+        "orotic aciduria"
+      ]
+    },
+    "подагра": {
+      "level": "disease",
+      "synonyms": [
+        "gout"
+      ]
+    },
+    "гиперурикемия": {
+      "level": "molecular",
+      "synonyms": [
+        "гиперурикемия",
+        "hyperuricemia"
+      ]
+    },
+    "нарушение ретро-контроля": {
+      "level": "process",
+      "synonyms": [
+        "disorder of feedback inhibition"
+      ]
+    },
+    "синтез пуриновых нуклеотидов": {
+      "level": "molecular",
+      "synonyms": [
+        "синтез пуриновых нуклеотидов",
+        "purine nucleotide synthesis"
+      ]
+    },
+    "катаболизм нуклеотидов": {
+      "level": "molecular",
+      "synonyms": [
+        "катаболизм нуклеотидов",
+        "nucleotide catabolism"
+      ]
+    },
+    "фрпфсинтетаза": {
+      "level": "molecular",
+      "synonyms": [
+        "ФРПФсинтетаза",
+        "prpp synthetase",
+        "phosphoribosyl pyrophosphate synthetase"
+      ]
+    },
+    "реутилизация пуриновых оснований": {
+      "level": "molecular",
+      "synonyms": [
+        "реутилизация пуриновых оснований",
+        "reutilization of purine bases",
+        "purine salvage"
+      ]
+    },
+    "мочевая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "uric acid"
+      ]
+    },
+    "аденин гуанин гипоксантин": {
+      "level": "molecular",
+      "synonyms": [
+        "аденин, гуанин, гипоксантин",
+        "adenine guanine hypoxanthine"
+      ]
+    },
+    "синдром леша – нихена": {
+      "level": "disease",
+      "synonyms": [
+        "lesch-nyhan syndrome"
+      ]
+    },
+    "гипоксантин-гуанинфосфорибозилтрансфераза": {
+      "level": "molecular",
+      "synonyms": [
+        "гипоксантин-гуанинфосфорибозилтрансфераза",
+        "hypoxanthine-guanine phosphoribosyltransferase"
+      ]
+    },
+    "восстановление дгфк в тгфк": {
+      "level": "process",
+      "synonyms": [
+        "reduction of dhf to thf"
+      ]
+    },
+    "дигидрофолатредуктаза": {
+      "level": "molecular",
+      "synonyms": [
+        "дигидрофолатредуктаза",
+        "dihydrofolate reductase"
+      ]
+    },
+    "тимидилатсинтаза": {
+      "level": "molecular",
+      "synonyms": [
+        "thymidylate synthase"
+      ]
+    },
+    "цитостатики": {
+      "level": "molecular",
+      "synonyms": [
+        "цитостатики",
+        "cytostatics"
+      ]
+    },
+    "корковый паралич": {
+      "level": "disease",
+      "synonyms": [
+        "cortical paralysis"
+      ]
+    },
+    "синтез пиримидиновых нуклеотидов": {
+      "level": "process",
+      "synonyms": [
+        "pyrimidine nucleotide synthesis"
+      ]
+    },
+    "пиримидиновые нуклеотиды": {
+      "level": "molecular",
+      "synonyms": [
+        "пиримидиновые нуклеотиды",
+        "pyrimidine nucleotides"
+      ]
+    },
+    "пиримидиновое кольцо": {
+      "level": "molecular",
+      "synonyms": [
+        "пиримидиновое кольцо",
+        "pyrimidine ring"
+      ]
+    },
+    "карбамоилфосфат": {
+      "level": "molecular",
+      "synonyms": [
+        "carbamoyl phosphate"
+      ]
+    },
+    "оротат": {
+      "level": "molecular",
+      "synonyms": [
+        "orotate"
+      ]
+    },
+    "дигидрооротат": {
+      "level": "molecular",
+      "synonyms": [
+        "дигидрооротат",
+        "dihydroorotate"
+      ]
+    },
+    "эндокринная система": {
+      "level": "molecular",
+      "synonyms": [
+        "endocrine system"
+      ]
+    },
+    "гормоны": {
+      "level": "molecular",
+      "synonyms": [
+        "гормоны",
+        "hormones"
+      ]
+    },
+    "гуморальная регуляция": {
+      "level": "molecular",
+      "synonyms": [
+        "humoral regulation"
+      ]
+    },
+    "гуморальные регуляторные факторы": {
+      "level": "molecular",
+      "synonyms": [
+        "гуморальные регуляторные факторы",
+        "humoral regulatory factors"
+      ]
+    },
+    "гормоны белково-пептидной природы": {
+      "level": "molecular",
+      "synonyms": [
+        "гормоны белково-пептидной природы",
+        "protein-peptide hormones"
+      ]
+    },
+    "гормоны - производные аминокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "гормоны - производные аминокислот",
+        "amino acid-derived hormones"
+      ]
+    },
+    "гормоны стероидной природы": {
+      "level": "molecular",
+      "synonyms": [
+        "гормоны стероидной природы",
+        "steroid hormones"
+      ]
+    },
+    "эйкозаноиды": {
+      "level": "molecular",
+      "synonyms": [
+        "эйкозаноиды",
+        "eicosanoids"
+      ]
+    },
+    "цамф": {
+      "level": "molecular",
+      "synonyms": [
+        "camp"
+      ]
+    },
+    "фосфодиэстераза": {
+      "level": "molecular",
+      "synonyms": [
+        "фосфодиэстераза",
+        "phosphodiesterase"
+      ]
+    },
+    "клеточная мембрана": {
+      "level": "molecular",
+      "synonyms": [
+        "cell membrane"
+      ]
+    },
+    "аденилатциклаза": {
+      "level": "molecular",
+      "synonyms": [
+        "аденилатциклаза",
+        "adenylate cyclase"
+      ]
+    },
+    "вторичные посредники": {
+      "level": "molecular",
+      "synonyms": [
+        "second messengers"
+      ]
+    },
+    "протеинкиназы": {
+      "level": "molecular",
+      "synonyms": [
+        "protein kinases"
+      ]
+    },
+    "изменение функциональной активности белков": {
+      "level": "molecular",
+      "synonyms": [
+        "changes in functional activity of proteins"
+      ]
+    },
+    "фосфорилирование": {
+      "level": "molecular",
+      "synonyms": [
+        "фосфорилирование",
+        "phosphorylation"
+      ]
+    },
+    "генетическая информация": {
+      "level": "molecular",
+      "synonyms": [
+        "genetic information"
+      ]
+    },
+    "мрнк": {
+      "level": "molecular",
+      "synonyms": [
+        "мРНК",
+        "mrna"
+      ]
+    },
+    "рибосомы": {
+      "level": "molecular",
+      "synonyms": [
+        "рибосомы",
+        "ribosomes"
+      ]
+    },
+    "метаботропные рецепторы": {
+      "level": "molecular",
+      "synonyms": [
+        "metabotropic receptors"
+      ]
+    },
+    "гидрофильные гормоны": {
+      "level": "molecular",
+      "synonyms": [
+        "гидрофильные гормоны",
+        "hydrophilic hormones"
+      ]
+    },
+    "белки-ферменты": {
+      "level": "molecular",
+      "synonyms": [
+        "enzyme proteins"
+      ]
+    },
+    "каталитические субъединицы протеинкиназ": {
+      "level": "molecular",
+      "synonyms": [
+        "каталитические субъединицы протеинкиназ",
+        "catalytic subunits of protein kinases"
+      ]
+    },
+    "фосфодиэстеразы": {
+      "level": "molecular",
+      "synonyms": [
+        "фосфодиэстеразы",
+        "phosphodiesterases"
+      ]
+    },
+    "рилизинг-факторы": {
+      "level": "molecular",
+      "synonyms": [
+        "releasing factors"
+      ]
+    },
+    "гипоталамус": {
+      "level": "molecular",
+      "synonyms": [
+        "гипоталамус",
+        "hypothalamus"
+      ]
+    },
+    "тропные гормоны": {
+      "level": "molecular",
+      "synonyms": [
+        "tropic hormones"
+      ]
+    },
+    "либерины": {
+      "level": "molecular",
+      "synonyms": [
+        "либерины",
+        "liberins",
+        "releasing hormones"
+      ]
+    },
+    "секреция тропных гормонов гипофиза": {
+      "level": "molecular",
+      "synonyms": [
+        "secretion of pituitary tropic hormones"
+      ]
+    },
+    "выработка тропных гормонов": {
+      "level": "molecular",
+      "synonyms": [
+        "production of tropic hormones"
+      ]
+    },
+    "проницаемость мембран для аминокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "membrane permeability to amino acids"
+      ]
+    },
+    "мобилизация жиров из жирового депо": {
+      "level": "molecular",
+      "synonyms": [
+        "mobilization of fats from fat depots"
+      ]
+    },
+    "жиры": {
+      "level": "molecular",
+      "synonyms": [
+        "жиры",
+        "fats",
+        "lipids"
+      ]
+    },
+    "поглощение глюкозы": {
+      "level": "molecular",
+      "synonyms": [
+        "glucose uptake"
+      ]
+    },
+    "соматомедин с": {
+      "level": "molecular",
+      "synonyms": [
+        "соматомедин С",
+        "somatomedin c"
+      ]
+    },
+    "синтез днк, рнк, белка": {
+      "level": "molecular",
+      "synonyms": [
+        "synthesis of dna, rna, protein"
+      ]
+    },
+    "соматомедины а и с": {
+      "level": "molecular",
+      "synonyms": [
+        "соматомедины А и С",
+        "somatomedins a and c"
+      ]
+    },
+    "сахарный диабет": {
+      "level": "molecular",
+      "synonyms": [
+        "diabetes mellitus"
+      ]
+    },
+    "гипергликемия": {
+      "level": "molecular",
+      "synonyms": [
+        "гипергликемия",
+        "hyperglycemia"
+      ]
+    },
+    "транскрипция отдельных генов": {
+      "level": "molecular",
+      "synonyms": [
+        "transcription of individual genes"
+      ]
+    },
+    "иодтиронины": {
+      "level": "molecular",
+      "synonyms": [
+        "иодтиронины",
+        "iodothyronines"
+      ]
+    },
+    "моно- и дииодтирозины": {
+      "level": "molecular",
+      "synonyms": [
+        "mono- and diiodotyrosines"
+      ]
+    },
+    "тирозиниодиназа": {
+      "level": "molecular",
+      "synonyms": [
+        "тирозиниодиназа",
+        "tyrosine iodinase"
+      ]
+    },
+    "трииодтиронин и тироксин": {
+      "level": "molecular",
+      "synonyms": [
+        "triiodothyronine and thyroxine"
+      ]
+    },
+    "мит и дит": {
+      "level": "molecular",
+      "synonyms": [
+        "МИТ и ДИТ",
+        "mit and dit"
+      ]
+    },
+    "синтез и секреция т3 и т4": {
+      "level": "molecular",
+      "synonyms": [
+        "synthesis and secretion of t3 and t4"
+      ]
+    },
+    "тиротропный гормон ттг": {
+      "level": "molecular",
+      "synonyms": [
+        "тиротропный гормон (ТТГ)",
+        "thyrotropin hormone tsh",
+        "thyroid-stimulating hormone tsh"
+      ]
+    },
+    "выработка тл и ттг": {
+      "level": "molecular",
+      "synonyms": [
+        "production of tl and tsh"
+      ]
+    },
+    "т3 и т4": {
+      "level": "molecular",
+      "synonyms": [
+        "Т3 и Т4",
+        "t3 and t4"
+      ]
+    },
+    "секреция адг": {
+      "level": "molecular",
+      "synonyms": [
+        "secretion of adh"
+      ]
+    },
+    "включение аминокислот в полипептидную цепь": {
+      "level": "molecular",
+      "synonyms": [
+        "incorporation of amino acids into the polypeptide chain"
+      ]
+    },
+    "гликогенолиз": {
+      "level": "molecular",
+      "synonyms": [
+        "glycogenolysis"
+      ]
+    },
+    "функция щитовидной железы": {
+      "level": "molecular",
+      "synonyms": [
+        "thyroid function"
+      ]
+    },
+    "тиоцианат": {
+      "level": "molecular",
+      "synonyms": [
+        "тиоцианат",
+        "thiocyanate"
+      ]
+    },
+    "кретинизм": {
+      "level": "molecular",
+      "synonyms": [
+        "cretinism"
+      ]
+    },
+    "тироксин": {
+      "level": "molecular",
+      "synonyms": [
+        "тироксин",
+        "thyroxine"
+      ]
+    },
+    "микседема": {
+      "level": "molecular",
+      "synonyms": [
+        "myxedema"
+      ]
+    },
+    "накопление недоокисленных метаболитов": {
+      "level": "molecular",
+      "synonyms": [
+        "accumulation of underoxidized metabolites"
+      ]
+    },
+    "нехватка кислорода": {
+      "level": "molecular",
+      "synonyms": [
+        "нехватка кислорода",
+        "oxygen deficiency",
+        "lack of oxygen"
+      ]
+    },
+    "перевозбуждение рецепторов коры": {
+      "level": "molecular",
+      "synonyms": [
+        "overexcitation of cortical receptors"
+      ]
+    },
+    "синтез тиреоидных гормонов": {
+      "level": "molecular",
+      "synonyms": [
+        "synthesis of thyroid hormones"
+      ]
+    },
+    "антагонисты тироксина": {
+      "level": "molecular",
+      "synonyms": [
+        "антагонисты тироксина",
+        "thyroxine antagonists"
+      ]
+    },
+    "липолиз": {
+      "level": "molecular",
+      "synonyms": [
+        "lipolysis"
+      ]
+    },
+    "выработка адреналина": {
+      "level": "molecular",
+      "synonyms": [
+        "production of adrenaline",
+        "epinephrine production"
+      ]
+    },
+    "отрицательный азотистый баланс": {
+      "level": "molecular",
+      "synonyms": [
+        "negative nitrogen balance"
+      ]
+    },
+    "распад белков": {
+      "level": "molecular",
+      "synonyms": [
+        "распад белков",
+        "protein breakdown",
+        "protein catabolism"
+      ]
+    },
+    "жирные кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "fatty acids"
+      ]
+    },
+    "компенсаторное разрастание щитовидной железы": {
+      "level": "molecular",
+      "synonyms": [
+        "compensatory thyroid hyperplasia",
+        "compensatory goiter"
+      ]
+    },
+    "эндемический зоб": {
+      "level": "molecular",
+      "synonyms": [
+        "эндемический зоб",
+        "endemic goiter"
+      ]
+    },
+    "гормончувствительная липаза": {
+      "level": "molecular",
+      "synonyms": [
+        "hormone-sensitive lipase"
+      ]
+    },
+    "β-клетки": {
+      "level": "molecular",
+      "synonyms": [
+        "β-клетки",
+        "beta cells"
+      ]
+    },
+    "синтез белка": {
+      "level": "molecular",
+      "synonyms": [
+        "protein synthesis"
+      ]
+    },
+    "диабетический кетоацидоз": {
+      "level": "molecular",
+      "synonyms": [
+        "diabetic ketoacidosis"
+      ]
+    },
+    "дефицит инсулина": {
+      "level": "molecular",
+      "synonyms": [
+        "дефицит инсулина",
+        "insulin deficiency"
+      ]
+    },
+    "прогестерон": {
+      "level": "molecular",
+      "synonyms": [
+        "progesterone"
+      ]
+    },
+    "синтез стероидных гормонов": {
+      "level": "molecular",
+      "synonyms": [
+        "синтез стероидных гормонов",
+        "steroid hormone synthesis"
+      ]
+    },
+    "стероидные гормоны": {
+      "level": "molecular",
+      "synonyms": [
+        "стероидные гормоны",
+        "steroid hormones"
+      ]
+    },
+    "прегненолон": {
+      "level": "molecular",
+      "synonyms": [
+        "pregnenolone"
+      ]
+    },
+    "гидроксилазы": {
+      "level": "molecular",
+      "synonyms": [
+        "hydroxylases"
+      ]
+    },
+    "синтез ферментов": {
+      "level": "molecular",
+      "synonyms": [
+        "enzyme synthesis"
+      ]
+    },
+    "глюкокортикоиды": {
+      "level": "molecular",
+      "synonyms": [
+        "глюкокортикоиды",
+        "glucocorticoids"
+      ]
+    },
+    "выработка кортиколиберина": {
+      "level": "molecular",
+      "synonyms": [
+        "corticotropin-releasing hormone production",
+        "crh production"
+      ]
+    },
+    "кортизол": {
+      "level": "molecular",
+      "synonyms": [
+        "кортизол",
+        "cortisol"
+      ]
+    },
+    "мобилизация жиров": {
+      "level": "molecular",
+      "synonyms": [
+        "fat mobilization"
+      ]
+    },
+    "катаболизм белков": {
+      "level": "molecular",
+      "synonyms": [
+        "protein catabolism"
+      ]
+    },
+    "окисление вжк": {
+      "level": "molecular",
+      "synonyms": [
+        "oxidation of fatty acids",
+        "fatty acid oxidation"
+      ]
+    },
+    "кетонемия": {
+      "level": "molecular",
+      "synonyms": [
+        "ketonemia"
+      ]
+    },
+    "глюкозурия": {
+      "level": "molecular",
+      "synonyms": [
+        "glucosuria"
+      ]
+    },
+    "утилизация глюкозы": {
+      "level": "molecular",
+      "synonyms": [
+        "glucose utilization"
+      ]
+    },
+    "азотистый баланс": {
+      "level": "molecular",
+      "synonyms": [
+        "nitrogen balance"
+      ]
+    },
+    "задержка nacl": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "альдостерон": {
+      "level": "molecular",
+      "synonyms": [
+        "альдостерон",
+        "aldosterone"
+      ]
+    },
+    "сперматогенез": {
+      "level": "molecular",
+      "synonyms": [
+        "spermatogenesis"
+      ]
+    },
+    "фсг": {
+      "level": "molecular",
+      "synonyms": [
+        "ФСГ",
+        "fsh",
+        "follicle-stimulating hormone"
+      ]
+    },
+    "выработка гонадотропинов": {
+      "level": "molecular",
+      "synonyms": [
+        "gonadotropin production"
+      ]
+    },
+    "тестостерон": {
+      "level": "molecular",
+      "synonyms": [
+        "тестостерон",
+        "testosterone"
+      ]
+    },
+    "синтез гликогена": {
+      "level": "molecular",
+      "synonyms": [
+        "glycogen synthesis"
+      ]
+    },
+    "синтез белков": {
+      "level": "molecular",
+      "synonyms": [
+        "protein synthesis"
+      ]
+    },
+    "гиперглюконеогенез": {
+      "level": "molecular",
+      "synonyms": [
+        "hypergluconeogenesis"
+      ]
+    },
+    "синтез днк": {
+      "level": "molecular",
+      "synonyms": [
+        "dna synthesis"
+      ]
+    },
+    "андрогены": {
+      "level": "molecular",
+      "synonyms": [
+        "андрогены",
+        "androgens"
+      ]
+    },
+    "мобилизация энергетических резервов": {
+      "level": "molecular",
+      "synonyms": [
+        "mobilization of energy reserves"
+      ]
+    },
+    "накопление жиров в печени": {
+      "level": "molecular",
+      "synonyms": [
+        "fat accumulation in the liver",
+        "hepatic steatosis"
+      ]
+    },
+    "желтое тело": {
+      "level": "molecular",
+      "synonyms": [
+        "желтое тело",
+        "corpus luteum"
+      ]
+    },
+    "рост и созревание фолликула": {
+      "level": "molecular",
+      "synonyms": [
+        "follicular growth and maturation"
+      ]
+    },
+    "фоллитропин фсг": {
+      "level": "molecular",
+      "synonyms": [
+        "фоллитропин (ФСГ)",
+        "follicle-stimulating hormone (fsh)"
+      ]
+    },
+    "эстрогены": {
+      "level": "molecular",
+      "synonyms": [
+        "estrogens"
+      ]
+    },
+    "клетки фолликула": {
+      "level": "molecular",
+      "synonyms": [
+        "клетки фолликула",
+        "follicular cells"
+      ]
+    },
+    "секреция фсг": {
+      "level": "molecular",
+      "synonyms": [
+        "fsh secretion"
+      ]
+    },
+    "активность специфических генов": {
+      "level": "molecular",
+      "synonyms": [
+        "activity of specific genes"
+      ]
+    },
+    "женские половые гормоны": {
+      "level": "molecular",
+      "synonyms": [
+        "женские половые гормоны",
+        "female sex hormones"
+      ]
+    },
+    "гликолиз и пентозо-фосфатный путь": {
+      "level": "molecular",
+      "synonyms": [
+        "glycolysis and pentose phosphate pathway"
+      ]
+    },
+    "недоразвитие половых органов и вторичных половых признаков": {
+      "level": "molecular",
+      "synonyms": [
+        "underdevelopment of reproductive organs and secondary sexual characteristics"
+      ]
+    },
+    "евнухоидизм": {
+      "level": "molecular",
+      "synonyms": [
+        "евнухоидизм",
+        "eunuchoidism"
+      ]
+    },
+    "анаболическая активность": {
+      "level": "molecular",
+      "synonyms": [
+        "anabolic activity"
+      ]
+    },
+    "стероидные анаболики": {
+      "level": "molecular",
+      "synonyms": [
+        "стероидные анаболики",
+        "steroid anabolics",
+        "anabolic steroids"
+      ]
+    },
+    "повышенная концентрация гормонов в крови": {
+      "level": "molecular",
+      "synonyms": [
+        "elevated hormone concentration in blood"
+      ]
+    },
+    "анаболические стероиды": {
+      "level": "molecular",
+      "synonyms": [
+        "анаболические стероиды",
+        "anabolic steroids"
+      ]
+    },
+    "выработка эндогенных гормонов": {
+      "level": "molecular",
+      "synonyms": [
+        "production of endogenous hormones"
+      ]
+    },
+    "экзогенные гормоны": {
+      "level": "molecular",
+      "synonyms": [
+        "экзогенные гормоны",
+        "exogenous hormones"
+      ]
+    },
+    "функция остеокластов": {
+      "level": "molecular",
+      "synonyms": [
+        "osteoclast function"
+      ]
+    },
+    "кальцитонин": {
+      "level": "molecular",
+      "synonyms": [
+        "кальцитонин",
+        "calcitonin"
+      ]
+    },
+    "функционирование анатомо-физиологических систем": {
+      "level": "molecular",
+      "synonyms": [
+        "functioning of anatomical and physiological systems"
+      ]
+    },
+    "гомеостаз кальция": {
+      "level": "molecular",
+      "synonyms": [
+        "гомеостаз кальция",
+        "calcium homeostasis"
+      ]
+    },
+    "резервуар кальция": {
+      "level": "molecular",
+      "synonyms": [
+        "calcium reservoir",
+        "calcium store"
+      ]
+    },
+    "костная ткань": {
+      "level": "molecular",
+      "synonyms": [
+        "костная ткань",
+        "bone tissue"
+      ]
+    },
+    "остеобласты": {
+      "level": "molecular",
+      "synonyms": [
+        "остеобласты",
+        "osteoblasts"
+      ]
+    },
+    "нарушение кальцификации костей": {
+      "level": "molecular",
+      "synonyms": [
+        "impaired bone calcification",
+        "disorder of bone calcification"
+      ]
+    },
+    "гипокальциемия": {
+      "level": "molecular",
+      "synonyms": [
+        "гипокальциемия",
+        "hypocalcemia"
+      ]
+    },
+    "эндопероксиды": {
+      "level": "molecular",
+      "synonyms": [
+        "endoperoxides"
+      ]
+    },
+    "простагландинсинтаза": {
+      "level": "molecular",
+      "synonyms": [
+        "простагландинсинтаза",
+        "prostaglandin synthase"
+      ]
+    },
+    "простагландины": {
+      "level": "molecular",
+      "synonyms": [
+        "prostaglandins"
+      ]
+    },
+    "тромбоксаны": {
+      "level": "molecular",
+      "synonyms": [
+        "thromboxanes"
+      ]
+    },
+    "лейкотриены": {
+      "level": "molecular",
+      "synonyms": [
+        "leukotrienes"
+      ]
+    },
+    "арахидоновая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "арахидоновая кислота",
+        "arachidonic acid"
+      ]
+    },
+    "мембранные рецепторы": {
+      "level": "molecular",
+      "synonyms": [
+        "membrane receptors"
+      ]
+    },
+    "синтез медиаторов": {
+      "level": "molecular",
+      "synonyms": [
+        "mediator synthesis",
+        "synthesis of mediators"
+      ]
+    },
+    "противовоспалительные препараты": {
+      "level": "molecular",
+      "synonyms": [
+        "противовоспалительные препараты",
+        "anti-inflammatory drugs",
+        "anti-inflammatory agents"
+      ]
+    },
+    "альбумины": {
+      "level": "molecular",
+      "synonyms": [
+        "albumins"
+      ]
+    },
+    "свободные жирные кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "свободные жирные кислоты",
+        "free fatty acids"
+      ]
+    },
+    "белки плазмы": {
+      "level": "molecular",
+      "synonyms": [
+        "plasma proteins"
+      ]
+    },
+    "свертывающая система крови": {
+      "level": "molecular",
+      "synonyms": [
+        "blood coagulation system",
+        "blood clotting system"
+      ]
+    },
+    "белковые факторы свертывающей системы": {
+      "level": "molecular",
+      "synonyms": [
+        "белковые факторы свертывающей системы",
+        "protein factors of the coagulation system",
+        "clotting factors"
+      ]
+    },
+    "иммунная система": {
+      "level": "molecular",
+      "synonyms": [
+        "immune system"
+      ]
+    },
+    "иммуноглобулины": {
+      "level": "molecular",
+      "synonyms": [
+        "иммуноглобулины",
+        "immunoglobulins"
+      ]
+    },
+    "α1-антитрипсин": {
+      "level": "molecular",
+      "synonyms": [
+        "alpha-1-antitrypsin",
+        "α1-antitrypsin"
+      ]
+    },
+    "медь": {
+      "level": "molecular",
+      "synonyms": [
+        "copper"
+      ]
+    },
+    "церулоплазмин": {
+      "level": "molecular",
+      "synonyms": [
+        "церулоплазмин",
+        "ceruloplasmin"
+      ]
+    },
+    "желчь": {
+      "level": "molecular",
+      "synonyms": [
+        "bile"
+      ]
+    },
+    "экскреторные ферменты": {
+      "level": "molecular",
+      "synonyms": [
+        "экскреторные ферменты",
+        "excretory enzymes"
+      ]
+    },
+    "поражение органов": {
+      "level": "molecular",
+      "synonyms": [
+        "organ damage",
+        "organ injury"
+      ]
+    },
+    "индикаторные ферменты": {
+      "level": "molecular",
+      "synonyms": [
+        "индикаторные ферменты",
+        "indicator enzymes"
+      ]
+    },
+    "регуляция сосудистого тонуса": {
+      "level": "molecular",
+      "synonyms": [
+        "regulation of vascular tone"
+      ]
+    },
+    "кинины": {
+      "level": "molecular",
+      "synonyms": [
+        "кинины",
+        "kinins"
+      ]
+    },
+    "фибрин": {
+      "level": "molecular",
+      "synonyms": [
+        "fibrin"
+      ]
+    },
+    "фибриноген": {
+      "level": "molecular",
+      "synonyms": [
+        "фибриноген",
+        "fibrinogen"
+      ]
+    },
+    "ацидоз": {
+      "level": "molecular",
+      "synonyms": [
+        "acidosis"
+      ]
+    },
+    "лактатный ацидоз": {
+      "level": "molecular",
+      "synonyms": [
+        "лактатный ацидоз",
+        "lactic acidosis",
+        "lactate acidosis"
+      ]
+    },
+    "почечный ацидоз": {
+      "level": "molecular",
+      "synonyms": [
+        "почечный ацидоз",
+        "renal acidosis"
+      ]
+    },
+    "гемостаз": {
+      "level": "molecular",
+      "synonyms": [
+        "hemostasis"
+      ]
+    },
+    "γ-карбоксиглутаминовая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "gamma-carboxyglutamic acid"
+      ]
+    },
+    "факторы свертывания ii vii ix и x": {
+      "level": "molecular",
+      "synonyms": [
+        "факторы свертывания II, VII, IX и X"
+      ]
+    },
+    "тромбин": {
+      "level": "molecular",
+      "synonyms": [
+        "thrombin"
+      ]
+    },
+    "фактор ха": {
+      "level": "molecular",
+      "synonyms": [
+        "фактор Ха",
+        "factor xa"
+      ]
+    },
+    "фактор xiiiа": {
+      "level": "molecular",
+      "synonyms": [
+        "фактор XIIIа"
+      ]
+    },
+    "ретракция сгустка": {
+      "level": "molecular",
+      "synonyms": [
+        "clot retraction"
+      ]
+    },
+    "тромбостенин": {
+      "level": "molecular",
+      "synonyms": [
+        "тромбостенин",
+        "thrombosthenin"
+      ]
+    },
+    "фактор vii": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "тканевый тромбопластин": {
+      "level": "molecular",
+      "synonyms": [
+        "тканевый тромбопластин",
+        "tissue thromboplastin",
+        "tissue factor"
+      ]
+    },
+    "внешний путь коагуляции": {
+      "level": "molecular",
+      "synonyms": [
+        "extrinsic pathway of coagulation"
+      ]
+    },
+    "свертывание крови": {
+      "level": "molecular",
+      "synonyms": [
+        "blood coagulation",
+        "blood clotting"
+      ]
+    },
+    "антагонисты витамина к": {
+      "level": "molecular",
+      "synonyms": [
+        "антагонисты витамина К",
+        "vitamin k antagonists"
+      ]
+    },
+    "комплекс с тканевым фактором": {
+      "level": "molecular",
+      "synonyms": [
+        "tissue factor complex"
+      ]
+    },
+    "фактор viiа": {
+      "level": "molecular",
+      "synonyms": [
+        "фактор VIIа"
+      ]
+    },
+    "фактор xа": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "внутренний путь коагуляции": {
+      "level": "molecular",
+      "synonyms": [
+        "внутренний путь коагуляции",
+        "intrinsic pathway of coagulation"
+      ]
+    },
+    "фактор xii": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "коллаген": {
+      "level": "molecular",
+      "synonyms": [
+        "коллаген",
+        "collagen"
+      ]
+    },
+    "плазминоген": {
+      "level": "molecular",
+      "synonyms": [
+        "plasminogen"
+      ]
+    },
+    "активаторы плазминогена тап": {
+      "level": "molecular",
+      "synonyms": [
+        "активаторы плазминогена (ТАП)",
+        "tissue plasminogen activator (tpa)",
+        "tpa"
+      ]
+    },
+    "урокиназа и стрептокиназа": {
+      "level": "molecular",
+      "synonyms": [
+        "урокиназа и стрептокиназа",
+        "urokinase and streptokinase"
+      ]
+    },
+    "плазмин": {
+      "level": "molecular",
+      "synonyms": [
+        "plasmin"
+      ]
+    },
+    "α2-антиплазмин": {
+      "level": "molecular",
+      "synonyms": [
+        "α2-антиплазмин",
+        "alpha-2-antiplasmin"
+      ]
+    },
+    "антикоагулянты": {
+      "level": "molecular",
+      "synonyms": [
+        "антикоагулянты",
+        "anticoagulants"
+      ]
+    },
+    "антитромбин iii": {
+      "level": "molecular",
+      "synonyms": [
+        "антитромбин III"
+      ]
+    },
+    "комплекс с фактором viiiа": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "фактор iха": {
+      "level": "molecular",
+      "synonyms": [
+        "фактор IХа"
+      ]
+    },
+    "мембраны тромбоцитов": {
+      "level": "molecular",
+      "synonyms": [
+        "platelet membranes"
+      ]
+    },
+    "факторы iх и х": {
+      "level": "molecular",
+      "synonyms": [
+        "факторы IХ и Х"
+      ]
+    },
+    "фактор x": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "локальная концентрация факторов iх и х": {
+      "level": "molecular",
+      "synonyms": [
+        "локальная концентрация факторов IХ и Х"
+      ]
+    },
+    "накопление порфиринов": {
+      "level": "molecular",
+      "synonyms": [
+        "porphyrin accumulation"
+      ]
+    },
+    "порфирии": {
+      "level": "molecular",
+      "synonyms": [
+        "порфирии",
+        "porphyrias"
+      ]
+    },
+    "α2-макроглобулин": {
+      "level": "molecular",
+      "synonyms": [
+        "α2-макроглобулин",
+        "alpha-2-macroglobulin"
+      ]
+    },
+    "ингибитор протеиназ": {
+      "level": "molecular",
+      "synonyms": [
+        "ингибитор протеиназ",
+        "protease inhibitor"
+      ]
+    },
+    "нарушение синтеза гемоглобина": {
+      "level": "molecular",
+      "synonyms": [
+        "impaired hemoglobin synthesis"
+      ]
+    },
+    "талассемия": {
+      "level": "molecular",
+      "synonyms": [
+        "талассемия",
+        "thalassemia"
+      ]
+    },
+    "β-талассемия": {
+      "level": "molecular",
+      "synonyms": [
+        "beta-thalassemia"
+      ]
+    },
+    "hbа2": {
+      "level": "molecular",
+      "synonyms": [
+        "HbА2"
+      ]
+    },
+    "сукцинил-коа": {
+      "level": "molecular",
+      "synonyms": [
+        "сукцинил-КоА",
+        "succinyl-coa"
+      ]
+    },
+    "удф-глюкуронилтрансфераза": {
+      "level": "molecular",
+      "synonyms": [
+        "udp-glucuronosyltransferase"
+      ]
+    },
+    "билирубин": {
+      "level": "molecular",
+      "synonyms": [
+        "билирубин",
+        "bilirubin"
+      ]
+    },
+    "порфирия": {
+      "level": "molecular",
+      "synonyms": [
+        "porphyria"
+      ]
+    },
+    "уропорфириноген i": {
+      "level": "molecular",
+      "synonyms": [
+        "уропорфириноген I"
+      ]
+    },
+    "неврологические нарушения": {
+      "level": "molecular",
+      "synonyms": [
+        "neurological disorders"
+      ]
+    },
+    "серотонин": {
+      "level": "molecular",
+      "synonyms": [
+        "серотонин",
+        "serotonin"
+      ]
+    },
+    "гепатоциты": {
+      "level": "molecular",
+      "synonyms": [
+        "гепатоциты",
+        "hepatocytes"
+      ]
+    },
+    "вещества для других органов": {
+      "level": "organ",
+      "synonyms": [
+        "substances for other organs"
+      ]
+    },
+    "токсические соединения": {
+      "level": "organ",
+      "synonyms": [
+        "toxic compounds"
+      ]
+    },
+    "биохимическая трансформация": {
+      "level": "molecular",
+      "synonyms": [
+        "biochemical transformation"
+      ]
+    },
+    "детоксикация": {
+      "level": "molecular",
+      "synonyms": [
+        "детоксикация",
+        "detoxification"
+      ]
+    },
+    "обмен веществ": {
+      "level": "molecular",
+      "synonyms": [
+        "metabolism"
+      ]
+    },
+    "обмен углеводов": {
+      "level": "molecular",
+      "synonyms": [
+        "обмен углеводов",
+        "carbohydrate metabolism"
+      ]
+    },
+    "обмен липидов": {
+      "level": "molecular",
+      "synonyms": [
+        "обмен липидов",
+        "lipid metabolism"
+      ]
+    },
+    "обмен белков": {
+      "level": "molecular",
+      "synonyms": [
+        "обмен белков",
+        "protein metabolism"
+      ]
+    },
+    "повышение мобилизации жира": {
+      "level": "molecular",
+      "synonyms": [
+        "increased fat mobilization"
+      ]
+    },
+    "снижение гликогена": {
+      "level": "molecular",
+      "synonyms": [
+        "снижение гликогена",
+        "decreased glycogen"
+      ]
+    },
+    "выход таг из печени": {
+      "level": "molecular",
+      "synonyms": [
+        "release of tag from the liver"
+      ]
+    },
+    "нарушение синтеза фл": {
+      "level": "molecular",
+      "synonyms": [
+        "нарушение синтеза ФЛ",
+        "impaired synthesis of phospholipids"
+      ]
+    },
+    "липидный обмен": {
+      "level": "molecular",
+      "synonyms": [
+        "липидный обмен",
+        "lipid metabolism"
+      ]
+    },
+    "фаза модификации": {
+      "level": "molecular",
+      "synonyms": [
+        "modification phase"
+      ]
+    },
+    "обезвреживание": {
+      "level": "molecular",
+      "synonyms": [
+        "обезвреживание",
+        "neutralization"
+      ]
+    },
+    "альбумин": {
+      "level": "molecular",
+      "synonyms": [
+        "альбумин",
+        "albumin"
+      ]
+    },
+    "функциональное нарушение печени": {
+      "level": "molecular",
+      "synonyms": [
+        "functional liver disorder"
+      ]
+    },
+    "ксантиноксидаза": {
+      "level": "molecular",
+      "synonyms": [
+        "xanthine oxidase"
+      ]
+    },
+    "монооксигеназная система": {
+      "level": "molecular",
+      "synonyms": [
+        "monooxygenase system"
+      ]
+    },
+    "цитохром р-450": {
+      "level": "molecular",
+      "synonyms": [
+        "цитохром Р-450",
+        "cytochrome p-450"
+      ]
+    },
+    "микросомальные оксигеназы": {
+      "level": "molecular",
+      "synonyms": [
+        "микросомальные оксигеназы",
+        "microsomal oxygenases"
+      ]
+    },
+    "фаза конъюгации": {
+      "level": "molecular",
+      "synonyms": [
+        "фаза конъюгации",
+        "conjugation phase"
+      ]
+    },
+    "глюкуронилтрансфераза": {
+      "level": "molecular",
+      "synonyms": [
+        "glucuronyltransferase"
+      ]
+    },
+    "удф-глюкуроновая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "УДФ-глюкуроновая кислота",
+        "udp-glucuronic acid"
+      ]
+    },
+    "протеинкиназа a": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "гликозил- 4-6 -трансфераза": {
+      "level": "molecular",
+      "synonyms": [
+        "гликозил-(4-6)-трансфераза",
+        "glycosyl-4-6-transferase"
+      ]
+    },
+    "микросомальное окисление": {
+      "level": "molecular",
+      "synonyms": [
+        "микросомальное окисление",
+        "microsomal oxidation"
+      ]
+    },
+    "нейтральные липиды": {
+      "level": "molecular",
+      "synonyms": [
+        "нейтральные липиды",
+        "neutral lipids"
+      ]
+    },
+    "детоксицирующая функция печени": {
+      "level": "molecular",
+      "synonyms": [
+        "detoxifying function of the liver",
+        "liver detoxification function"
+      ]
+    },
+    "монооксигеназы": {
+      "level": "molecular",
+      "synonyms": [
+        "монооксигеназы",
+        "monooxygenases"
+      ]
+    },
+    "снижение холестерина": {
+      "level": "molecular",
+      "synonyms": [
+        "cholesterol reduction",
+        "cholesterol lowering"
+      ]
+    },
+    "водорастворимая фракция нкп": {
+      "level": "molecular",
+      "synonyms": [
+        "водорастворимая фракция НКП",
+        "water-soluble fraction of ncp"
+      ]
+    },
+    "антитела": {
+      "level": "molecular",
+      "synonyms": [
+        "антитела",
+        "antibodies"
+      ]
+    },
+    "стенка двенадцатиперстной кишки": {
+      "level": "molecular",
+      "synonyms": [
+        "duodenal wall",
+        "wall of the duodenum"
+      ]
+    },
+    "холецистокинин": {
+      "level": "molecular",
+      "synonyms": [
+        "холецистокинин",
+        "cholecystokinin"
+      ]
+    },
+    "секреция бикарбоната": {
+      "level": "molecular",
+      "synonyms": [
+        "bicarbonate secretion"
+      ]
+    },
+    "секретин": {
+      "level": "molecular",
+      "synonyms": [
+        "секретин",
+        "secretin"
+      ]
+    },
+    "амилоза": {
+      "level": "molecular",
+      "synonyms": [
+        "amylose"
+      ]
+    },
+    "микрофлора зоба": {
+      "level": "molecular",
+      "synonyms": [
+        "микрофлора зоба",
+        "crop microflora",
+        "microflora of the crop"
+      ]
+    },
+    "адипонектин": {
+      "level": "molecular",
+      "synonyms": [
+        "adiponectin"
+      ]
+    },
+    "рибонуклеиновая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "ribonucleic acid",
+        "rna"
+      ]
+    },
+    "d-рибоза": {
+      "level": "molecular",
+      "synonyms": [
+        "D-рибоза"
+      ]
+    },
+    "пентозофосфатный путь": {
+      "level": "molecular",
+      "synonyms": [
+        "pentose phosphate pathway"
+      ]
+    },
+    "d-седогептулоза": {
+      "level": "molecular",
+      "synonyms": [
+        "D-седогептулоза"
+      ]
+    },
+    "метаболическая реакция": {
+      "level": "molecular",
+      "synonyms": [
+        "metabolic reaction"
+      ]
+    },
+    "эфиры фосфорной кислоты сахаров": {
+      "level": "molecular",
+      "synonyms": [
+        "эфиры фосфорной кислоты сахаров",
+        "sugar phosphate esters",
+        "phosphate esters of sugars"
+      ]
+    },
+    "синильная кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "hydrocyanic acid",
+        "prussic acid"
+      ]
+    },
+    "цианогенные гликозиды": {
+      "level": "molecular",
+      "synonyms": [
+        "цианогенные гликозиды",
+        "cyanogenic glycosides"
+      ]
+    },
+    "линамарин": {
+      "level": "molecular",
+      "synonyms": [
+        "линамарин",
+        "linamarin"
+      ]
+    },
+    "незаменимые жирные кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "essential fatty acids"
+      ]
+    },
+    "полиненасыщенные жирные кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "полиненасыщенные жирные кислоты",
+        "polyunsaturated fatty acids"
+      ]
+    },
+    "задержка роста": {
+      "level": "molecular",
+      "synonyms": [
+        "growth retardation",
+        "stunted growth"
+      ]
+    },
+    "дефицит жира": {
+      "level": "molecular",
+      "synonyms": [
+        "дефицит жира",
+        "fat deficiency"
+      ]
+    },
+    "биологическая мембрана": {
+      "level": "molecular",
+      "synonyms": [
+        "biological membrane"
+      ]
+    },
+    "холестерол": {
+      "level": "molecular",
+      "synonyms": [
+        "холестерол",
+        "cholesterol"
+      ]
+    },
+    "7-дегидрохолестерол": {
+      "level": "molecular",
+      "synonyms": [
+        "7-dehydrocholesterol"
+      ]
+    },
+    "клетка животного": {
+      "level": "molecular",
+      "synonyms": [
+        "animal cell"
+      ]
+    },
+    "цистеин": {
+      "level": "molecular",
+      "synonyms": [
+        "cysteine"
+      ]
+    },
+    "аргинин": {
+      "level": "molecular",
+      "synonyms": [
+        "аргинин",
+        "arginine"
+      ]
+    },
+    "отрицательный рост": {
+      "level": "molecular",
+      "synonyms": [
+        "negative growth"
+      ]
+    },
+    "снижение содержания белка и жира в печени": {
+      "level": "molecular",
+      "synonyms": [
+        "decrease in protein and fat content in the liver"
+      ]
+    },
+    "белок и жир в печени": {
+      "level": "molecular",
+      "synonyms": [
+        "белок и жир в печени",
+        "protein and fat in the liver"
+      ]
+    },
+    "снижение в крови общего белка и гамма-глобулинов": {
+      "level": "molecular",
+      "synonyms": [
+        "decrease in blood total protein and gamma-globulins"
+      ]
+    },
+    "общий белок и гамма-глобулины": {
+      "level": "molecular",
+      "synonyms": [
+        "общий белок и гамма-глобулины",
+        "total protein and gamma-globulins"
+      ]
+    },
+    "ожирение печени и почек, снижение активности протеолитических ферментов поджелудочной железы": {
+      "level": "molecular",
+      "synonyms": [
+        "fatty liver and kidneys, decreased activity of pancreatic proteolytic enzymes"
+      ]
+    },
+    "ожирение печени": {
+      "level": "molecular",
+      "synonyms": [
+        "fatty liver",
+        "hepatic steatosis"
+      ]
+    },
+    "валин": {
+      "level": "molecular",
+      "synonyms": [
+        "валин",
+        "valine"
+      ]
+    },
+    "резкое снижение уровня гемоглобина": {
+      "level": "molecular",
+      "synonyms": [
+        "sharp decrease in hemoglobin level"
+      ]
+    },
+    "гистидин": {
+      "level": "molecular",
+      "synonyms": [
+        "гистидин",
+        "histidine"
+      ]
+    },
+    "абсолютно незаменимые аминокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "absolutely essential amino acids"
+      ]
+    },
+    "лизин и треонин": {
+      "level": "molecular",
+      "synonyms": [
+        "лизин и треонин",
+        "lysine and threonine"
+      ]
+    },
+    "истинно заменимые аминокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "truly nonessential amino acids"
+      ]
+    },
+    "аланин глютаминовая и аспарагиновая кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "аланин, глютаминовая и аспарагиновая кислоты",
+        "alanine, glutamic acid, and aspartic acid"
+      ]
+    },
+    "условно незаменимые аминокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "conditionally essential amino acids"
+      ]
+    },
+    "заменимые аминокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "заменимые аминокислоты",
+        "nonessential amino acids"
+      ]
+    },
+    "витамин b12": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "кобальт": {
+      "level": "molecular",
+      "synonyms": [
+        "кобальт",
+        "cobalt"
+      ]
+    },
+    "использование d-форм лизина, треонина и изолейцина": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "d-аминокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "D-аминокислоты"
+      ]
+    },
+    "освобождение фосфора из фитиновой кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "release of phosphorus from phytic acid"
+      ]
+    },
+    "фитаза": {
+      "level": "molecular",
+      "synonyms": [
+        "фитаза",
+        "phytase"
+      ]
+    },
+    "углеводный, жировой и белковый обмен, обмен нуклеиновых кислот": {
+      "level": "molecular",
+      "synonyms": [
+        "carbohydrate, lipid, and protein metabolism, nucleic acid metabolism"
+      ]
+    },
+    "хром": {
+      "level": "molecular",
+      "synonyms": [
+        "хрома",
+        "cr"
+      ]
+    },
+    "рост": {
+      "level": "molecular",
+      "synonyms": [
+        "growth"
+      ]
+    },
+    "d-лизин": {
+      "level": "molecular",
+      "synonyms": [
+        "D-лизин"
+      ]
+    },
+    "d-метионин": {
+      "level": "molecular",
+      "synonyms": [
+        "D-метионин"
+      ]
+    },
+    "dl-метионин": {
+      "level": "molecular",
+      "synonyms": [
+        "DL-метионин"
+      ]
+    },
+    "dl-он-метионин": {
+      "level": "molecular",
+      "synonyms": [
+        "DL-ОН-метионин"
+      ]
+    },
+    "кето-метионин": {
+      "level": "molecular",
+      "synonyms": [
+        "Кето-метионин",
+        "keto-methionine"
+      ]
+    },
+    "n-ацетил-l-метионин": {
+      "level": "molecular",
+      "synonyms": [
+        "N-ацетил-L-метионин"
+      ]
+    },
+    "фенилаланингидроксилаза": {
+      "level": "molecular",
+      "synonyms": [
+        "phenylalanine hydroxylase"
+      ]
+    },
+    "d-фенилаланин": {
+      "level": "molecular",
+      "synonyms": [
+        "D-фенилаланин"
+      ]
+    },
+    "l-oh-фенилаланин": {
+      "level": "molecular",
+      "synonyms": [
+        "L-OH-фенилаланин"
+      ]
+    },
+    "кето-фенилаланин": {
+      "level": "molecular",
+      "synonyms": [
+        "Кето-фенилаланин",
+        "keto-phenylalanine"
+      ]
+    },
+    "тирозингидроксилаза": {
+      "level": "molecular",
+      "synonyms": [
+        "tyrosine hydroxylase"
+      ]
+    },
+    "d-тирозин": {
+      "level": "molecular",
+      "synonyms": [
+        "D-тирозин"
+      ]
+    },
+    "токсикоз": {
+      "level": "molecular",
+      "synonyms": [
+        "toxicosis"
+      ]
+    },
+    "белковый обмен": {
+      "level": "molecular",
+      "synonyms": [
+        "protein metabolism"
+      ]
+    },
+    "цинк": {
+      "level": "molecular",
+      "synonyms": [
+        "цинк",
+        "zinc"
+      ]
+    },
+    "анемия": {
+      "level": "molecular",
+      "synonyms": [
+        "anemia"
+      ]
+    },
+    "дефицит железа": {
+      "level": "molecular",
+      "synonyms": [
+        "дефицит железа",
+        "iron deficiency"
+      ]
+    },
+    "глютатионпероксидаза": {
+      "level": "molecular",
+      "synonyms": [
+        "glutathione peroxidase"
+      ]
+    },
+    "йодтиронин-5,1-дийодиназа": {
+      "level": "molecular",
+      "synonyms": [
+        "iodothyronine-5,1-deiodinase"
+      ]
+    },
+    "селен": {
+      "level": "molecular",
+      "synonyms": [
+        "селен",
+        "selenium"
+      ]
+    },
+    "некроз печени": {
+      "level": "molecular",
+      "synonyms": [
+        "liver necrosis",
+        "hepatic necrosis"
+      ]
+    },
+    "дефицит селена": {
+      "level": "molecular",
+      "synonyms": [
+        "дефицит селена",
+        "selenium deficiency"
+      ]
+    },
+    "токсикоз селена": {
+      "level": "molecular",
+      "synonyms": [
+        "токсикоз селена",
+        "selenium toxicosis",
+        "selenium toxicity"
+      ]
+    },
+    "куриная слепота": {
+      "level": "molecular",
+      "synonyms": [
+        "night blindness",
+        "nyctalopia"
+      ]
+    },
+    "дефицит витамина а": {
+      "level": "molecular",
+      "synonyms": [
+        "дефицит витамина А",
+        "vitamin a deficiency"
+      ]
+    },
+    "25-гидроксилаза": {
+      "level": "molecular",
+      "synonyms": [
+        "25-hydroxylase"
+      ]
+    },
+    "холекальциферол": {
+      "level": "molecular",
+      "synonyms": [
+        "холекальциферол",
+        "cholecalciferol"
+      ]
+    },
+    "протромбин": {
+      "level": "molecular",
+      "synonyms": [
+        "протромбин",
+        "prothrombin"
+      ]
+    },
+    "витамин е": {
+      "level": "molecular",
+      "synonyms": [
+        "витамин Е",
+        "vitamin e"
+      ]
+    },
+    "dα-токоферол": {
+      "level": "molecular",
+      "synonyms": [
+        "Dα-токоферол"
+      ]
+    },
+    "авидин": {
+      "level": "molecular",
+      "synonyms": [
+        "авидин",
+        "avidin"
+      ]
+    },
+    "преджелудки": {
+      "level": "molecular",
+      "synonyms": [
+        "forestomachs"
+      ]
+    },
+    "водорастворимые витамины": {
+      "level": "molecular",
+      "synonyms": [
+        "водорастворимые витамины",
+        "water-soluble vitamins"
+      ]
+    },
+    "обеспеченность биотином": {
+      "level": "molecular",
+      "synonyms": [
+        "biotin status",
+        "biotin adequacy"
+      ]
+    },
+    "нарушение обмена одноуглеродных веществ": {
+      "level": "molecular",
+      "synonyms": [
+        "disorder of one-carbon metabolism",
+        "one-carbon metabolism disorder"
+      ]
+    },
+    "дефицит фолиевой кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "дефицит фолиевой кислоты",
+        "folic acid deficiency",
+        "folate deficiency"
+      ]
+    },
+    "корм": {
+      "level": "molecular",
+      "synonyms": [
+        "feed",
+        "forage"
+      ]
+    },
+    "недостаточное образование коллагена": {
+      "level": "molecular",
+      "synonyms": [
+        "insufficient collagen formation",
+        "deficient collagen synthesis"
+      ]
+    },
+    "остеохондроз": {
+      "level": "molecular",
+      "synonyms": [
+        "остеохондроз",
+        "osteochondrosis"
+      ]
+    },
+    "повышенное количество гранулярных нейтрофилов": {
+      "level": "molecular",
+      "synonyms": [
+        "increased number of granular neutrophils",
+        "elevated granular neutrophil count"
+      ]
+    },
+    "декарбоксилирование α-кетокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "decarboxylation of α-keto acids",
+        "alpha-keto acid decarboxylation"
+      ]
+    },
+    "тиамин фосфатаза": {
+      "level": "molecular",
+      "synonyms": [
+        "тиамин фосфатаза",
+        "thiamine phosphatase"
+      ]
+    },
+    "активность витамина к": {
+      "level": "molecular",
+      "synonyms": [
+        "vitamin k activity"
+      ]
+    },
+    "витамин к": {
+      "level": "molecular",
+      "synonyms": [
+        "витамин К",
+        "vitamin k"
+      ]
+    },
+    "трипсиноген": {
+      "level": "molecular",
+      "synonyms": [
+        "trypsinogen"
+      ]
+    },
+    "энтерокиназа": {
+      "level": "molecular",
+      "synonyms": [
+        "энтерокиназа",
+        "enterokinase"
+      ]
+    },
+    "карбоангидраза": {
+      "level": "molecular",
+      "synonyms": [
+        "carbonic anhydrase"
+      ]
+    },
+    "ионы металлов": {
+      "level": "molecular",
+      "synonyms": [
+        "ионы металлов",
+        "metal ions"
+      ]
+    },
+    "ингибиторы": {
+      "level": "molecular",
+      "synonyms": [
+        "ингибиторы",
+        "inhibitors"
+      ]
+    },
+    "фермент": {
+      "level": "molecular",
+      "synonyms": [
+        "enzyme"
+      ]
+    },
+    "ингибитор": {
+      "level": "molecular",
+      "synonyms": [
+        "ингибитор",
+        "inhibitor"
+      ]
+    },
+    "изоферменты": {
+      "level": "molecular",
+      "synonyms": [
+        "изоферменты",
+        "isoenzymes",
+        "isozymes"
+      ]
+    },
+    "гемсодержащие ферменты": {
+      "level": "molecular",
+      "synonyms": [
+        "heme-containing enzymes",
+        "hemoproteins"
+      ]
+    },
+    "β-окисление жирных кислот": {
+      "level": "molecular",
+      "synonyms": [
+        "beta-oxidation of fatty acids"
+      ]
+    },
+    "над и надф-зависимые дегидрогеназы": {
+      "level": "molecular",
+      "synonyms": [
+        "НАД и НАДФ-зависимые дегидрогеназы",
+        "nad- and nadp-dependent dehydrogenases"
+      ]
+    },
+    "гидроксилирование ксенобиотиков": {
+      "level": "molecular",
+      "synonyms": [
+        "hydroxylation of xenobiotics"
+      ]
+    },
+    "атомы водорода и электроны": {
+      "level": "molecular",
+      "synonyms": [
+        "hydrogen atoms and electrons"
+      ]
+    },
+    "убихинон": {
+      "level": "molecular",
+      "synonyms": [
+        "убихинон",
+        "ubiquinone"
+      ]
+    },
+    "окислительное декарбоксилирование α-кетокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "oxidative decarboxylation of alpha-keto acids"
+      ]
+    },
+    "липоевая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "липоевая кислота",
+        "lipoic acid"
+      ]
+    },
+    "5-дезоксиаденозил-кобаламин": {
+      "level": "molecular",
+      "synonyms": [
+        "5-дезоксиаденозил-кобаламин",
+        "5-deoxyadenosylcobalamin"
+      ]
+    },
+    "сукцинатдегидрогеназа": {
+      "level": "molecular",
+      "synonyms": [
+        "succinate dehydrogenase"
+      ]
+    },
+    "окислительное декарбоксилирование пировиноградной кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "oxidative decarboxylation of pyruvic acid"
+      ]
+    },
+    "тиаминдифосфат": {
+      "level": "molecular",
+      "synonyms": [
+        "тиаминдифосфат",
+        "thiamine diphosphate"
+      ]
+    },
+    "витамин в9": {
+      "level": "molecular",
+      "synonyms": [
+        "vitamin b9",
+        "folic acid",
+        "folate"
+      ]
+    },
+    "nh2-группа": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "палф": {
+      "level": "molecular",
+      "synonyms": [
+        "ПАЛФ",
+        "palf",
+        "pyridoxal phosphate"
+      ]
+    },
+    "флавиновые ферменты": {
+      "level": "molecular",
+      "synonyms": [
+        "флавиновые ферменты",
+        "flavin enzymes",
+        "flavoproteins"
+      ]
+    },
+    "фад": {
+      "level": "molecular",
+      "synonyms": [
+        "ФАД",
+        "fad"
+      ]
+    },
+    "моноаминоксидаза": {
+      "level": "molecular",
+      "synonyms": [
+        "моноаминоксидаза",
+        "monoamine oxidase"
+      ]
+    },
+    "атомы водорода": {
+      "level": "molecular",
+      "synonyms": [
+        "hydrogen atoms"
+      ]
+    },
+    "десатураза жирных кислот": {
+      "level": "molecular",
+      "synonyms": [
+        "fatty acid desaturase"
+      ]
+    },
+    "обмен аминокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "amino acid metabolism"
+      ]
+    },
+    "метилирование гомоцистеина": {
+      "level": "molecular",
+      "synonyms": [
+        "methylation of homocysteine"
+      ]
+    },
+    "метилкобаламин": {
+      "level": "molecular",
+      "synonyms": [
+        "Метилкобаламин",
+        "methylcobalamin"
+      ]
+    },
+    "метильный радикал": {
+      "level": "molecular",
+      "synonyms": [
+        "methyl radical"
+      ]
+    },
+    "гомоцистеинметилтрансфераза": {
+      "level": "molecular",
+      "synonyms": [
+        "гомоцистеинметилтрансфераза",
+        "homocysteine methyltransferase"
+      ]
+    },
+    "связывание ионов кальция": {
+      "level": "molecular",
+      "synonyms": [
+        "calcium ion binding"
+      ]
+    },
+    "гамма-карбоксиглютамат-белок": {
+      "level": "molecular",
+      "synonyms": [
+        "гамма-карбоксиглютамат-белок",
+        "gamma-carboxyglutamate protein"
+      ]
+    },
+    "моносахариды": {
+      "level": "molecular",
+      "synonyms": [
+        "monosaccharides"
+      ]
+    },
+    "полисахариды": {
+      "level": "molecular",
+      "synonyms": [
+        "полисахариды",
+        "polysaccharides"
+      ]
+    },
+    "α-аминокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "alpha-amino acids"
+      ]
+    },
+    "α-кетокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "α-кетокислоты",
+        "alpha-keto acids"
+      ]
+    },
+    "превращение пирувата в ацетил-коа": {
+      "level": "molecular",
+      "synonyms": [
+        "conversion of pyruvate to acetyl-coa"
+      ]
+    },
+    "молочная кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "молочная кислота",
+        "lactic acid"
+      ]
+    },
+    "восстановительный синтез жирных кислот": {
+      "level": "molecular",
+      "synonyms": [
+        "reductive synthesis of fatty acids"
+      ]
+    },
+    "никотинамидадениндинуклеотид": {
+      "level": "molecular",
+      "synonyms": [
+        "nicotinamide adenine dinucleotide",
+        "nad"
+      ]
+    },
+    "над": {
+      "level": "molecular",
+      "synonyms": [
+        "НАД",
+        "nad"
+      ]
+    },
+    "короткие декстрины": {
+      "level": "molecular",
+      "synonyms": [
+        "short dextrins"
+      ]
+    },
+    "олиготрансфераза": {
+      "level": "molecular",
+      "synonyms": [
+        "олиготрансфераза",
+        "oligotransferase"
+      ]
+    },
+    "разрыв 1,4-гликозидных связей гликогена": {
+      "level": "molecular",
+      "synonyms": [
+        "cleavage of 1,4-glycosidic bonds of glycogen"
+      ]
+    },
+    "гликогенфосфорилаза": {
+      "level": "molecular",
+      "synonyms": [
+        "гликогенфосфорилаза",
+        "glycogen phosphorylase"
+      ]
+    },
+    "олиго-1 6-глюкозидаза": {
+      "level": "molecular",
+      "synonyms": [
+        "олиго-1,6-глюкозидаза",
+        "oligo-1,6-glucosidase"
+      ]
+    },
+    "глюкозо-1-фосфат": {
+      "level": "molecular",
+      "synonyms": [
+        "glucose-1-phosphate"
+      ]
+    },
+    "фосфорилаза": {
+      "level": "molecular",
+      "synonyms": [
+        "фосфорилаза",
+        "phosphorylase"
+      ]
+    },
+    "фосфоглюкомутаза": {
+      "level": "molecular",
+      "synonyms": [
+        "phosphoglucomutase"
+      ]
+    },
+    "гликолитический путь": {
+      "level": "molecular",
+      "synonyms": [
+        "glycolytic pathway"
+      ]
+    },
+    "глицерол": {
+      "level": "molecular",
+      "synonyms": [
+        "глицерол",
+        "glycerol"
+      ]
+    },
+    "ацетил-соа": {
+      "level": "molecular",
+      "synonyms": [
+        "ацетил-СоА",
+        "acetyl-coa"
+      ]
+    },
+    "переаминирование": {
+      "level": "molecular",
+      "synonyms": [
+        "переаминирование",
+        "transamination"
+      ]
+    },
+    "дезаминирование аминокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "дезаминирование аминокислот",
+        "deamination of amino acids"
+      ]
+    },
+    "жироацил-коа лигаза": {
+      "level": "molecular",
+      "synonyms": [
+        "жироацил-КоА лигаза",
+        "fatty acyl-coa ligase"
+      ]
+    },
+    "жироацил-коа": {
+      "level": "molecular",
+      "synonyms": [
+        "жироацил-КоА",
+        "fatty acyl-coa"
+      ]
+    },
+    "цикл мочевины": {
+      "level": "molecular",
+      "synonyms": [
+        "цикл мочевины",
+        "urea cycle"
+      ]
+    },
+    "малат": {
+      "level": "molecular",
+      "synonyms": [
+        "malate"
+      ]
+    },
+    "митохондрия": {
+      "level": "molecular",
+      "synonyms": [
+        "mitochondrion",
+        "mitochondria"
+      ]
+    },
+    "ферменты глюконеогенеза": {
+      "level": "molecular",
+      "synonyms": [
+        "gluconeogenic enzymes"
+      ]
+    },
+    "аргининосукцинат": {
+      "level": "molecular",
+      "synonyms": [
+        "argininosuccinate"
+      ]
+    },
+    "инозиновая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "inosinic acid"
+      ]
+    },
+    "глюкогенные аминокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "глюкогенные аминокислоты",
+        "glucogenic amino acids"
+      ]
+    },
+    "гладкий эндоплазматический ретикулум": {
+      "level": "molecular",
+      "synonyms": [
+        "smooth endoplasmic reticulum"
+      ]
+    },
+    "фруктозо-1,6-дифосфат": {
+      "level": "molecular",
+      "synonyms": [
+        "fructose-1,6-bisphosphate"
+      ]
+    },
+    "фосфатазы": {
+      "level": "molecular",
+      "synonyms": [
+        "фосфатазы",
+        "phosphatases"
+      ]
+    },
+    "лактоза": {
+      "level": "molecular",
+      "synonyms": [
+        "lactose"
+      ]
+    },
+    "фермент с витамином в12": {
+      "level": "molecular",
+      "synonyms": [
+        "фермент с витамином В12",
+        "vitamin b12-dependent enzyme"
+      ]
+    },
+    "трансляция": {
+      "level": "molecular",
+      "synonyms": [
+        "трансляция",
+        "translation"
+      ]
+    },
+    "всасывание кальция": {
+      "level": "molecular",
+      "synonyms": [
+        "calcium absorption"
+      ]
+    },
+    "кальций": {
+      "level": "molecular",
+      "synonyms": [
+        "кальций",
+        "calcium"
+      ]
+    },
+    "инсулин и глюкагон": {
+      "level": "molecular",
+      "synonyms": [
+        "инсулин и глюкагон",
+        "insulin and glucagon"
+      ]
+    },
+    "удаление глюкозы": {
+      "level": "molecular",
+      "synonyms": [
+        "glucose removal"
+      ]
+    },
+    "метаболизм": {
+      "level": "molecular",
+      "synonyms": [
+        "metabolism"
+      ]
+    },
+    "гормоны и факторы роста": {
+      "level": "molecular",
+      "synonyms": [
+        "гормоны и факторы роста",
+        "hormones and growth factors"
+      ]
+    },
+    "координация метаболизма": {
+      "level": "molecular",
+      "synonyms": [
+        "metabolic coordination"
+      ]
+    },
+    "гомеорезис": {
+      "level": "molecular",
+      "synonyms": [
+        "гомеорезис",
+        "homeorhesis"
+      ]
+    },
+    "отсутствие образования жира": {
+      "level": "molecular",
+      "synonyms": [
+        "absence of fat formation"
+      ]
+    },
+    "недокорм": {
+      "level": "molecular",
+      "synonyms": [
+        "недокорм",
+        "undernutrition",
+        "underfeeding"
+      ]
+    },
+    "жир тела": {
+      "level": "molecular",
+      "synonyms": [
+        "жир тела",
+        "body fat"
+      ]
+    },
+    "мускульная масса": {
+      "level": "molecular",
+      "synonyms": [
+        "muscle mass"
+      ]
+    },
+    "инсулин-подобный фактор роста-1": {
+      "level": "molecular",
+      "synonyms": [
+        "инсулин-подобный фактор роста-1",
+        "insulin-like growth factor-1",
+        "igf-1"
+      ]
+    },
+    "увеличение роста": {
+      "level": "molecular",
+      "synonyms": [
+        "growth increase"
+      ]
+    },
+    "трансген гр": {
+      "level": "molecular",
+      "synonyms": [
+        "трансген ГР",
+        "growth hormone transgene"
+      ]
+    },
+    "карликовость": {
+      "level": "molecular",
+      "synonyms": [
+        "dwarfism"
+      ]
+    },
+    "гр": {
+      "level": "molecular",
+      "synonyms": [
+        "глутатионредуктаза",
+        "growth hormone",
+        "gh"
+      ]
+    },
+    "гормон роста": {
+      "level": "molecular",
+      "synonyms": [
+        "гормон роста",
+        "growth hormone",
+        "somatotropin"
+      ]
+    },
+    "лактация": {
+      "level": "molecular",
+      "synonyms": [
+        "lactation"
+      ]
+    },
+    "бычий соматотропин": {
+      "level": "molecular",
+      "synonyms": [
+        "бычий соматотропин",
+        "bovine somatotropin",
+        "bst"
+      ]
+    },
+    "соматотропин": {
+      "level": "molecular",
+      "synonyms": [
+        "соматотропин",
+        "somatotropin",
+        "growth hormone"
+      ]
+    },
+    "секреция гр": {
+      "level": "molecular",
+      "synonyms": [
+        "growth hormone secretion"
+      ]
+    },
+    "рилизинг-фактор гр": {
+      "level": "molecular",
+      "synonyms": [
+        "рилизинг-фактор ГР",
+        "growth hormone-releasing factor",
+        "ghrf"
+      ]
+    },
+    "ипфр": {
+      "level": "molecular",
+      "synonyms": [
+        "igf",
+        "insulin-like growth factor"
+      ]
+    },
+    "ипфрсвязывающие белки": {
+      "level": "molecular",
+      "synonyms": [
+        "ИПФРсвязывающие белки",
+        "igf-binding proteins"
+      ]
+    },
+    "соматотропная ось": {
+      "level": "molecular",
+      "synonyms": [
+        "somatotropic axis"
+      ]
+    },
+    "системные гормоны": {
+      "level": "molecular",
+      "synonyms": [
+        "системные гормоны",
+        "systemic hormones"
+      ]
+    },
+    "регуляция роста": {
+      "level": "molecular",
+      "synonyms": [
+        "growth regulation"
+      ]
+    },
+    "тиреолиберин": {
+      "level": "molecular",
+      "synonyms": [
+        "тиреолиберин",
+        "thyrotropin-releasing hormone",
+        "trh"
+      ]
+    },
+    "нейропептид y": {
+      "level": "molecular",
+      "synonyms": [
+        "нейропептид Y"
+      ]
+    },
+    "β-рецепторы": {
+      "level": "molecular",
+      "synonyms": [
+        "β-рецепторы",
+        "beta-receptors"
+      ]
+    },
+    "анаболизм белка": {
+      "level": "molecular",
+      "synonyms": [
+        "protein anabolism"
+      ]
+    },
+    "синтез молока": {
+      "level": "molecular",
+      "synonyms": [
+        "milk synthesis"
+      ]
+    },
+    "этерификация жирных кислот": {
+      "level": "molecular",
+      "synonyms": [
+        "esterification of fatty acids"
+      ]
+    },
+    "биосинтез белков": {
+      "level": "molecular",
+      "synonyms": [
+        "биосинтез белков",
+        "protein biosynthesis"
+      ]
+    },
+    "протеазы": {
+      "level": "molecular",
+      "synonyms": [
+        "proteases"
+      ]
+    },
+    "тиреоидные гормоны": {
+      "level": "molecular",
+      "synonyms": [
+        "тиреоидные гормоны",
+        "thyroid hormones"
+      ]
+    },
+    "молочная продуктивность": {
+      "level": "molecular",
+      "synonyms": [
+        "milk productivity",
+        "milk yield"
+      ]
+    },
+    "тиреотропный гормон": {
+      "level": "molecular",
+      "synonyms": [
+        "thyroid-stimulating hormone",
+        "tsh"
+      ]
+    },
+    "скорость обмена": {
+      "level": "molecular",
+      "synonyms": [
+        "metabolic rate"
+      ]
+    },
+    "преждевременное слияние ростовых пластинок": {
+      "level": "molecular",
+      "synonyms": [
+        "premature fusion of growth plates"
+      ]
+    },
+    "гипертироидизм": {
+      "level": "molecular",
+      "synonyms": [
+        "гипертироидизм",
+        "hyperthyroidism"
+      ]
+    },
+    "сигнал": {
+      "level": "molecular",
+      "synonyms": [
+        "signal"
+      ]
+    },
+    "рецепторы печени": {
+      "level": "molecular",
+      "synonyms": [
+        "рецепторы печени",
+        "liver receptors"
+      ]
+    },
+    "пул свободных аминокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "пул свободных аминокислот",
+        "free amino acid pool"
+      ]
+    },
+    "биосинтез белка": {
+      "level": "molecular",
+      "synonyms": [
+        "protein biosynthesis"
+      ]
+    },
+    "незаменимая аминокислота": {
+      "level": "molecular",
+      "synonyms": [
+        "незаменимая аминокислота",
+        "essential amino acid"
+      ]
+    },
+    "желчные пигменты": {
+      "level": "molecular",
+      "synonyms": [
+        "bile pigments"
+      ]
+    },
+    "обновление белка": {
+      "level": "molecular",
+      "synonyms": [
+        "обновление белка",
+        "protein turnover"
+      ]
+    },
+    "гистамин": {
+      "level": "molecular",
+      "synonyms": [
+        "histamine"
+      ]
+    },
+    "гамк": {
+      "level": "molecular",
+      "synonyms": [
+        "gaba"
+      ]
+    },
+    "жизнедеятельность": {
+      "level": "molecular",
+      "synonyms": [
+        "vital activity",
+        "life activity"
+      ]
+    },
+    "деградация белка": {
+      "level": "molecular",
+      "synonyms": [
+        "деградация белка",
+        "protein degradation"
+      ]
+    },
+    "энергетические нужды": {
+      "level": "molecular",
+      "synonyms": [
+        "energy requirements"
+      ]
+    },
+    "ошибочные белки": {
+      "level": "molecular",
+      "synonyms": [
+        "ошибочные белки",
+        "erroneous proteins",
+        "mistaken proteins"
+      ]
+    },
+    "белки скелетных мускулов": {
+      "level": "molecular",
+      "synonyms": [
+        "skeletal muscle proteins"
+      ]
+    },
+    "белки печени": {
+      "level": "molecular",
+      "synonyms": [
+        "белки печени",
+        "liver proteins",
+        "hepatic proteins"
+      ]
+    },
+    "орнитин декарбоксилаза": {
+      "level": "molecular",
+      "synonyms": [
+        "ornithine decarboxylase"
+      ]
+    },
+    "ферменты печени": {
+      "level": "molecular",
+      "synonyms": [
+        "ферменты печени",
+        "liver enzymes",
+        "hepatic enzymes"
+      ]
+    },
+    "полиаденилирование мрнк": {
+      "level": "molecular",
+      "synonyms": [
+        "полиаденилирование мРНК",
+        "polyadenylation of mrna",
+        "mrna polyadenylation"
+      ]
+    },
+    "аспарагин": {
+      "level": "molecular",
+      "synonyms": [
+        "asparagine"
+      ]
+    },
+    "аспарагиновая синтетаза": {
+      "level": "molecular",
+      "synonyms": [
+        "аспарагиновая синтетаза",
+        "aspartate synthetase",
+        "asparagine synthetase"
+      ]
+    },
+    "mtor": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "лейцин": {
+      "level": "molecular",
+      "synonyms": [
+        "лейцин",
+        "leucine"
+      ]
+    },
+    "инициация трансляции": {
+      "level": "molecular",
+      "synonyms": [
+        "translation initiation"
+      ]
+    },
+    "распад рнк": {
+      "level": "molecular",
+      "synonyms": [
+        "rna degradation",
+        "rna breakdown"
+      ]
+    },
+    "потребленная переваримая энергия": {
+      "level": "molecular",
+      "synonyms": [
+        "consumed digestible energy",
+        "digestible energy intake"
+      ]
+    },
+    "потери энергии с мочой": {
+      "level": "molecular",
+      "synonyms": [
+        "потери энергии с мочой",
+        "energy losses in urine",
+        "urinary energy losses"
+      ]
+    },
+    "кетоз": {
+      "level": "molecular",
+      "synonyms": [
+        "кетоз",
+        "ketosis"
+      ]
+    },
+    "азот": {
+      "level": "molecular",
+      "synonyms": [
+        "nitrogen"
+      ]
+    },
+    "биологическая ценность белка": {
+      "level": "molecular",
+      "synonyms": [
+        "биологическая ценность белка",
+        "biological value of protein",
+        "protein biological value"
+      ]
+    },
+    "белок зерна злаковых": {
+      "level": "molecular",
+      "synonyms": [
+        "белок зерна злаковых",
+        "cereal grain protein",
+        "grain protein of cereals"
+      ]
+    },
+    "азот неусвоенных аминокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "nitrogen of unabsorbed amino acids",
+        "nitrogen from unabsorbed amino acids"
+      ]
+    },
+    "азот мочи": {
+      "level": "molecular",
+      "synonyms": [
+        "азот мочи",
+        "urinary nitrogen",
+        "urine nitrogen"
+      ]
+    },
+    "освобождение аминокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "release of amino acids",
+        "amino acid release"
+      ]
+    },
+    "доступность аминокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "доступность аминокислот",
+        "amino acid availability",
+        "availability of amino acids"
+      ]
+    },
+    "устойчивость к аммиаку": {
+      "level": "molecular",
+      "synonyms": [
+        "resistance to ammonia",
+        "ammonia tolerance"
+      ]
+    },
+    "аминокислотная полноценность рациона": {
+      "level": "molecular",
+      "synonyms": [
+        "аминокислотная полноценность рациона",
+        "amino acid adequacy of the diet",
+        "amino acid completeness of the ration"
+      ]
+    },
+    "активные центры ферментов": {
+      "level": "molecular",
+      "synonyms": [
+        "active sites of enzymes",
+        "enzyme active centers"
+      ]
+    },
+    "витамины группы в и микроэлементы": {
+      "level": "molecular",
+      "synonyms": [
+        "витамины группы В и микроэлементы",
+        "b vitamins and trace elements",
+        "b-complex vitamins and minerals"
+      ]
+    },
+    "кальцификация костей": {
+      "level": "molecular",
+      "synonyms": [
+        "bone calcification",
+        "calcification of bones"
+      ]
+    },
+    "лизин са витамин д": {
+      "level": "molecular",
+      "synonyms": [
+        "лизин, Са, витамин Д",
+        "lysine with vitamin d",
+        "lysine and vitamin d"
+      ]
+    },
+    "трипсин": {
+      "level": "molecular",
+      "synonyms": [
+        "trypsin"
+      ]
+    },
+    "антитрипсиновые факторы": {
+      "level": "molecular",
+      "synonyms": [
+        "антитрипсиновые факторы",
+        "antitrypsin factors",
+        "trypsin inhibitors"
+      ]
+    },
+    "контакт протеолитических ферментов и белков": {
+      "level": "molecular",
+      "synonyms": [
+        "contact of proteolytic enzymes and proteins",
+        "interaction of proteases with proteins"
+      ]
+    },
+    "лигно-целлюлозная структура": {
+      "level": "molecular",
+      "synonyms": [
+        "лигно-целлюлозная структура",
+        "lignocellulosic structure",
+        "lignin-cellulose structure"
+      ]
+    },
+    "синтез заменимых аминокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "синтез заменимых аминокислот",
+        "synthesis of non-essential amino acids",
+        "synthesis of dispensable amino acids"
+      ]
+    },
+    "продукты обмена углеводов": {
+      "level": "molecular",
+      "synonyms": [
+        "продукты обмена углеводов",
+        "carbohydrate metabolites",
+        "products of carbohydrate metabolism"
+      ]
+    },
+    "прирост": {
+      "level": "molecular",
+      "synonyms": [
+        "growth",
+        "increase",
+        "gain"
+      ]
+    },
+    "снижение потребления корма": {
+      "level": "molecular",
+      "synonyms": [
+        "decreased feed intake",
+        "reduced feed consumption"
+      ]
+    },
+    "незаменимые аминокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "незаменимые аминокислоты",
+        "essential amino acids",
+        "indispensable amino acids"
+      ]
+    },
+    "смесь аминокислот без лизина и треонина": {
+      "level": "molecular",
+      "synonyms": [
+        "смесь аминокислот без лизина и треонина",
+        "amino acid mixture without lysine and threonine",
+        "mixture of amino acids lacking lysine and threonine"
+      ]
+    },
+    "потребление корма": {
+      "level": "molecular",
+      "synonyms": [
+        "feed intake",
+        "feed consumption"
+      ]
+    },
+    "рост бройлеров": {
+      "level": "molecular",
+      "synonyms": [
+        "рост бройлеров",
+        "broiler growth",
+        "growth of broilers"
+      ]
+    },
+    "ухудшение аппетита": {
+      "level": "molecular",
+      "synonyms": [
+        "decreased appetite",
+        "loss of appetite"
+      ]
+    },
+    "избытки нелимитирующих аминокислот": {
+      "level": "molecular",
+      "synonyms": [
+        "избытки нелимитирующих аминокислот",
+        "excesses of non-limiting amino acids",
+        "surpluses of non-limiting amino acids"
+      ]
+    },
+    "кормовой концентрат лизина": {
+      "level": "molecular",
+      "synonyms": [
+        "кормовой концентрат лизина",
+        "feed-grade lysine concentrate",
+        "lysine feed concentrate"
+      ]
+    },
+    "адаптация": {
+      "level": "molecular",
+      "synonyms": [
+        "adaptation"
+      ]
+    },
+    "эндогенный азот мочи": {
+      "level": "molecular",
+      "synonyms": [
+        "эндогенный азот мочи",
+        "endogenous urinary nitrogen",
+        "endogenous nitrogen in urine"
+      ]
+    },
+    "бгмк": {
+      "level": "molecular",
+      "synonyms": [
+        "БГМК",
+        "bgmk",
+        "hmg-coa"
+      ]
+    },
+    "низкая продуктивность": {
+      "level": "molecular",
+      "synonyms": [
+        "low productivity",
+        "poor performance"
+      ]
+    },
+    "ожиревшая печень": {
+      "level": "molecular",
+      "synonyms": [
+        "ожиревшая печень",
+        "fatty liver",
+        "obese liver"
+      ]
+    },
+    "увеличение кетоновых тел": {
+      "level": "molecular",
+      "synonyms": [
+        "increase in ketone bodies",
+        "elevated ketone bodies"
+      ]
+    },
+    "масляная кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "масляная кислота",
+        "butyric acid",
+        "butanoic acid"
+      ]
+    },
+    "эндотоксины": {
+      "level": "molecular",
+      "synonyms": [
+        "endotoxins"
+      ]
+    },
+    "эндотоксины и гистамин": {
+      "level": "molecular",
+      "synonyms": [
+        "эндотоксины и гистамин",
+        "endotoxins and histamine"
+      ]
+    },
+    "цирроз печени": {
+      "level": "molecular",
+      "synonyms": [
+        "liver cirrhosis",
+        "hepatic cirrhosis"
+      ]
+    },
+    "жировые запасы": {
+      "level": "molecular",
+      "synonyms": [
+        "жировые запасы",
+        "fat stores",
+        "fat reserves"
+      ]
+    },
+    "метаболический алкалоз": {
+      "level": "molecular",
+      "synonyms": [
+        "метаболический алкалоз",
+        "metabolic alkalosis"
+      ]
+    },
+    "половые циклы": {
+      "level": "molecular",
+      "synonyms": [
+        "estrous cycles",
+        "sexual cycles"
+      ]
+    },
+    "гонадотропные гормоны": {
+      "level": "molecular",
+      "synonyms": [
+        "гонадотропные гормоны",
+        "gonadotropic hormones",
+        "gonadotropins"
+      ]
+    },
+    "гонадотропный рилизинг-гормон": {
+      "level": "molecular",
+      "synonyms": [
+        "gonadotropin-releasing hormone",
+        "gnrh"
+      ]
+    },
+    "дефицит энергии": {
+      "level": "molecular",
+      "synonyms": [
+        "дефицит энергии",
+        "energy deficiency",
+        "energy deficit"
+      ]
+    },
+    "репродуктивная функция": {
+      "level": "molecular",
+      "synonyms": [
+        "reproductive function"
+      ]
+    },
+    "β-каротин": {
+      "level": "molecular",
+      "synonyms": [
+        "β-каротин",
+        "beta-carotene"
+      ]
+    },
+    "паратироидный гормон": {
+      "level": "molecular",
+      "synonyms": [
+        "parathyroid hormone",
+        "pth"
+      ]
+    },
+    "1,25-дигидроксивитамин d": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "1 25-дигидроксивитамин d": {
+      "level": "molecular",
+      "synonyms": [
+        "1,25-дигидроксивитамин D"
+      ]
+    },
+    "иммуноглобулин": {
+      "level": "molecular",
+      "synonyms": [
+        "immunoglobulin"
+      ]
+    },
+    "молозиво": {
+      "level": "molecular",
+      "synonyms": [
+        "молозиво",
+        "colostrum"
+      ]
+    },
+    "иип лизин": {
+      "level": "molecular",
+      "synonyms": [
+        "ИИП лизин",
+        "iip lysine"
+      ]
+    },
+    "микробная фитаза": {
+      "level": "molecular",
+      "synonyms": [
+        "микробная фитаза",
+        "microbial phytase"
+      ]
+    },
+    "рахит": {
+      "level": "molecular",
+      "synonyms": [
+        "rickets"
+      ]
+    },
+    "дефицит са и р": {
+      "level": "molecular",
+      "synonyms": [
+        "дефицит Са и Р",
+        "deficiency of ca and p",
+        "calcium and phosphorus deficiency"
+      ]
+    },
+    "фосфор": {
+      "level": "molecular",
+      "synonyms": [
+        "phosphorus"
+      ]
+    },
+    "избыток кальция": {
+      "level": "molecular",
+      "synonyms": [
+        "избыток кальция",
+        "excess calcium",
+        "calcium excess"
+      ]
+    },
+    "печеночная кома": {
+      "level": "molecular",
+      "synonyms": [
+        "hepatic coma"
+      ]
+    },
+    "йод": {
+      "level": "molecular",
+      "synonyms": [
+        "йод",
+        "iodine"
+      ]
+    },
+    "гойтерогены": {
+      "level": "molecular",
+      "synonyms": [
+        "гойтерогены",
+        "goitrogens"
+      ]
+    },
+    "мертворождение": {
+      "level": "molecular",
+      "synonyms": [
+        "stillbirth"
+      ]
+    },
+    "йоддефицитные гойтерогенные рационы": {
+      "level": "molecular",
+      "synonyms": [
+        "йоддефицитные гойтерогенные рационы",
+        "iodine-deficient goitrogenic diets"
+      ]
+    },
+    "дыхание": {
+      "level": "molecular",
+      "synonyms": [
+        "respiration",
+        "breathing"
+      ]
+    },
+    "токсичность селена": {
+      "level": "molecular",
+      "synonyms": [
+        "токсичность селена",
+        "selenium toxicity"
+      ]
+    },
+    "дегенерация печени": {
+      "level": "molecular",
+      "synonyms": [
+        "liver degeneration"
+      ]
+    },
+    "окислительный стресс": {
+      "level": "molecular",
+      "synonyms": [
+        "oxidative stress"
+      ]
+    },
+    "глютатион-пероксидаза": {
+      "level": "molecular",
+      "synonyms": [
+        "глютатион-пероксидаза",
+        "glutathione peroxidase"
+      ]
+    },
+    "иммунодефицит": {
+      "level": "molecular",
+      "synonyms": [
+        "immunodeficiency"
+      ]
+    },
+    "гипоксия": {
+      "level": "molecular",
+      "synonyms": [
+        "hypoxia"
+      ]
+    },
+    "аноксия": {
+      "level": "molecular",
+      "synonyms": [
+        "аноксия",
+        "anoxia"
+      ]
+    },
+    "плацентарный барьер": {
+      "level": "molecular",
+      "synonyms": [
+        "placental barrier"
+      ]
+    },
+    "марганец": {
+      "level": "molecular",
+      "synonyms": [
+        "марганец",
+        "manganese"
+      ]
+    },
+    "нарушение роста скелета": {
+      "level": "molecular",
+      "synonyms": [
+        "skeletal growth disorder",
+        "impaired skeletal growth"
+      ]
+    },
+    "дефицит марганца": {
+      "level": "molecular",
+      "synonyms": [
+        "дефицит марганца",
+        "manganese deficiency"
+      ]
+    },
+    "избыток марганца": {
+      "level": "molecular",
+      "synonyms": [
+        "избыток марганца",
+        "manganese excess",
+        "manganese toxicity"
+      ]
+    },
+    "гастрит": {
+      "level": "molecular",
+      "synonyms": [
+        "gastritis"
+      ]
+    },
+    "биодоступность витамина а": {
+      "level": "molecular",
+      "synonyms": [
+        "bioavailability of vitamin a"
+      ]
+    },
+    "нитриты и нитраты": {
+      "level": "molecular",
+      "synonyms": [
+        "нитриты и нитраты",
+        "nitrites and nitrates"
+      ]
+    },
+    "геморрагия": {
+      "level": "molecular",
+      "synonyms": [
+        "hemorrhage",
+        "haemorrhage"
+      ]
+    },
+    "время свертывания крови": {
+      "level": "molecular",
+      "synonyms": [
+        "время свертывания крови",
+        "blood clotting time",
+        "coagulation time"
+      ]
+    },
+    "плацента": {
+      "level": "molecular",
+      "synonyms": [
+        "placenta"
+      ]
+    },
+    "токоферол": {
+      "level": "molecular",
+      "synonyms": [
+        "токоферол",
+        "tocopherol"
+      ]
+    },
+    "дерматит": {
+      "level": "molecular",
+      "synonyms": [
+        "dermatitis"
+      ]
+    },
+    "дефицит ниацина": {
+      "level": "molecular",
+      "synonyms": [
+        "дефицит ниацина",
+        "niacin deficiency"
+      ]
+    },
+    "нарушение синтеза гормонов": {
+      "level": "molecular",
+      "synonyms": [
+        "disruption of hormone synthesis",
+        "impaired hormone synthesis"
+      ]
+    },
+    "синтез гормонов": {
+      "level": "molecular",
+      "synonyms": [
+        "синтез гормонов",
+        "hormone synthesis"
+      ]
+    },
+    "бетаин": {
+      "level": "molecular",
+      "synonyms": [
+        "betaine"
+      ]
+    },
+    "холин": {
+      "level": "molecular",
+      "synonyms": [
+        "холин",
+        "choline"
+      ]
+    },
+    "цианокобаламин": {
+      "level": "molecular",
+      "synonyms": [
+        "цианокобаламин",
+        "cyanocobalamin"
+      ]
+    },
+    "витамин вс": {
+      "level": "molecular",
+      "synonyms": [
+        "витамин Вс",
+        "vitamin bc",
+        "folic acid"
+      ]
+    },
+    "витамин с": {
+      "level": "molecular",
+      "synonyms": [
+        "витамин С",
+        "vitamin c"
+      ]
+    },
+    "транспорт кислорода": {
+      "level": "molecular",
+      "synonyms": [
+        "oxygen transport"
+      ]
+    },
+    "нитраты": {
+      "level": "molecular",
+      "synonyms": [
+        "нитраты",
+        "nitrates"
+      ]
+    },
+    "идеальный белок": {
+      "level": "molecular",
+      "synonyms": [
+        "ideal protein"
+      ]
+    },
+    "белок куриного яйца": {
+      "level": "molecular",
+      "synonyms": [
+        "белок куриного яйца",
+        "chicken egg protein",
+        "egg white protein"
+      ]
+    },
+    "цинк и селен": {
+      "level": "molecular",
+      "synonyms": [
+        "цинк и селен",
+        "zinc and selenium"
+      ]
+    },
+    "метгемоглобин": {
+      "level": "molecular",
+      "synonyms": [
+        "methemoglobin"
+      ]
+    },
+    "нитриты": {
+      "level": "molecular",
+      "synonyms": [
+        "нитриты",
+        "nitrites"
+      ]
+    },
+    "поражение печени": {
+      "level": "molecular",
+      "synonyms": [
+        "liver damage",
+        "hepatic lesion"
+      ]
+    },
+    "споридесмин": {
+      "level": "molecular",
+      "synonyms": [
+        "споридесмин",
+        "sporidesmin"
+      ]
+    },
+    "желтуха": {
+      "level": "molecular",
+      "synonyms": [
+        "jaundice",
+        "icterus"
+      ]
+    },
+    "желчь и филлоеритрин": {
+      "level": "molecular",
+      "synonyms": [
+        "желчь и филлоеритрин",
+        "bile and phylloerythrin"
+      ]
+    },
+    "уксусная кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "acetic acid"
+      ]
+    },
+    "бактериальная ферментация": {
+      "level": "molecular",
+      "synonyms": [
+        "бактериальная ферментация",
+        "bacterial fermentation"
+      ]
+    },
+    "согревание сена": {
+      "level": "molecular",
+      "synonyms": [
+        "согревание сена",
+        "hay heating",
+        "spontaneous heating of hay"
+      ]
+    },
+    "протеаза": {
+      "level": "molecular",
+      "synonyms": [
+        "protease"
+      ]
+    },
+    "новые взаимосвязи в белковых молекулах": {
+      "level": "molecular",
+      "synonyms": [
+        "новые взаимосвязи в белковых молекулах",
+        "new linkages in protein molecules"
+      ]
+    },
+    "имидазол": {
+      "level": "molecular",
+      "synonyms": [
+        "imidazole"
+      ]
+    },
+    "невроз": {
+      "level": "molecular",
+      "synonyms": [
+        "neurosis"
+      ]
+    },
+    "имидазольные токсины": {
+      "level": "molecular",
+      "synonyms": [
+        "имидазольные токсины",
+        "imidazole toxins"
+      ]
+    },
+    "энтеробактерии": {
+      "level": "molecular",
+      "synonyms": [
+        "энтеробактерии",
+        "enterobacteria",
+        "enteric bacteria"
+      ]
+    },
+    "аборт": {
+      "level": "molecular",
+      "synonyms": [
+        "abortion"
+      ]
+    },
+    "bacillus lichiniformis": {
+      "level": "molecular",
+      "synonyms": [
+        "Bacillus lichiniformis"
+      ]
+    },
+    "протеолиз": {
+      "level": "molecular",
+      "synonyms": [
+        "proteolysis"
+      ]
+    },
+    "протеолитические клостридии": {
+      "level": "molecular",
+      "synonyms": [
+        "протеолитические клостридии",
+        "proteolytic clostridia"
+      ]
+    },
+    "сахаролитические клостридии": {
+      "level": "molecular",
+      "synonyms": [
+        "сахаролитические клостридии",
+        "saccharolytic clostridia"
+      ]
+    },
+    "афлатоксин": {
+      "level": "molecular",
+      "synonyms": [
+        "aflatoxin"
+      ]
+    },
+    "aspergillus flavus": {
+      "level": "molecular",
+      "synonyms": [
+        "Aspergillus flavus"
+      ]
+    },
+    "диоксиниваленол": {
+      "level": "molecular",
+      "synonyms": [
+        "deoxynivalenol"
+      ]
+    },
+    "fusarium culmorum": {
+      "level": "molecular",
+      "synonyms": [
+        "Fusarium culmorum"
+      ]
+    },
+    "снижение ph": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "минеральные кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "минеральные кислоты",
+        "mineral acids"
+      ]
+    },
+    "рост микробов": {
+      "level": "molecular",
+      "synonyms": [
+        "microbial growth"
+      ]
+    },
+    "муравьинокислый аммоний": {
+      "level": "molecular",
+      "synonyms": [
+        "муравьинокислый аммоний",
+        "ammonium formate"
+      ]
+    },
+    "проламин": {
+      "level": "molecular",
+      "synonyms": [
+        "prolamin"
+      ]
+    },
+    "азотные удобрения": {
+      "level": "molecular",
+      "synonyms": [
+        "азотные удобрения",
+        "nitrogen fertilizers"
+      ]
+    },
+    "глютаминовая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "глютаминовая кислота",
+        "glutamic acid"
+      ]
+    },
+    "ген опак-2": {
+      "level": "molecular",
+      "synonyms": [
+        "ген «Опак-2»",
+        "opaque-2 gene"
+      ]
+    },
+    "патология печени": {
+      "level": "molecular",
+      "synonyms": [
+        "liver pathology",
+        "hepatic pathology"
+      ]
+    },
+    "переваримость": {
+      "level": "molecular",
+      "synonyms": [
+        "digestibility"
+      ]
+    },
+    "протеолитические ферменты": {
+      "level": "molecular",
+      "synonyms": [
+        "протеолитические ферменты",
+        "proteolytic enzymes"
+      ]
+    },
+    "базедова болезнь": {
+      "level": "molecular",
+      "synonyms": [
+        "graves' disease",
+        "basedow's disease"
+      ]
+    },
+    "гойтерогенные вещества": {
+      "level": "molecular",
+      "synonyms": [
+        "гойтерогенные вещества",
+        "goitrogenic substances"
+      ]
+    },
+    "переработка соевых бобов": {
+      "level": "molecular",
+      "synonyms": [
+        "переработка соевых бобов",
+        "soybean processing"
+      ]
+    },
+    "неестественные аминокислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "unnatural amino acids"
+      ]
+    },
+    "генистин": {
+      "level": "molecular",
+      "synonyms": [
+        "генистин",
+        "genistein"
+      ]
+    },
+    "госсипол": {
+      "level": "molecular",
+      "synonyms": [
+        "gossypol"
+      ]
+    },
+    "сернокислое железо": {
+      "level": "molecular",
+      "synonyms": [
+        "сернокислое железо",
+        "ferrous sulfate",
+        "iron(ii) sulfate"
+      ]
+    },
+    "прессование жмыха": {
+      "level": "molecular",
+      "synonyms": [
+        "прессование жмыха",
+        "oil cake pressing",
+        "expeller pressing"
+      ]
+    },
+    "глюкозинолаты": {
+      "level": "molecular",
+      "synonyms": [
+        "glucosinolates"
+      ]
+    },
+    "изотиоцианаты": {
+      "level": "molecular",
+      "synonyms": [
+        "изотиоцианаты",
+        "isothiocyanates"
+      ]
+    },
+    "рапсовые токсины": {
+      "level": "molecular",
+      "synonyms": [
+        "рапсовые токсины",
+        "rapeseed toxins",
+        "canola toxins"
+      ]
+    },
+    "увеличенная щитовидная железа": {
+      "level": "molecular",
+      "synonyms": [
+        "enlarged thyroid gland",
+        "goiter"
+      ]
+    },
+    "жмыхи и шроты": {
+      "level": "molecular",
+      "synonyms": [
+        "oil cakes and meals",
+        "press cakes and extracted meals"
+      ]
+    },
+    "антипитательные факторы": {
+      "level": "molecular",
+      "synonyms": [
+        "антипитательные факторы",
+        "antinutritional factors",
+        "anti-nutritional factors"
+      ]
+    },
+    "цианид": {
+      "level": "molecular",
+      "synonyms": [
+        "цианид",
+        "cyanide"
+      ]
+    },
+    "токсичность": {
+      "level": "molecular",
+      "synonyms": [
+        "toxicity"
+      ]
+    },
+    "льняной шрот": {
+      "level": "molecular",
+      "synonyms": [
+        "льняной шрот",
+        "linseed meal",
+        "flaxseed meal"
+      ]
+    },
+    "жир": {
+      "level": "molecular",
+      "synonyms": [
+        "fat"
+      ]
+    },
+    "кукурузные зародыши": {
+      "level": "molecular",
+      "synonyms": [
+        "кукурузные зародыши",
+        "corn germ",
+        "maize germ"
+      ]
+    },
+    "белок гороха": {
+      "level": "molecular",
+      "synonyms": [
+        "белок гороха",
+        "pea protein"
+      ]
+    },
+    "снижение роста": {
+      "level": "molecular",
+      "synonyms": [
+        "growth reduction",
+        "reduced growth"
+      ]
+    },
+    "антипиридоксиновые факторы": {
+      "level": "molecular",
+      "synonyms": [
+        "антипиридоксиновые факторы",
+        "antipyridoxine factors",
+        "anti-vitamin b6 factors"
+      ]
+    },
+    "снижение способности есть корм": {
+      "level": "molecular",
+      "synonyms": [
+        "reduced feed intake",
+        "decreased feed consumption"
+      ]
+    },
+    "муциновые вещества": {
+      "level": "molecular",
+      "synonyms": [
+        "муциновые вещества",
+        "mucin substances",
+        "mucins"
+      ]
+    },
+    "алкалоиды": {
+      "level": "molecular",
+      "synonyms": [
+        "alkaloids"
+      ]
+    },
+    "люпин": {
+      "level": "molecular",
+      "synonyms": [
+        "люпин",
+        "lupin",
+        "lupine"
+      ]
+    },
+    "экструдированный люпин": {
+      "level": "molecular",
+      "synonyms": [
+        "экструдированный люпин",
+        "extruded lupin",
+        "extruded lupine"
+      ]
+    },
+    "вика": {
+      "level": "molecular",
+      "synonyms": [
+        "вика",
+        "vetch"
+      ]
+    },
+    "циансодержащие глюкозиды и ингибиторы трипсина": {
+      "level": "molecular",
+      "synonyms": [
+        "циансодержащие глюкозиды и ингибиторы трипсина",
+        "cyanogenic glucosides and trypsin inhibitors"
+      ]
+    },
+    "вика яровая": {
+      "level": "molecular",
+      "synonyms": [
+        "вика яровая",
+        "spring vetch",
+        "common vetch"
+      ]
+    },
+    "снижение живой массы": {
+      "level": "molecular",
+      "synonyms": [
+        "decrease in body weight",
+        "body weight loss"
+      ]
+    },
+    "цианглюкозиды": {
+      "level": "molecular",
+      "synonyms": [
+        "цианглюкозиды",
+        "cyanogenic glycosides"
+      ]
+    },
+    "продукция антител": {
+      "level": "molecular",
+      "synonyms": [
+        "antibody production"
+      ]
+    },
+    "lactobacilli": {
+      "level": "molecular",
+      "synonyms": [
+        "Lactobacilli"
+      ]
+    },
+    "фагоцитарная активность": {
+      "level": "molecular",
+      "synonyms": [
+        "phagocytic activity"
+      ]
+    },
+    "лейкоциты": {
+      "level": "molecular",
+      "synonyms": [
+        "лейкоциты",
+        "leukocytes",
+        "white blood cells"
+      ]
+    },
+    "афлатоксины": {
+      "level": "molecular",
+      "synonyms": [
+        "aflatoxins"
+      ]
+    },
+    "глины и цеолиты": {
+      "level": "molecular",
+      "synonyms": [
+        "глины и цеолиты",
+        "clays and zeolites"
+      ]
+    },
+    "углеводно-жировой обмен": {
+      "level": "molecular",
+      "synonyms": [
+        "carbohydrate-fat metabolism"
+      ]
+    },
+    "хром-пиколинат": {
+      "level": "molecular",
+      "synonyms": [
+        "хром-пиколинат",
+        "chromium picolinate"
+      ]
+    },
+    "переваримость сложных углеводов": {
+      "level": "molecular",
+      "synonyms": [
+        "digestibility of complex carbohydrates"
+      ]
+    },
+    "смесь целлюлаз гемицеллюлаз и протеаз": {
+      "level": "molecular",
+      "synonyms": [
+        "смесь целлюлаз, гемицеллюлаз и протеаз",
+        "mixture of cellulases, hemicellulases, and proteases"
+      ]
+    },
+    "комплекс углеводов": {
+      "level": "molecular",
+      "synonyms": [
+        "carbohydrate complex"
+      ]
+    },
+    "β-глюканаза пектиназа ксиланаза": {
+      "level": "molecular",
+      "synonyms": [
+        "β-глюканаза, пектиназа, ксиланаза",
+        "β-glucanase, pectinase, xylanase"
+      ]
+    },
+    "фитиновая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "phytic acid"
+      ]
+    },
+    "трипсиновый ингибитор": {
+      "level": "molecular",
+      "synonyms": [
+        "trypsin inhibitor"
+      ]
+    },
+    "антагонист витамина e": {
+      "level": "molecular",
+      "synonyms": [
+        "антагонист витамина E"
+      ]
+    },
+    "лизиноксидаза": {
+      "level": "molecular",
+      "synonyms": [
+        "lysine oxidase"
+      ]
+    },
+    "бапн": {
+      "level": "molecular",
+      "synonyms": [
+        "БАПН",
+        "bapn",
+        "beta-aminopropionitrile"
+      ]
+    },
+    "β-гликозидаза": {
+      "level": "molecular",
+      "synonyms": [
+        "β-glycosidase"
+      ]
+    },
+    "фазеолунатин": {
+      "level": "molecular",
+      "synonyms": [
+        "фазеолунатин",
+        "phaseolunatin"
+      ]
+    },
+    "гликозид": {
+      "level": "molecular",
+      "synonyms": [
+        "glycoside"
+      ]
+    },
+    "вицианин": {
+      "level": "molecular",
+      "synonyms": [
+        "вицианин",
+        "vicianin"
+      ]
+    },
+    "щитовидная железа": {
+      "level": "molecular",
+      "synonyms": [
+        "thyroid gland"
+      ]
+    },
+    "фенольные соединения": {
+      "level": "molecular",
+      "synonyms": [
+        "фенольные соединения",
+        "phenolic compounds"
+      ]
+    },
+    "снижение доступности минеральных веществ": {
+      "level": "molecular",
+      "synonyms": [
+        "reduced availability of minerals"
+      ]
+    },
+    "сырой соевый белок": {
+      "level": "molecular",
+      "synonyms": [
+        "сырой соевый белок",
+        "raw soy protein"
+      ]
+    },
+    "металлы": {
+      "level": "molecular",
+      "synonyms": [
+        "metals"
+      ]
+    },
+    "фитаты": {
+      "level": "molecular",
+      "synonyms": [
+        "фитаты",
+        "phytates"
+      ]
+    },
+    "жвачные": {
+      "level": "molecular",
+      "synonyms": [
+        "ruminants"
+      ]
+    },
+    "фосфор фитиновой кислоты": {
+      "level": "molecular",
+      "synonyms": [
+        "фосфор фитиновой кислоты",
+        "phosphorus of phytic acid"
+      ]
+    },
+    "глютатион и глюкоза-6-фосфатдегидрогеназа": {
+      "level": "molecular",
+      "synonyms": [
+        "глютатион и глюкоза-6-фосфатдегидрогеназа",
+        "glutathione and glucose-6-phosphate dehydrogenase"
+      ]
+    },
+    "гемолитический эффект": {
+      "level": "molecular",
+      "synonyms": [
+        "hemolytic effect"
+      ]
+    },
+    "дивицин и изоурамил": {
+      "level": "molecular",
+      "synonyms": [
+        "дивицин и изоурамил",
+        "divicine and isouramil"
+      ]
+    },
+    "окисление восстановленного глютатиона": {
+      "level": "molecular",
+      "synonyms": [
+        "oxidation of reduced glutathione"
+      ]
+    },
+    "дофах": {
+      "level": "molecular",
+      "synonyms": [
+        "ДОФАХ",
+        "dofah"
+      ]
+    },
+    "жировое перерождение печени": {
+      "level": "molecular",
+      "synonyms": [
+        "fatty degeneration of the liver",
+        "hepatic steatosis"
+      ]
+    },
+    "афлатоксин в1": {
+      "level": "molecular",
+      "synonyms": [
+        "афлатоксин В1",
+        "aflatoxin b1"
+      ]
+    },
+    "токсические заболевания": {
+      "level": "molecular",
+      "synonyms": [
+        "toxic diseases"
+      ]
+    },
+    "горденин": {
+      "level": "molecular",
+      "synonyms": [
+        "горденин",
+        "hordenine"
+      ]
+    },
+    "клещевина": {
+      "level": "molecular",
+      "synonyms": [
+        "castor bean"
+      ]
+    },
+    "рицинин": {
+      "level": "molecular",
+      "synonyms": [
+        "рицинин",
+        "ricinine"
+      ]
+    },
+    "непригодность для кормления": {
+      "level": "molecular",
+      "synonyms": [
+        "unsuitability for feeding"
+      ]
+    },
+    "алкалоиды люпина": {
+      "level": "molecular",
+      "synonyms": [
+        "алкалоиды люпина",
+        "lupine alkaloids"
+      ]
+    },
+    "плохой рост": {
+      "level": "molecular",
+      "synonyms": [
+        "poor growth"
+      ]
+    },
+    "белок сырых семян люпина": {
+      "level": "molecular",
+      "synonyms": [
+        "белок сырых семян люпина",
+        "protein of raw lupine seeds"
+      ]
+    },
+    "цирроз или рак печени": {
+      "level": "molecular",
+      "synonyms": [
+        "cirrhosis or liver cancer"
+      ]
+    },
+    "афлатоксин b1": {
+      "level": "molecular",
+      "synonyms": [
+        "афлатоксин B1"
+      ]
+    },
+    "хрупкость капилляров": {
+      "level": "molecular",
+      "synonyms": [
+        "capillary fragility"
+      ]
+    },
+    "метаболизм витамина d": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "гемолитическая анемия": {
+      "level": "molecular",
+      "synonyms": [
+        "hemolytic anemia"
+      ]
+    },
+    "накопление уратов": {
+      "level": "molecular",
+      "synonyms": [
+        "accumulation of urates"
+      ]
+    },
+    "охратоксин а": {
+      "level": "molecular",
+      "synonyms": [
+        "охратоксин А",
+        "ochratoxin a"
+      ]
+    },
+    "фумонизин в1": {
+      "level": "molecular",
+      "synonyms": [
+        "фумонизин В1",
+        "fumonisin b1"
+      ]
+    },
+    "метаболизм белка": {
+      "level": "molecular",
+      "synonyms": [
+        "protein metabolism"
+      ]
+    },
+    "т-2 токсин": {
+      "level": "molecular",
+      "synonyms": [
+        "Т-2 токсин",
+        "t-2 toxin"
+      ]
+    },
+    "гидроторакс": {
+      "level": "molecular",
+      "synonyms": [
+        "hydrothorax"
+      ]
+    },
+    "продуктивность": {
+      "level": "molecular",
+      "synonyms": [
+        "productivity"
+      ]
+    },
+    "охратоксин и т-2 токсин": {
+      "level": "molecular",
+      "synonyms": [
+        "охратоксин и Т-2 токсин",
+        "ochratoxin and t-2 toxin"
+      ]
+    },
+    "кумулятивные свойства": {
+      "level": "molecular",
+      "synonyms": [
+        "cumulative properties"
+      ]
+    },
+    "микотоксин": {
+      "level": "molecular",
+      "synonyms": [
+        "mycotoxin"
+      ]
+    },
+    "зеараленон": {
+      "level": "molecular",
+      "synonyms": [
+        "зеараленон",
+        "zearalenone"
+      ]
+    },
+    "дегенеративные изменения": {
+      "level": "molecular",
+      "synonyms": [
+        "degenerative changes"
+      ]
+    },
+    "полнокровие": {
+      "level": "molecular",
+      "synonyms": [
+        "hyperemia",
+        "congestion"
+      ]
+    },
+    "полнокровие печени": {
+      "level": "molecular",
+      "synonyms": [
+        "полнокровие печени",
+        "congestion of the liver",
+        "hepatic congestion"
+      ]
+    },
+    "токсин": {
+      "level": "molecular",
+      "synonyms": [
+        "toxin"
+      ]
+    },
+    "патулин": {
+      "level": "molecular",
+      "synonyms": [
+        "патулин",
+        "patulin"
+      ]
+    },
+    "сосудистонервные расстройства": {
+      "level": "molecular",
+      "synonyms": [
+        "vasomotor disorders",
+        "vascular-nervous disorders"
+      ]
+    },
+    "токсические алкалоиды головни": {
+      "level": "molecular",
+      "synonyms": [
+        "токсические алкалоиды головни",
+        "toxic ergot alkaloids"
+      ]
+    },
+    "спорынья": {
+      "level": "molecular",
+      "synonyms": [
+        "спорынья",
+        "ergot"
+      ]
+    },
+    "питательные вещества": {
+      "level": "molecular",
+      "synonyms": [
+        "nutrients",
+        "nutritional substances"
+      ]
+    },
+    "сорбенты": {
+      "level": "molecular",
+      "synonyms": [
+        "сорбенты",
+        "sorbents"
+      ]
+    },
+    "гипоксантин": {
+      "level": "molecular",
+      "synonyms": [
+        "гипоксантин",
+        "hypoxanthine"
+      ]
+    },
+    "липаза": {
+      "level": "molecular",
+      "synonyms": [
+        "lipase"
+      ]
+    },
+    "гликохолевая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "гликохолевая кислота",
+        "glycocholic acid"
+      ]
+    },
+    "воспаление": {
+      "level": "molecular",
+      "synonyms": [
+        "inflammation"
+      ]
+    },
+    "глобулины": {
+      "level": "molecular",
+      "synonyms": [
+        "глобулины",
+        "globulins"
+      ]
+    },
+    "дегидрогеназа": {
+      "level": "molecular",
+      "synonyms": [
+        "dehydrogenase"
+      ]
+    },
+    "дегидрохолестерол": {
+      "level": "molecular",
+      "synonyms": [
+        "дегидрохолестерол",
+        "dehydrocholesterol"
+      ]
+    },
+    "цитохромы": {
+      "level": "molecular",
+      "synonyms": [
+        "цитохромы",
+        "cytochromes"
+      ]
+    },
+    "нерастворимые вещества": {
+      "level": "molecular",
+      "synonyms": [
+        "insoluble substances"
+      ]
+    },
+    "серная кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "серная кислота",
+        "sulfuric acid"
+      ]
+    },
+    "ионы железа": {
+      "level": "molecular",
+      "synonyms": [
+        "iron ions"
+      ]
+    },
+    "малоновая кислота": {
+      "level": "molecular",
+      "synonyms": [
+        "малоновая кислота",
+        "malonic acid"
+      ]
+    },
+    "витамин а": {
+      "level": "molecular",
+      "synonyms": [
+        "витамин А",
+        "vitamin a"
+      ]
+    },
+    "авитаминоз а": {
+      "level": "molecular",
+      "synonyms": [
+        "авитаминоз А",
+        "vitamin a deficiency",
+        "hypovitaminosis a"
+      ]
+    },
+    "каротиноиды": {
+      "level": "molecular",
+      "synonyms": [
+        "каротиноиды",
+        "carotenoids"
+      ]
+    },
+    "ретинол": {
+      "level": "molecular",
+      "synonyms": [
+        "ретинол",
+        "retinol"
+      ]
+    },
+    "витамин d": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "кальциферол": {
+      "level": "molecular",
+      "synonyms": [
+        "кальциферол",
+        "calciferol"
+      ]
+    },
+    "филлохинон": {
+      "level": "molecular",
+      "synonyms": [
+        "филлохинон",
+        "phylloquinone",
+        "vitamin k1"
+      ]
+    },
+    "цианкобаламин": {
+      "level": "molecular",
+      "synonyms": [
+        "цианкобаламин",
+        "cyanocobalamin",
+        "vitamin b12"
+      ]
+    },
+    "коа": {
+      "level": "molecular",
+      "synonyms": [
+        "кофермент а",
+        "hs-коа"
+      ]
+    },
+    "синтез ацетилхолина": {
+      "level": "molecular",
+      "synonyms": [
+        "acetylcholine synthesis"
+      ]
+    },
+    "аминокислотный обмен": {
+      "level": "molecular",
+      "synonyms": [
+        "amino acid metabolism"
+      ]
+    },
+    "кофермент": {
+      "level": "molecular",
+      "synonyms": [
+        "кофермент",
+        "coenzyme",
+        "cofactor"
+      ]
+    },
+    "авитаминоз в1": {
+      "level": "molecular",
+      "synonyms": [
+        "авитаминоз В1",
+        "vitamin b1 deficiency",
+        "thiamine deficiency"
+      ]
+    },
+    "кожные заболевания": {
+      "level": "molecular",
+      "synonyms": [
+        "skin diseases",
+        "dermatoses"
+      ]
+    },
+    "авитаминоз витамина в6": {
+      "level": "molecular",
+      "synonyms": [
+        "авитаминоз витамина В6",
+        "vitamin b6 deficiency",
+        "pyridoxine deficiency"
+      ]
+    },
+    "нарушение белкового обмена": {
+      "level": "molecular",
+      "synonyms": [
+        "protein metabolism disorder"
+      ]
+    },
+    "авитаминоз с": {
+      "level": "molecular",
+      "synonyms": [
+        "авитаминоз С",
+        "vitamin c deficiency",
+        "scurvy"
+      ]
+    },
+    "биофлавоноиды": {
+      "level": "molecular",
+      "synonyms": [
+        "bioflavonoids",
+        "flavonoids"
+      ]
+    },
+    "витамин р": {
+      "level": "molecular",
+      "synonyms": [
+        "витамин Р",
+        "vitamin p",
+        "bioflavonoids"
+      ]
+    },
+    "печень возможно": {
+      "level": "organ",
+      "synonyms": [
+        "liver possibly"
+      ]
+    },
+    "глюкоза возможно": {
+      "level": "molecular",
+      "synonyms": [
+        "glucose possibly"
+      ]
+    },
+    "салицилаты возможно": {
+      "level": "molecular",
+      "synonyms": [
+        "salicylates possibly"
+      ]
+    },
+    "метионин возможно": {
+      "level": "molecular",
+      "synonyms": [
+        "methionine"
+      ]
+    },
+    "глютатион возможно": {
+      "level": "molecular",
+      "synonyms": [
+        "glutathione"
+      ]
+    },
+    "фавизм": {
+      "level": "molecular",
+      "synonyms": [
+        "favism"
+      ]
+    },
+    "глютатион": {
+      "level": "molecular",
+      "synonyms": [
+        "glutathione"
+      ]
+    },
+    "глутатион": {
+      "level": "molecular",
+      "synonyms": [
+        "glutathione"
+      ]
+    },
+    "цитохром P450": {
+      "level": "molecular",
+      "synonyms": []
+    },
+    "гемоксигеназа": {
+      "level": "molecular",
+      "synonyms": [
+        "heme oxygenase"
+      ]
+    },
+    "сульфотрансфераза": {
+      "level": "molecular",
+      "synonyms": [
+        "sulfotransferase"
+      ]
+    }
+  }
+}

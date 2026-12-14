@@ -1,0 +1,112 @@
+{
+  "version": "1.1",
+  "allowed_source_levels": {
+    "organ": [
+      "molecular",
+      "cellular",
+      "pathology"
+    ],
+    "cellular": [
+      "molecular",
+      "pathology"
+    ],
+    "molecular": [
+      "molecular",
+      "cellular"
+    ],
+    "pathology": [
+      "pathology"
+    ]
+  },
+  "predicate_directions": {
+    "synthesizes": {
+      "source_levels": [
+        "organ",
+        "cellular",
+        "molecular"
+      ],
+      "target_levels": [
+        "molecular",
+        "cellular"
+      ]
+    },
+    "substrate_for": {
+      "source_levels": [
+        "molecular",
+        "cellular"
+      ],
+      "target_levels": [
+        "molecular",
+        "cellular"
+      ]
+    },
+    "activates": {
+      "source_levels": [
+        "molecular",
+        "cellular"
+      ],
+      "target_levels": [
+        "molecular",
+        "cellular",
+        "pathology"
+      ]
+    },
+    "inhibits": {
+      "source_levels": [
+        "molecular",
+        "cellular"
+      ],
+      "target_levels": [
+        "molecular",
+        "cellular"
+      ]
+    },
+    "transports": {
+      "source_levels": [
+        "molecular",
+        "cellular"
+      ],
+      "target_levels": [
+        "molecular"
+      ]
+    },
+    "produces": {
+      "source_levels": [
+        "cellular",
+        "molecular"
+      ],
+      "target_levels": [
+        "molecular"
+      ]
+    },
+    "part_of": {
+      "source_levels": [
+        "molecular",
+        "cellular"
+      ],
+      "target_levels": [
+        "molecular",
+        "cellular",
+        "organ"
+      ]
+    },
+    "causes": {
+      "source_levels": [
+        "pathology",
+        "molecular"
+      ],
+      "target_levels": [
+        "pathology"
+      ]
+    }
+  },
+  "exceptions": [
+    {
+      "source": "инсулин",
+      "target": "гликоген",
+      "allowed_predicate": "causes",
+      "justification": "ИИ-верификация: ВЕРДИКТ: CORRECT, УВЕРЕННОСТЬ: 95%...",
+      "confidence": 0.95
+    }
+  ]
+}

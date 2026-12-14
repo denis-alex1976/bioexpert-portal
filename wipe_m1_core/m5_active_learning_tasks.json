@@ -1,0 +1,169 @@
+{
+  "module": "M5",
+  "type": "ACTIVE_LEARNING_TASKS",
+  "timestamp": "2026-08-31T19:46:40.664046",
+  "open_gaps_count": 7,
+  "tasks": [
+    {
+      "gap_id": "GAP-01",
+      "gap_name": "Синтез белков плазмы",
+      "severity": "HIGH",
+      "deficit_edges": 1,
+      "recommended_search_tags_ru": [
+        "Синтез белков плазмы КРС",
+        "метаболизм синтез белков плазмы печень коровы",
+        "биохимия синтез белков плазмы жвачных"
+      ],
+      "recommended_search_tags_en": [
+        "Синтез белков плазмы cattle",
+        "bovine liver синтез белков плазмы",
+        "ruminant синтез белков плазмы metabolism"
+      ],
+      "recommended_sources": [
+        "PubMed",
+        "Scopus",
+        "eLibrary",
+        "Google Scholar"
+      ],
+      "priority": "HIGH"
+    },
+    {
+      "gap_id": "GAP-02",
+      "gap_name": "Детоксикация аммиака (цикл мочевины)",
+      "severity": "CRITICAL",
+      "deficit_edges": 1,
+      "recommended_search_tags_ru": [
+        "Детоксикация аммиака (цикл мочевины) КРС",
+        "метаболизм детоксикация аммиака (цикл мочевины) печень коровы",
+        "биохимия детоксикация аммиака (цикл мочевины) жвачных"
+      ],
+      "recommended_search_tags_en": [
+        "Детоксикация аммиака (цикл мочевины) cattle",
+        "bovine liver детоксикация аммиака (цикл мочевины)",
+        "ruminant детоксикация аммиака (цикл мочевины) metabolism"
+      ],
+      "recommended_sources": [
+        "PubMed",
+        "Scopus",
+        "eLibrary",
+        "Google Scholar"
+      ],
+      "priority": "CRITICAL"
+    },
+    {
+      "gap_id": "GAP-07",
+      "gap_name": "Иммунитет и воспаление",
+      "severity": "MEDIUM",
+      "deficit_edges": 2,
+      "recommended_search_tags_ru": [
+        "Иммунитет и воспаление КРС",
+        "метаболизм иммунитет и воспаление печень коровы",
+        "биохимия иммунитет и воспаление жвачных"
+      ],
+      "recommended_search_tags_en": [
+        "Иммунитет и воспаление cattle",
+        "bovine liver иммунитет и воспаление",
+        "ruminant иммунитет и воспаление metabolism"
+      ],
+      "recommended_sources": [
+        "PubMed",
+        "Scopus",
+        "eLibrary",
+        "Google Scholar"
+      ],
+      "priority": "HIGH"
+    },
+    {
+      "gap_id": "GAP-12",
+      "gap_name": "Детоксикация ксенобиотиков (P450)",
+      "severity": "HIGH",
+      "deficit_edges": 3,
+      "recommended_search_tags_ru": [
+        "Детоксикация ксенобиотиков (P450) КРС",
+        "метаболизм детоксикация ксенобиотиков (p450) печень коровы",
+        "биохимия детоксикация ксенобиотиков (p450) жвачных"
+      ],
+      "recommended_search_tags_en": [
+        "Детоксикация ксенобиотиков (P450) cattle",
+        "bovine liver детоксикация ксенобиотиков (p450)",
+        "ruminant детоксикация ксенобиотиков (p450) metabolism"
+      ],
+      "recommended_sources": [
+        "PubMed",
+        "Scopus",
+        "eLibrary",
+        "Google Scholar"
+      ],
+      "priority": "HIGH"
+    },
+    {
+      "gap_id": "GAP-14",
+      "gap_name": "Метаболизм пуринов (мочевая кислота)",
+      "severity": "HIGH",
+      "deficit_edges": 1,
+      "recommended_search_tags_ru": [
+        "Метаболизм пуринов (мочевая кислота) КРС",
+        "метаболизм метаболизм пуринов (мочевая кислота) печень коровы",
+        "биохимия метаболизм пуринов (мочевая кислота) жвачных"
+      ],
+      "recommended_search_tags_en": [
+        "Метаболизм пуринов (мочевая кислота) cattle",
+        "bovine liver метаболизм пуринов (мочевая кислота)",
+        "ruminant метаболизм пуринов (мочевая кислота) metabolism"
+      ],
+      "recommended_sources": [
+        "PubMed",
+        "Scopus",
+        "eLibrary",
+        "Google Scholar"
+      ],
+      "priority": "HIGH"
+    },
+    {
+      "gap_id": "GAP-16",
+      "gap_name": "Регенерация печени",
+      "severity": "HIGH",
+      "deficit_edges": 3,
+      "recommended_search_tags_ru": [
+        "Регенерация печени КРС",
+        "метаболизм регенерация печени печень коровы",
+        "биохимия регенерация печени жвачных"
+      ],
+      "recommended_search_tags_en": [
+        "Регенерация печени cattle",
+        "bovine liver регенерация печени",
+        "ruminant регенерация печени metabolism"
+      ],
+      "recommended_sources": [
+        "PubMed",
+        "Scopus",
+        "eLibrary",
+        "Google Scholar"
+      ],
+      "priority": "HIGH"
+    },
+    {
+      "gap_id": "GAP-20",
+      "gap_name": "Метаболизм ксенобиотиков (фаза II)",
+      "severity": "MEDIUM",
+      "deficit_edges": 2,
+      "recommended_search_tags_ru": [
+        "Метаболизм ксенобиотиков (фаза II) КРС",
+        "метаболизм метаболизм ксенобиотиков (фаза ii) печень коровы",
+        "биохимия метаболизм ксенобиотиков (фаза ii) жвачных"
+      ],
+      "recommended_search_tags_en": [
+        "Метаболизм ксенобиотиков (фаза II) cattle",
+        "bovine liver метаболизм ксенобиотиков (фаза ii)",
+        "ruminant метаболизм ксенобиотиков (фаза ii) metabolism"
+      ],
+      "recommended_sources": [
+        "PubMed",
+        "Scopus",
+        "eLibrary",
+        "Google Scholar"
+      ],
+      "priority": "HIGH"
+    }
+  ]
+}

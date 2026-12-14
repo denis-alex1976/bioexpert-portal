@@ -1,0 +1,15 @@
+{
+  "summary": {
+    "total_found": 2,
+    "total_processed": 2,
+    "learned": 2,
+    "synonyms_added": 0,
+    "rejected": 0,
+    "api_calls": 2,
+    "cache_hits": 0,
+    "success_rate_pct": 100.0,
+    "quarantine_rate_pct": 0.2,
+    "elapsed_time_sec": 19.19
+  },
+  "rejected_terms": {}
+}
