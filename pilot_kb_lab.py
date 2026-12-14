@@ -863,3 +863,54 @@ def revalidate_backlog_standards(api_key: str) -> Tuple[int, float]:
             for r in items:
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
     return changed, float(st_b.get("usd", 0.0))
+
+
+def estimate_backlog_generation_cost() -> Dict[str, Any]:
+    """Прогноз времени и стоимости генерации карточек по обязательным стандартам Реестра через Reasoner."""
+    items = load_recommended_sources_backlog()
+    active = [it for it in items if it.get("status") == "В поиске" and it.get("priority") == "mandatory_standard"]
+    n = min(12, len(active))
+    if n == 0:
+        return {"count": 0, "est_sec": 0.0, "est_usd": 0.0, "est_byn": 0.0}
+    pr = DS_PRICING["deepseek-reasoner"]
+    est_in, est_out = 900 + n * 180, n * 650
+    est_usd = round((est_in * pr["miss"] + est_out * pr["out"]) / 1_000_000.0, 5)
+    return {"count": n, "est_sec": round(12.0 + n * 3.5, 1), "est_usd": est_usd, "est_byn": round(est_usd * USD_TO_BYN, 4)}
+
+def generate_cards_from_mandatory_backlog(api_key: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Генерирует через DeepSeek Reasoner карточки по обязательным нормативам Реестра в жёлтый светофор."""
+    items = load_recommended_sources_backlog()
+    active = [it for it in items if it.get("status") == "В поиске" and it.get("priority") == "mandatory_standard"][:12]
+    if not active:
+        return [], {"usd": 0.0, "byn": 0.0}
+    sys_b = (
+        "Ты — научный аудитор ветеринарных стандартов (декабрь 2026 г.). По каждому пункту из списка обязательных нормативов "
+        "сформируй атомарную карточку знания на русском языке строго на основе общепринятых стандартов (NASEM 2021, CLSI, EUCAST, регламенты ЕАЭС). "
+        "СТРОГИЙ ЗАПРЕТ НА ВЫДУМЫВАНИЕ: приводи ТОЛЬКО достоверно известные нормативные пороги; если точная цифра не регламентирована стандартом — укажи это явно. "
+        "Верни ТОЛЬКО JSON: {\"cards\": [{\"rec_hash\": \"...\", \"species\": \"...\", \"organs\": [...], \"domains\": [...], "
+        "\"bio_levels\": [...], \"chain_role\": \"...\", \"fact_summary\": \"...\", \"pathogenesis_chain\": \"...\", "
+        "\"metrics_extracted\": [...], \"exact_quote\": \"Норматив: ...\", \"confidence_type\": \"Стандарт / Мета-анализ\", \"modern_standard_note\": \"✅ Действующий стандарт (2026): ...\"}]}"
+    )
+    req_list = [{"rec_hash": x["rec_hash"], "standard_topic": x["citation"], "context": x["why_valuable"]} for x in active]
+    res_j, st_b = _call_deepseek_single_batch(json.dumps(req_list, ensure_ascii=False), api_key, "deepseek-reasoner", custom_sys=sys_b)
+    done_hashes = set()
+    out_cards: List[Dict[str, Any]] = []
+    for idx, c in enumerate(res_j.get("cards", []), 1):
+        if not isinstance(c, dict) or len(str(c.get("fact_summary", ""))) < 35:
+            continue
+        rh = str(c.pop("rec_hash", ""))
+        if rh:
+            done_hashes.add(rh)
+        c["mf_id"] = f"MF-{datetime.now().strftime('%y%m%d')}-STD{idx:02d}"
+        c["page_num"] = 1
+        c["_model"] = "deepseek-reasoner"
+        c["sources"] = ["Реестр актуальных стандартов (NASEM 2021 / ветеринарные регламенты, верификация Reasoner 2026)"]
+        out_cards.append(c)
+    if done_hashes:
+        for it in items:
+            if it.get("rec_hash") in done_hashes:
+                it["status"] = "✅ Выполнено"
+        with REC_SOURCES_BACKLOG_FILE.open("w", encoding="utf-8") as f:
+            for r in items:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return out_cards, st_b
