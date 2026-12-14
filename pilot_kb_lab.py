@@ -112,7 +112,7 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: byt
         t = re.sub(r"\n(?:REFERENCES|СПИСОК ЛИТЕРАТУРЫ)\b.*", "", raw_t, flags=re.IGNORECASE | re.DOTALL).strip()
         low = t.lower()
 
-        nums = re.findall(r"\d+(?:[.,]\d+)?\s*(?:%|percent|°c|г/л|г/дл|ммоль|мкмоль|мдж|кг|г|л|ч|сут|mmol|mg/dl|g/l|kg|mj|grams|units|days|hours)", low)
+        nums = re.findall(r"\d+(?:[.,]\d+)?\s*(?:%|percent|°c|г/л|г/дл|ммоль|мкмоль|мг|мкг|мл|мдж|кг|г|л|ч|мин|сут|дн|мес|нед|см|мм|ед|ме|mmol|mg/dl|mg|mcg|ug|ng|g/l|ml|kg|mj|grams|units|iu|days|day|weeks|week|months|hours|hour|inches|gall|pint|ribs)", low)
         all_nums += len(nums)
         lang_en_hits += len(re.findall(r"\b(?:the|and|cattle|calves|liver|blood|milk|diet|study)\b", low))
         lang_ru_hits += len(re.findall(r"\b(?:и|в|на|для|коров|телят|кров|печен|рацион|исследован)\b", low))
@@ -143,33 +143,24 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: byt
                 pass
 
     tot_chars = sum(len(p["text"]) for p in useful_pages)
-    est_in_tok = max(1, round(tot_chars / 3.2))
-    est_out_tok = round(est_in_tok * 0.55)
+    est_in_tok = max(1, round(tot_chars / 3.0))
+    est_out_tok = round(est_in_tok * 1.45)
     batches_cnt = max(1, (len(useful_pages) + 1) // 2) if useful_pages else 0
+    rec_workers = min(8, max(2, batches_cnt + (1 if ocr_pages else 0))) if batches_cnt else 2
+    eff_workers = int(workers) if workers and int(workers) > 0 else rec_workers
     pr = DS_PRICING["deepseek-chat"]
-    has_hard = any(_select_model_for_batch(p["text"], "auto") == "deepseek-reasoner" for p in useful_pages)
-    sec_per_batch = 18.0 if has_hard else 4.5
-    est_usd = round((est_in_tok * (0.25 * pr["miss"] + 0.75 * pr["hit"]) + est_out_tok * pr["out"]) / 1_000_000.0, 5)
+    hit_ratio = max(0.0, (batches_cnt - 1) / max(1, batches_cnt)) * 0.75
+    est_usd = round((est_in_tok * ((1.0 - hit_ratio) * pr["miss"] + hit_ratio * pr["hit"]) + est_out_tok * pr["out"]) / 1_000_000.0, 5)
+    mech_hits = sum(len(re.findall(r"\b(?:ингиб|актив|повыш|сниж|синтез|метабол|клиренс|патоген|терап|доза|фермент|печен|inhib|activ|increas|decreas|metabol|clearan|pathogen|therap|dose|enzyme|hepatic|liver)\w*", p["text"].lower())) for p in useful_pages)
+    density_pct = min(98, max(35, round(52 + min(26, (all_nums / max(1, len(useful_pages))) * 3.0) + min(20, (mech_hits / max(1, len(useful_pages))) * 1.5))))
     return {
-        "file_name": file_name,
-        "file_sha256": file_sha,
-        "text_fingerprint": text_fp,
-        "dup_warning": dup_warning,
-        "total_pages": len(pages),
-        "useful_pages": useful_pages,
-        "skipped_pages": skipped_pages,
-        "ocr_pages": ocr_pages,
-        "unreadable_scans": unreadable_scans,
-        "references_tail": "\n".join(ref_tail_parts)[:3000],
-        "batches_cnt": batches_cnt,
-        "metrics_detected": all_nums,
-        "value_score_pct": min(99, max(20, round(45 + min(45, (all_nums / max(1, len(useful_pages))) * 4.5)))),
+        "file_name": file_name, "file_sha256": file_sha, "text_fingerprint": text_fp, "dup_warning": dup_warning,
+        "total_pages": len(pages), "useful_pages": useful_pages, "skipped_pages": skipped_pages,
+        "ocr_pages": ocr_pages, "unreadable_scans": unreadable_scans, "references_tail": "\n".join(ref_tail_parts)[:3000],
+        "batches_cnt": batches_cnt, "recommended_workers": rec_workers, "metrics_detected": all_nums, "value_score_pct": density_pct,
         "language": "EN (Английский)" if lang_en_hits > lang_ru_hits else "RU (Русский)",
-        "est_in_tokens": est_in_tok,
-        "est_out_tokens": est_out_tok,
-        "est_usd": est_usd,
-        "est_byn": round(est_usd * USD_TO_BYN, 4),
-        "est_sec": round(max(3.0, (batches_cnt / max(1, workers)) * sec_per_batch), 1),
+        "est_in_tokens": est_in_tok, "est_out_tokens": est_out_tok, "est_usd": est_usd,
+        "est_byn": round(est_usd * USD_TO_BYN, 4), "est_sec": round(max(3.5, (batches_cnt / max(1, eff_workers)) * 4.5), 1),
     }
 
 def _init_cache_db() -> sqlite3.Connection:
@@ -179,12 +170,8 @@ def _init_cache_db() -> sqlite3.Connection:
     return conn
 
 def _select_model_for_batch(batch_text: str, routing_mode: str) -> str:
-    """Автоматически выбирает deepseek-reasoner только для сложных каскадов, PBPK и устаревших/спорных норм."""
-    if routing_mode in ("deepseek-chat", "deepseek-reasoner"):
-        return routing_mode
-    low = batch_text.lower()
-    hard_triggers = ("197", "198", "199", "bsp", "sgot", "acth", "актг", "clearance", "клиренс", "pbpk", "mrl", "пдк", "противореч", "антагонизм")
-    if sum(1 for t in hard_triggers if t in low) >= 2:
+    """В режиме auto первичный проход идёт через быстрый deepseek-chat; reasoner подключается точечно на жёлтые карточки."""
+    if routing_mode == "deepseek-reasoner":
         return "deepseek-reasoner"
     return "deepseek-chat"
 
@@ -277,7 +264,8 @@ def run_deepseek_multithreaded_extraction(
     batches: List[str] = []
     for i in range(0, len(useful_pages), 2):
         grp = useful_pages[i:i + 2]
-        b_s = "\n\n".join(f"[PAGE {p['page']}]\n{p['text']}" for p in grp)
+        ovl = f"[OVERLAP_PREV]\n{useful_pages[i - 1]['text'][-350:]}\n\n" if i > 0 else ""
+        b_s = ovl + "\n\n".join(f"[PAGE {p['page']}]\n{p['text']}" for p in grp)
         if i + 2 >= len(useful_pages) and scan.get("references_tail"):
             b_s += f"\n\n[REFERENCES]\n{scan['references_tail']}"
         batches.append(b_s)
@@ -334,7 +322,9 @@ def run_deepseek_multithreaded_extraction(
 
     cit_str = ", ".join(v for v in [cit_found.get("authors", ""), cit_found.get("year", ""), cit_found.get("title", "")] if v).strip() or fallback_source
     src_all_txt = "\n".join(p["text"] for p in useful_pages)
-    src_nums = set(re.findall(r"\d+(?:[.,]\d+)?", src_all_txt.replace(",", ".")))
+    page_ids = {str(p["page"]) for p in useful_pages}
+    raw_nums = set(re.findall(r"\d+(?:[.,]\d+)?", src_all_txt.replace(",", ".")))
+    src_nums = {n for n in raw_nums if n not in page_ids and not (len(n) == 4 and n.startswith(("19", "20")))}
     extracted_nums = set(re.findall(r"\d+(?:[.,]\d+)?", json.dumps(all_cards, ensure_ascii=False).replace(",", ".")))
     recall_pct = min(100, round(len(src_nums & extracted_nums) / max(1, len(src_nums)) * 100)) if src_nums else 95
 
@@ -812,3 +802,34 @@ def compute_digital_twin_radar() -> Dict[str, Any]:
         "species": sp_rows,
         "next_focus": next_focus,
     }
+
+
+def revalidate_backlog_standards(api_key: str) -> Tuple[int, float]:
+    """Проверяет активные нормативы в Реестре на актуальность по состоянию на 2026 год через deepseek-reasoner."""
+    items = load_recommended_sources_backlog()
+    active = [it for it in items if it.get("status") == "В поиске" and it.get("priority") == "mandatory_standard"]
+    if not active:
+        return 0, 0.0
+    sys_v = (
+        "Ты — научный аудитор ветеринарных и зоотехнических нормативов (актуальность: декабрь 2026 г.). "
+        "Проверь список рекомендуемых стандартов/нормативов: актуальны ли они в 2026 г. (NASEM 2021+, актуальные EUCAST/CLSI, регламенты ЕАЭС) или вышли более свежие замены. "
+        "Верни ТОЛЬКО JSON: {\"items\": [{\"rec_hash\": \"...\", \"updated_citation\": \"...\", \"updated_query\": \"...\", \"is_current\": true}]}"
+    )
+    payload_list = [{"rec_hash": x["rec_hash"], "citation": x["citation"], "search_query": x["search_query"]} for x in active[:15]]
+    res_j, st_b = _call_deepseek_single_batch(json.dumps(payload_list, ensure_ascii=False), api_key, "deepseek-reasoner", custom_sys=sys_v)
+    upd_map = {str(r.get("rec_hash")): r for r in res_j.get("items", []) if isinstance(r, dict)}
+    changed = 0
+    for it in items:
+        u = upd_map.get(it.get("rec_hash"))
+        if u:
+            if u.get("updated_citation"):
+                it["citation"] = u["updated_citation"]
+            if u.get("updated_query"):
+                it["search_query"] = u["updated_query"]
+            it["checked_2026"] = True
+            changed += 1
+    if changed:
+        with REC_SOURCES_BACKLOG_FILE.open("w", encoding="utf-8") as f:
+            for r in items:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return changed, float(st_b.get("usd", 0.0))

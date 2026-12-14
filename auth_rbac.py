@@ -19,6 +19,7 @@ from pilot_kb_lab import (
     load_pilot_kb,
     load_recommended_sources_backlog,
     prescan_document_value_and_cost,
+    revalidate_backlog_standards,
     run_deepseek_multithreaded_extraction,
     save_env_key_locally,
     save_verified_cards_to_kb,
@@ -1045,7 +1046,8 @@ def render_superadmin_cabinet() -> None:
         if up_rag_doc is not None:
             raw_b = up_rag_doc.getvalue()
             pages = extract_pages_from_uploaded_doc(up_rag_doc)
-            scan = prescan_document_value_and_cost(pages, raw_b, up_rag_doc.name, ds_workers)
+            scan = prescan_document_value_and_cost(pages, raw_b, up_rag_doc.name, 0)
+            eff_workers = int(scan.get("recommended_workers") or ds_workers)
             if scan["dup_warning"]:
                 st.error(scan["dup_warning"])
             ocr_note = f" (в т.ч. OCR: {len(scan['ocr_pages'])} стр.)" if scan["ocr_pages"] else ""
@@ -1056,15 +1058,15 @@ def render_superadmin_cabinet() -> None:
                 f"• **Язык документа:** {scan['language']}\n\n"
                 f"• **Полезных страниц:** {len(scan['useful_pages'])} из {scan['total_pages']}{ocr_note}\n\n"
                 f"• **Индекс научной плотности и ценности:** {scan['value_score_pct']}% (обнаружено {scan['metrics_detected']} числовых показателей)\n\n"
-                f"• **Прогноз времени ({ds_workers} потока):** ~{scan['est_sec']} сек\n\n"
+                f"• **Прогноз времени (авто: {eff_workers} потока):** ~{scan['est_sec']} сек\n\n"
                 f"• **Ожидаемая стоимость:** ~${scan['est_usd']:.5f} ({scan['est_byn']:.4f} BYN)"
             )
             if st.button("🚀 Запустить многопоточное извлечение знаний", type="primary", key="rag_run_ds_btn"):
                 if not ds_key:
                     st.error("⚠️ Сначала подключите DEEPSEEK_API_KEY!")
                 elif scan["useful_pages"]:
-                    with st.spinner(f"Извлекаем знания ({routing_mode}) в {ds_workers} потока..."):
-                        st.session_state["rag_ds_result"] = run_deepseek_multithreaded_extraction(scan, ds_key, routing_mode, ds_workers, rag_src_man.strip() or up_rag_doc.name)
+                    with st.spinner(f"Извлекаем знания ({routing_mode}) в {eff_workers} потока..."):
+                        st.session_state["rag_ds_result"] = run_deepseek_multithreaded_extraction(scan, ds_key, routing_mode, eff_workers, rag_src_man.strip() or up_rag_doc.name)
                         st.rerun()
 
         res_ds = st.session_state.get("rag_ds_result")
@@ -1186,6 +1188,14 @@ def render_superadmin_cabinet() -> None:
         with st.expander(f"📚 Накопительный Реестр первоисточников (Всего: {len(backlog_items)} | В поиске: {in_search_cnt} | ✅ Выполнено: {done_cnt})", expanded=bool(mand_items)):
             st.caption(f"📊 **Статистика поиска литературы:** Обязательных стандартов — **{len(mand_items)}**, рекомендаций — **{len(rec_items)}**, в поиске — **{in_search_cnt}**, **✅ выполнено (автоматически закрыто при загрузке) — {done_cnt}**.")
             if mand_items:
+                if st.button("🔄 Проверить актуальность нормативов (2026) через Reasoner", key="btn_reval_stds_2026"):
+                    if not api_key_val:
+                        st.error("Укажите API-ключ DeepSeek для проверки актуальности.")
+                    else:
+                        with st.spinner("DeepSeek Reasoner сверяет нормативы со стандартами 2026 года..."):
+                            cnt_upd, usd_spent = revalidate_backlog_standards(api_key_val)
+                        st.success(f"Проверено и актуализировано позиций: {cnt_upd} (расход: ${usd_spent:.5f})")
+                        st.rerun()
                 st.markdown("#### 🚨 1. Обязательно к извлечению (Актуальные стандарты на замену устаревшим):")
                 for m_idx, mi in enumerate(mand_items):
                     mc1, mc2 = st.columns([3.2, 0.8])
