@@ -87,8 +87,23 @@ def load_document_pages(file_name: str, data_bytes: bytes) -> List[Dict[str, Any
         rows = [[str(v) if pd.notna(v) else "" for v in r] for r in df.values.tolist()]
         md = matrix_to_markdown([str(c) for c in df.columns], rows)
         return [{"page": i + 1, "text": blk, "layer": "table"} for i, blk in enumerate(split_large_markdown_table(md))]
-    if name.endswith((".png", ".jpg", ".jpeg", ".tiff", ".tif", ".webp", ".bmp")):
-        return [{"page": 1, "text": sanitize_extracted_text(run_ocr_bytes(data_bytes)), "layer": "ocr"}]
+    if name.endswith((".png", ".jpg", ".jpeg", ".tiff", ".tif", ".webp", ".bmp", ".gif")):
+        from PIL import Image, ImageSequence
+        im = Image.open(io.BytesIO(data_bytes))
+        out_pages: List[Dict[str, Any]] = []
+        p_idx = 1
+        for frame in ImageSequence.Iterator(im):
+            rgb = frame.convert("RGB")
+            w, h = rgb.size
+            parts = [rgb.crop((0, 0, int(w * 0.515), h)), rgb.crop((int(w * 0.485), 0, w, h))] if (w / max(1, h)) >= 1.28 else [rgb]
+            for part in parts:
+                buf = io.BytesIO()
+                part.save(buf, format="PNG")
+                txt = sanitize_extracted_text(run_ocr_bytes(buf.getvalue()))
+                if txt:
+                    out_pages.append({"page": p_idx, "text": txt, "layer": "ocr"})
+                p_idx += 1
+        return out_pages
     raw_s = data_bytes.decode("utf-8", errors="ignore")
     if name.endswith((".html", ".htm")):
         raw_s = re.sub(r"<style[^>]*>.*?</style>|<script[^>]*>.*?</script>|<[^>]+>", " ", raw_s, flags=re.S | re.I)

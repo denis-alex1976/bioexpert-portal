@@ -43,6 +43,7 @@ FEATURE_CATALOG: Dict[str, Dict[str, str]] = {
     "lk_func_subusers": {"cat": "1.1 Опции Личного кабинета", "label": "Функция ЛК: Управление аккаунтами юрлица (до 2-х базовых)"},
     "lk_func_docs": {"cat": "1.1 Опции Личного кабинета", "label": "Функция ЛК: Счета, Акты и Реестр документов"},
     "lk_func_archive": {"cat": "1.1 Опции Личного кабинета", "label": "Функция ЛК: Архив расчётных отчётов"},
+    "kb_show_commercial_brands": {"cat": "1.1 Опции Личного кабинета", "label": "Опция БЗ: Показывать коммерческие названия препаратов (торговые марки)"},
     "mod_colostrum_bank": {"cat": "1. Модули платформы", "label": "Модуль «🧊 Биоэксперт: Банк молозива, качество и складской учёт»"},
     "mod_colostrum_feeding": {"cat": "1. Модули платформы", "label": "Модуль «🍼 Биоэксперт: Выпойка новорождённых телят и фотоконтроль»"},
     "mod_pbpk": {"cat": "1. Модули платформы", "label": "Модуль «Биоэксперт: PBPK и расчёт ПДК (MRL)»"},
@@ -430,7 +431,7 @@ def render_superadmin_cabinet() -> None:
                 new_role_edit, is_blocked, is_stealth_blocked = "superadmin", False, False
 
             with st.expander("🖼️ Индивидуальный логотип и фоновый рисунок для этого пользователя"):
-                up_sb = st.file_uploader("Загрузить логотип для левой панели (PNG/JPG)", type=["png", "jpg", "jpeg"], key=f"up_sb_{target_uname}")
+                up_sb = st.file_uploader("Загрузить логотип для левой панели (PNG/JPG)", type=["png", "jpg", "jpeg", "gif", "webp", "bmp"], key=f"up_sb_{target_uname}")
                 if up_sb is not None:
                     dest_sb = BRANDING_DIR / f"{target_uname}_sidebar_{up_sb.name}"
                     dest_sb.write_bytes(up_sb.read())
@@ -1224,7 +1225,8 @@ def render_superadmin_cabinet() -> None:
                 st.markdown("#### 🚨 1. Обязательно к извлечению (Актуальные стандарты на замену устаревшим):")
                 for m_idx, mi in enumerate(mand_items):
                     mc1, mc2 = st.columns([3.2, 0.8])
-                    mc1.error(f"**{mi['status']}** | **{mi['citation']}** — {mi['why_valuable']}  \n*Запрос:* `{mi['search_query']}`")
+                    box_fn = mc1.success if "✅" in str(mi.get("status", "")) else mc1.error
+                    box_fn(f"**{mi['status']}** | **{mi['citation']}** — {mi['why_valuable']}  \n*Запрос:* `{mi['search_query']}`")
                     if mc2.button("✅ Закрыть" if mi["status"] == "В поиске" else "↩️ В поиск", key=f"tog_m_{mi['rec_hash']}_{m_idx}", use_container_width=True):
                         toggle_recommended_source_status(mi["rec_hash"])
                         st.rerun()
