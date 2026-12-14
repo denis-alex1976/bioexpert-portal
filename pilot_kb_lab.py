@@ -419,7 +419,21 @@ def verify_all_yellow_cards_batch(yellow_cards: List[Dict[str, Any]], api_key: s
             out_map[idx] = fut.result()
     return [out_map[i] for i in range(len(yellow_cards))]
 
-def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[Dict[str, Any]] = None) -> Tuple[int, int]:
+KB_MAINT_FILE = KC_DIR / "kb_maintenance_state.json"
+
+def get_kb_maintenance_state() -> Dict[str, Any]:
+    if KB_MAINT_FILE.exists():
+        try:
+            return json.loads(KB_MAINT_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"last_dedup_at": "ещё не проводилась", "last_dedup_mode": "—", "cards_since": 0, "sources_since": 0, "pages_since": 0}
+
+def _record_dedup_run(mode: str) -> None:
+    st_m = {"last_dedup_at": datetime.now().strftime("%d.%m.%Y %H:%M"), "last_dedup_mode": mode, "cards_since": 0, "sources_since": 0, "pages_since": 0}
+    KB_MAINT_FILE.write_text(json.dumps(st_m, ensure_ascii=False, indent=2), encoding="utf-8")
+
+def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[Dict[str, Any]] = None, is_dedup_rewrite: bool = False) -> Tuple[int, int]:
     """Сохраняет карточки в knowledge_core/*.jsonl с 2-ступенчатой авто-дедупликацией (MD5 + Jaccard ≥ 75%)."""
     existing: Dict[str, Tuple[Path, Dict[str, Any]]] = {}
     for jf in KC_DIR.glob("kb_*.jsonl"):
@@ -477,6 +491,21 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
         with SOURCES_REGISTRY_FILE.open("a", encoding="utf-8") as f_reg:
             f_reg.write(json.dumps({"processed_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "file_name": scan_meta.get("file_name", ""), "file_sha256": scan_meta.get("file_sha256", ""), "text_fingerprint": scan_meta.get("text_fingerprint", ""), "cards_count": added_new + merged_dup}, ensure_ascii=False) + "\n")
         _auto_mark_backlog_fulfilled(cards, scan_meta.get("file_name", ""))
+    if not is_dedup_rewrite and added_new > 0:
+        ms = get_kb_maintenance_state()
+        ms["cards_since"] = int(ms.get("cards_since", 0)) + added_new
+        if scan_meta:
+            ms["sources_since"] = int(ms.get("sources_since", 0)) + 1
+            ms["pages_since"] = int(ms.get("pages_since", 0)) + len(scan_meta.get("useful_pages", []))
+        days_passed = 0
+        try:
+            days_passed = (datetime.now() - datetime.strptime(str(ms.get("last_dedup_at", "")), "%d.%m.%Y %H:%M")).days
+        except Exception:
+            pass
+        if ms["cards_since"] >= 50 or ms["sources_since"] >= 5 or ms["pages_since"] >= 120 or days_passed >= 7:
+            deduplicate_semantic_kb("", _auto_mode=True)
+        else:
+            KB_MAINT_FILE.write_text(json.dumps(ms, ensure_ascii=False, indent=2), encoding="utf-8")
     return added_new, merged_dup
 
 def _auto_mark_backlog_fulfilled(cards: List[Dict[str, Any]], file_name: str = "") -> int:
@@ -500,7 +529,7 @@ def _auto_mark_backlog_fulfilled(cards: List[Dict[str, Any]], file_name: str = "
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
     return closed_cnt
 
-def deduplicate_semantic_kb(api_key: str = "") -> Tuple[int, int]:
+def deduplicate_semantic_kb(api_key: str = "", _auto_mode: bool = False) -> Tuple[int, int]:
     """Очищает базу knowledge_core/ от близких по смыслу дублей (50–74% сходства) через Reasoner или локально."""
     all_recs = load_pilot_kb()
     if len(all_recs) < 2:
@@ -529,7 +558,8 @@ def deduplicate_semantic_kb(api_key: str = "") -> Tuple[int, int]:
 
     for jf in KC_DIR.glob("kb_*.jsonl"):
         jf.unlink(missing_ok=True)
-    save_verified_cards_to_kb(kept)
+    save_verified_cards_to_kb(kept, is_dedup_rewrite=True)
+    _record_dedup_run("авто" if _auto_mode else "вручную")
     return len(kept), removed
 
 def load_pilot_kb() -> List[Dict[str, Any]]:

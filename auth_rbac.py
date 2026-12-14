@@ -19,6 +19,9 @@ from pilot_kb_lab import (
     load_pilot_kb,
     load_recommended_sources_backlog,
     prescan_document_value_and_cost,
+    estimate_backlog_generation_cost,
+    generate_cards_from_mandatory_backlog,
+    get_kb_maintenance_state,
     revalidate_backlog_standards,
     run_deepseek_multithreaded_extraction,
     save_env_key_locally,
@@ -1188,14 +1191,36 @@ def render_superadmin_cabinet() -> None:
         with st.expander(f"📚 Накопительный Реестр первоисточников (Всего: {len(backlog_items)} | В поиске: {in_search_cnt} | ✅ Выполнено: {done_cnt})", expanded=bool(mand_items)):
             st.caption(f"📊 **Статистика поиска литературы:** Обязательных стандартов — **{len(mand_items)}**, рекомендаций — **{len(rec_items)}**, в поиске — **{in_search_cnt}**, **✅ выполнено (автоматически закрыто при загрузке) — {done_cnt}**.")
             if mand_items:
-                if st.button("🔄 Проверить актуальность нормативов (2026) через Reasoner", key="btn_reval_stds_2026"):
-                    if not api_key_val:
+                b_est = estimate_backlog_generation_cost()
+                bc_a, bc_b = st.columns(2)
+                if bc_a.button(f"🔄 Проверить актуальность нормативов (2026) через Reasoner (~{b_est['est_sec']} сек / ~${b_est['est_usd']:.4f} / ~{b_est['est_byn']:.3f} BYN)", key="btn_reval_stds_2026", use_container_width=True):
+                    if not ds_key:
                         st.error("Укажите API-ключ DeepSeek для проверки актуальности.")
                     else:
                         with st.spinner("DeepSeek Reasoner сверяет нормативы со стандартами 2026 года..."):
-                            cnt_upd, usd_spent = revalidate_backlog_standards(api_key_val)
+                            cnt_upd, usd_spent = revalidate_backlog_standards(ds_key)
                         st.success(f"Проверено и актуализировано позиций: {cnt_upd} (расход: ${usd_spent:.5f})")
                         st.rerun()
+                if b_est["count"] > 0 and bc_b.button(
+                    f"⚡ Сформировать карточки по обязательным стандартам (Reasoner -> 🟡 | ~{b_est['est_sec']} сек / ~${b_est['est_usd']:.4f} / ~{b_est['est_byn']:.3f} BYN)",
+                    key="btn_gen_mand_cards",
+                    type="primary",
+                    use_container_width=True,
+                ):
+                    if not ds_key:
+                        st.error("Укажите API-ключ DeepSeek.")
+                    else:
+                        with st.spinner("DeepSeek Reasoner формирует карточки по действующим нормативам..."):
+                            gen_c, st_g = generate_cards_from_mandatory_backlog(ds_key)
+                        if gen_c:
+                            cur_r = st.session_state.get("rag_ds_result") or {"cards": [], "recall_pct": 100, "stats": {"chat_batches": 0, "reasoner_batches": 0, "cache_hits": 0, "usd": 0.0, "byn": 0.0}, "scan_meta": {"file_name": "Реестр стандартов 2026"}}
+                            cur_r["cards"] = list(cur_r.get("cards", [])) + gen_c
+                            cur_r["stats"]["reasoner_batches"] = cur_r["stats"].get("reasoner_batches", 0) + 1
+                            cur_r["stats"]["usd"] = round(cur_r["stats"].get("usd", 0.0) + float(st_g.get("usd", 0.0)), 5)
+                            cur_r["stats"]["byn"] = round(cur_r["stats"].get("byn", 0.0) + float(st_g.get("byn", 0.0)), 4)
+                            st.session_state["rag_ds_result"] = cur_r
+                            st.success(f"Сформировано карточек нормативов: {len(gen_c)} шт. Они добавлены в жёлтый светофор 🟡 выше для проверки!")
+                            st.rerun()
                 st.markdown("#### 🚨 1. Обязательно к извлечению (Актуальные стандарты на замену устаревшим):")
                 for m_idx, mi in enumerate(mand_items):
                     mc1, mc2 = st.columns([3.2, 0.8])
@@ -1225,6 +1250,8 @@ def render_superadmin_cabinet() -> None:
                 left_n, rem_n = deduplicate_semantic_kb(ds_key)
                 st.session_state["rag_dedup_notice"] = f"✅ Дедупликация по всей базе выполнена: склеено похожих карточек — **{rem_n} шт.**, уникальных карточек осталось — **{left_n} шт.**"
                 st.rerun()
+            ms_st = get_kb_maintenance_state()
+            ic2.markdown(f"*Последняя проверка: {ms_st.get('last_dedup_at', '—')} ({ms_st.get('last_dedup_mode', '—')}) | новых карт.: {ms_st.get('cards_since', 0)}/50, источн.: {ms_st.get('sources_since', 0)}/5*")
             with st.expander(f"🔍 Инспектор JSON-структуры: `{sel_layer}`", expanded=False):
                 if sel_layer.startswith("📚 Все слои"):
                     st.caption(f"Всего записей во всех слоях `knowledge_core/`: {len(kb_all)} шт.")

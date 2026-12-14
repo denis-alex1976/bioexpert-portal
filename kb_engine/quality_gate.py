@@ -46,7 +46,12 @@ def evaluate_card_quality(card: Dict[str, Any], page_text: str = "") -> Tuple[bo
         if rx.search(low):
             return False, "physiological_hallucination", 0
 
+    if "(?)" in fact:
+        return False, "uncertain_chart_axis", 0
     metrics = [str(m).strip() for m in (card.get("metrics_extracted") or []) if str(m).strip()]
+    bare_nums = sum(1 for m in metrics if re.fullmatch(r"-?\\d+(?:[.,]\\d+)?", m))
+    if len(metrics) >= 10 and (bare_nums / len(metrics)) > 0.5:
+        return False, "unlabeled_chart_number_dump", 0
     has_metrics = bool(metrics) or bool(METRIC_RE.search(fact))
     chain = str(card.get("pathogenesis_chain", "")).strip()
     has_mech = ("->" in chain and len(chain) >= 18) or any(v in low for v in MECHANISM_VERBS)
