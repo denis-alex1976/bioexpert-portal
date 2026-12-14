@@ -11,6 +11,7 @@
       "lk_func_subusers",
       "lk_func_docs",
       "lk_func_archive",
+      "kb_show_commercial_brands",
       "mod_colostrum_bank",
       "mod_colostrum_feeding",
       "mod_pbpk",
@@ -87,8 +88,8 @@
       "cf_func_zcm_bridge"
     ],
     "stealth_blocked": false,
-    "active_session_token": "edb36bf1971cd25b80e436a6",
-    "active_session_ping": "2026-12-14T19:53:58"
+    "active_session_token": "290ed3d50f6a33856560f813",
+    "active_session_ping": "2026-12-14T20:05:55"
   },
   "Sarafanova_test": {
     "role": "user",

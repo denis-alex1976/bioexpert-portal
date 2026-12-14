@@ -431,7 +431,7 @@ def render_superadmin_cabinet() -> None:
                 new_role_edit, is_blocked, is_stealth_blocked = "superadmin", False, False
 
             with st.expander("🖼️ Индивидуальный логотип и фоновый рисунок для этого пользователя"):
-                up_sb = st.file_uploader("Загрузить логотип для левой панели (PNG/JPG)", type=["png", "jpg", "jpeg", "gif", "webp", "bmp"], key=f"up_sb_{target_uname}")
+                up_sb = st.file_uploader("Загрузить логотип для левой панели (PNG/JPG)", key=f"up_sb_{target_uname}")
                 if up_sb is not None:
                     dest_sb = BRANDING_DIR / f"{target_uname}_sidebar_{up_sb.name}"
                     dest_sb.write_bytes(up_sb.read())
@@ -1046,11 +1046,18 @@ def render_superadmin_cabinet() -> None:
         if st.session_state.get("rag_ds_result"):
             st.error(f"🔔 **Напоминание Суперадмину:** у вас есть **{len(st.session_state['rag_ds_result']['cards'])}** извлечённых карточек, которые **ещё не сохранены** в `knowledge_core/`!")
 
-        up_rag_doc = st.file_uploader("Загрузить научный источник (PDF, DOCX, XLSX/CSV, HTML, TXT, фото скана JPG/PNG/TIFF):", type=["pdf", "docx", "xlsx", "xls", "csv", "html", "htm", "txt", "md", "png", "jpg", "jpeg", "tiff"], key="rag_up_file")
-        if up_rag_doc is not None:
-            raw_b = up_rag_doc.getvalue()
-            pages = extract_pages_from_uploaded_doc(up_rag_doc)
-            scan = prescan_document_value_and_cost(pages, raw_b, up_rag_doc.name, 0)
+        up_files = st.file_uploader("Загрузить научный источник или пачку сканов (PDF, DOCX, XLSX/CSV, HTML, TXT, фото/сканы JPG/PNG/TIFF/GIF):", accept_multiple_files=True, key="rag_up_file")
+        if up_files:
+            up_files = sorted(up_files, key=lambda f: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", f.name)])
+            up_rag_doc = up_files[0]
+            raw_b = b"".join(f.getvalue() for f in up_files)
+            pages = []
+            for f_item in up_files:
+                for pg in extract_pages_from_uploaded_doc(f_item):
+                    pg["page"] = len(pages) + 1
+                    pages.append(pg)
+            doc_label = doc_label if len(up_files) == 1 else f"{doc_label} (+ ещё {len(up_files)-1} файл.)"
+            scan = prescan_document_value_and_cost(pages, raw_b, doc_label, 0)
             eff_workers = int(scan.get("recommended_workers") or ds_workers)
             if scan["dup_warning"]:
                 st.error(scan["dup_warning"])
@@ -1058,7 +1065,7 @@ def render_superadmin_cabinet() -> None:
             if scan["unreadable_scans"]:
                 st.warning(f"⚠️ На страницах {scan['unreadable_scans']} отсутствует текстовый слой (требуется Tesseract OCR или повторный скан).")
             st.info(
-                f"🔍 **Предварительный рентген файла `{up_rag_doc.name}` (0 токенов):**\n\n"
+                f"🔍 **Предварительный рентген файла `{doc_label}` (0 токенов):**\n\n"
                 f"• **Язык документа:** {scan['language']}\n\n"
                 f"• **Полезных страниц:** {len(scan['useful_pages'])} из {scan['total_pages']}{ocr_note}\n\n"
                 f"• **Индекс научной плотности и ценности:** {scan['value_score_pct']}% (обнаружено {scan['metrics_detected']} числовых показателей)\n\n"
@@ -1070,7 +1077,7 @@ def render_superadmin_cabinet() -> None:
                     st.error("⚠️ Сначала подключите DEEPSEEK_API_KEY!")
                 elif scan["useful_pages"]:
                     with st.spinner(f"Извлекаем знания ({routing_mode}) в {eff_workers} потока..."):
-                        st.session_state["rag_ds_result"] = run_deepseek_multithreaded_extraction(scan, ds_key, routing_mode, eff_workers, rag_src_man.strip() or up_rag_doc.name)
+                        st.session_state["rag_ds_result"] = run_deepseek_multithreaded_extraction(scan, ds_key, routing_mode, eff_workers, rag_src_man.strip() or doc_label)
                         st.rerun()
 
         res_ds = st.session_state.get("rag_ds_result")
