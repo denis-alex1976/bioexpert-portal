@@ -15,8 +15,9 @@ METRIC_RE = re.compile(r"\d+(?:[.,]\d+)?\s*(?:%|мг|г|кг|мкг|нг|мл|л
 
 def verify_quote_in_source(quote: str, source_text: str) -> float:
     """Проверяет наличие цитаты в тексте страницы (0..100)."""
-    q = re.sub(r"\s+", " ", norm_ru_yo(quote))
-    s = re.sub(r"\s+", " ", norm_ru_yo(source_text))
+    from kb_engine.text_sanitizer import _collapse_spaced_letters
+    q = re.sub(r"\s+", " ", norm_ru_yo(_collapse_spaced_letters(quote)))
+    s = re.sub(r"\s+", " ", norm_ru_yo(_collapse_spaced_letters(source_text)))
     if len(q) < 12 or not s:
         return 0.0
     if q in s:
@@ -72,7 +73,7 @@ def evaluate_card_quality(card: Dict[str, Any], page_text: str = "") -> Tuple[bo
 
     quote = str(card.get("exact_quote", "")).strip()
     q_score = verify_quote_in_source(quote, page_text) if page_text else 80.0
-    if page_text and quote and q_score < 62.0:
+    if page_text and quote and q_score < (45.0 if is_norm else 62.0):
         return False, f"unverified_quote:{int(q_score)}", 20
 
     score = 45 + (25 if has_metrics else 0) + (15 if has_mech else 0) + (15 if q_score >= 78 else 5)

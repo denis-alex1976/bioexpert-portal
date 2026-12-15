@@ -145,9 +145,23 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: byt
                 pass
 
     tot_chars = sum(len(p["text"]) for p in useful_pages)
-    est_in_tok = max(1, round(tot_chars / 3.0))
-    est_out_tok = round(est_in_tok * 1.45)
-    batches_cnt = max(1, (len(useful_pages) + 1) // 2) if useful_pages else 0
+    batches_cnt = 0
+    tbl_chunks_extra = 0
+    i_u = 0
+    while i_u < len(useful_pages):
+        ut = useful_pages[i_u].get("text", "")
+        is_tbl = len(re.findall(r"\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?", ut)) >= 6 or bool(re.search(r"(?:таблица\s*4\.|приложение\s*[235])", ut.lower()))
+        if is_tbl:
+            lns_u = [ln for ln in ut.splitlines() if ln.strip()]
+            n_ch = max(1, (max(1, len(lns_u) - 4) + 13) // 14)
+            batches_cnt += n_ch
+            tbl_chunks_extra += max(0, n_ch - 1)
+            i_u += 1
+        else:
+            batches_cnt += 1
+            i_u += 2
+    est_in_tok = max(1, round((tot_chars + tbl_chunks_extra * 380) / 3.0))
+    est_out_tok = round(est_in_tok * (1.75 if tbl_chunks_extra else 1.45))
     rec_workers = min(8, max(2, batches_cnt + (1 if ocr_pages else 0))) if batches_cnt else 2
     eff_workers = int(workers) if workers and int(workers) > 0 else rec_workers
     pr = DS_PRICING["deepseek-chat"]
@@ -191,6 +205,7 @@ def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str =
 
     payload_dict: Dict[str, Any] = {
         "model": model_name,
+        "max_tokens": 8192,
         "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": custom_sys},
@@ -266,13 +281,27 @@ def run_deepseek_multithreaded_extraction(
     """Многопоточная обработка батчей с авто-маршрутизацией chat/reasoner, светофором 🟢/🟡 и поиском первоисточников."""
     useful_pages = scan.get("useful_pages", [])
     batches: List[str] = []
-    for i in range(0, len(useful_pages), 2):
+    i = 0
+    while i < len(useful_pages):
+        pt = useful_pages[i].get("text", "")
+        dense = len(re.findall(r"\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?", pt)) >= 6 or bool(re.search(r"(?:таблица\s*4\.|приложение\s*[235])", pt.lower()))
+        if dense:
+            pg_num = useful_pages[i]["page"]
+            lns = [ln for ln in pt.splitlines() if ln.strip()]
+            hdr = "\n".join(lns[:4])
+            body = lns[4:] if len(lns) > 4 else lns
+            for k in range(0, max(1, len(body)), 14):
+                chunk = "\n".join(body[k:k + 14])
+                batches.append(f"[PAGE {pg_num} | TABLE_PART {k//14 + 1}]\n{hdr}\n{chunk}")
+            i += 1
+            continue
         grp = useful_pages[i:i + 2]
         ovl = f"[OVERLAP_PREV]\n{useful_pages[i - 1]['text'][-350:]}\n\n" if i > 0 else ""
-        b_s = ovl + "\n\n".join(f"[PAGE {p['page']}]\n{p['text']}" for p in grp)
+        b_s = ovl + "\n\n".join(f"[PAGE {pg['page']}]\n{pg['text']}" for pg in grp)
         if i + 2 >= len(useful_pages) and scan.get("references_tail"):
             b_s += f"\n\n[REFERENCES]\n{scan['references_tail']}"
         batches.append(b_s)
+        i += 2
 
     all_cards: List[Dict[str, Any]] = []
     rec_sources: List[Dict[str, str]] = []
@@ -357,7 +386,7 @@ def run_deepseek_multithreaded_extraction(
             sm["analyte_canon"] = canon_analyte(str(sm.get("analyte", "")))
             sm_clean.append(sm)
         final_cards.append({
-            "mf_id": f"MF-{datetime.now().strftime('%y%m%d')}-{idx:03d}",
+            "mf_id": _make_unique_mf_id(idx),
             "schema_version": "5.1-machine",
             "structured_metrics": sm_clean,
             "content_hash": c_hash,
@@ -369,7 +398,7 @@ def run_deepseek_multithreaded_extraction(
             "fact_summary": c.get("fact_summary", ""),
             "pathogenesis_chain": c.get("pathogenesis_chain", ""),
             "metrics_extracted": c.get("metrics_extracted", []),
-            "brand_names": [str(b).strip() for b in (c.get("brand_names") or []) if str(b).strip()] if save_brands else [],
+            "brand_names": [str(b).strip() for b in (c.get("brand_names") or []) if str(b).strip() and str(b).strip().lower() not in {"кофеин","коразол","адреналин","глюкоза","инсулин","гепарин","атропин","кальция хлорид","натрия хлорид","пенициллин","эритромицин","гентамицин","тетрациклин","линкомицин"}] if save_brands else [],
             "exact_quote": c.get("exact_quote", ""),
             "page_num": c.get("page_num", 1),
             "confidence_type": c.get("confidence_type", "Клинический / Экспериментальный факт"),

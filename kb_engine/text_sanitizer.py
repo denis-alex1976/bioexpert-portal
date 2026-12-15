@@ -32,8 +32,9 @@ def fix_mixed_ocr_words(text: str) -> str:
 
 
 def _collapse_spaced_letters(txt: str) -> str:
-    return re.sub(r"(?<![А-Яа-яЁёA-Za-z])(?:[А-Яа-яЁёA-Za-z]\s+){2,}[А-Яа-яЁёA-Za-z](?![А-Яа-яЁёA-Za-z])",
-                  lambda m: re.sub(r"\s+", "", m.group(0)), txt)
+    t = re.sub(r"(?<![А-Яа-яЁёA-Za-z0-9])(?:[А-Яа-яЁёA-Za-z0-9,.-]\s+){2,}[А-Яа-яЁёA-Za-z0-9](?![А-Яа-яЁёA-Za-z0-9])",
+               lambda m: re.sub(r"\s+", "", m.group(0)), txt)
+    return t
 
 def sanitize_extracted_text(raw_text: str) -> str:
     raw_text = _collapse_spaced_letters(raw_text or "")
@@ -54,6 +55,8 @@ def sanitize_extracted_text(raw_text: str) -> str:
 
 def classify_page_garbage(text: str) -> Tuple[bool, str]:
     text = _collapse_spaced_letters(text or '')
+    if re.search(r"(?:г/л|ммоль/л|мкмоль/л|ие/л|мг%|мкг%|таблица\s*4\.|приложение\s*[1-5])", text.lower()):
+        return False, ""
     """Определяет мусорную страницу до отправки в LLM: (is_garbage, reason)."""
     clean = sanitize_extracted_text(text)
     if len(clean) < 110:
