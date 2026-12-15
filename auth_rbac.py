@@ -1091,12 +1091,13 @@ def render_superadmin_cabinet() -> None:
                 f"• **Прогноз времени (авто: {eff_workers} потока):** ~{scan['est_sec']} сек\n\n"
                 f"• **Ожидаемая стоимость:** ~${scan['est_usd']:.5f} ({scan['est_byn']:.4f} BYN)"
             )
+            save_brands_opt = st.checkbox("🏷️ Извлекать и сохранять торговые марки препаратов (brand_names) отдельно от МНН", value=True, key="rag_save_brands_chk")
             if st.button("🚀 Запустить многопоточное извлечение знаний", type="primary", key="rag_run_ds_btn"):
                 if not ds_key:
                     st.error("⚠️ Сначала подключите DEEPSEEK_API_KEY!")
                 elif scan["useful_pages"]:
                     with st.spinner(f"Извлекаем знания ({routing_mode}) в {eff_workers} потока..."):
-                        st.session_state["rag_ds_result"] = run_deepseek_multithreaded_extraction(scan, ds_key, routing_mode, eff_workers, rag_src_man.strip() or doc_label)
+                        st.session_state["rag_ds_result"] = run_deepseek_multithreaded_extraction(scan, ds_key, routing_mode, eff_workers, rag_src_man.strip() or doc_label, save_brands=save_brands_opt)
                         st.rerun()
 
         res_ds = st.session_state.get("rag_ds_result")

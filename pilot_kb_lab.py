@@ -154,8 +154,10 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: byt
     est_usd = round((est_in_tok * ((1.0 - hit_ratio) * pr["miss"] + hit_ratio * pr["hit"]) + est_out_tok * pr["out"]) / 1_000_000.0, 5)
     mech_hits = sum(len(re.findall(r"\b(?:ингиб|актив|повыш|сниж|синтез|метабол|клиренс|патоген|терап|доза|фермент|печен|inhib|activ|increas|decreas|metabol|clearan|pathogen|therap|dose|enzyme|hepatic|liver)\w*", p["text"].lower())) for p in useful_pages)
     density_pct = min(98, max(35, round(52 + min(26, (all_nums / max(1, len(useful_pages))) * 3.0) + min(20, (mech_hits / max(1, len(useful_pages))) * 1.5))))
+    yrs = [int(y) for y in re.findall(r"\b(19[6-9]\d|20[0-2]\d)\b", "\n".join(x["text"][:1500] for x in useful_pages[:2]))]
+    src_year = min(yrs) if yrs else None
     return {
-        "file_name": file_name, "file_sha256": file_sha, "text_fingerprint": text_fp, "dup_warning": dup_warning,
+        "file_name": file_name, "source_year": src_year, "file_sha256": file_sha, "text_fingerprint": text_fp, "dup_warning": dup_warning,
         "total_pages": len(pages), "useful_pages": useful_pages, "skipped_pages": skipped_pages,
         "ocr_pages": ocr_pages, "unreadable_scans": unreadable_scans, "references_tail": "\n".join(ref_tail_parts)[:3000],
         "batches_cnt": batches_cnt, "recommended_workers": rec_workers, "metrics_detected": all_nums, "value_score_pct": density_pct,
@@ -258,7 +260,7 @@ def verify_yellow_card_with_reasoner(card: Dict[str, Any], api_key: str) -> Dict
     return upd
 
 def run_deepseek_multithreaded_extraction(
-    scan: Dict[str, Any], api_key: str, routing_mode: str = "auto", max_workers: int = 4, fallback_source: str = "",
+    scan: Dict[str, Any], api_key: str, routing_mode: str = "auto", max_workers: int = 4, fallback_source: str = "", save_brands: bool = True,
 ) -> Dict[str, Any]:
     """Многопоточная обработка батчей с авто-маршрутизацией chat/reasoner, светофором 🟢/🟡 и поиском первоисточников."""
     useful_pages = scan.get("useful_pages", [])
@@ -341,6 +343,8 @@ def run_deepseek_multithreaded_extraction(
             reasons.append("Нет дословной цитаты")
         if not c.get("pathogenesis_chain"):
             reasons.append("Неполная причинно-следственная цепь")
+        if scan.get("source_year") and int(scan["source_year"]) < 2005 and not mod_note:
+            reasons.append(f"Источник {scan['source_year']} г. (< 2005) — сверка норм 2026")
         final_cards.append({
             "mf_id": f"MF-{datetime.now().strftime('%y%m%d')}-{idx:03d}",
             "schema_version": "5.0-universal",
@@ -353,6 +357,7 @@ def run_deepseek_multithreaded_extraction(
             "fact_summary": c.get("fact_summary", ""),
             "pathogenesis_chain": c.get("pathogenesis_chain", ""),
             "metrics_extracted": c.get("metrics_extracted", []),
+            "brand_names": [str(b).strip() for b in (c.get("brand_names") or []) if str(b).strip()] if save_brands else [],
             "exact_quote": c.get("exact_quote", ""),
             "page_num": c.get("page_num", 1),
             "confidence_type": c.get("confidence_type", "Клинический / Экспериментальный факт"),
@@ -581,16 +586,28 @@ def load_pilot_kb() -> List[Dict[str, Any]]:
     return out
 
 def search_pilot_kb(query: str, species_filter: str = "Все", level_filter: str = "Все") -> List[Dict[str, Any]]:
+    from kb_engine.nlp_normalizer import norm_ru_yo, stem_token_set
     kb = load_pilot_kb()
-    q_tokens = [w for w in re.findall(r"[а-яa-z0-9%]+", query.lower()) if len(w) >= 2]
+    q_norm = norm_ru_yo(query)
+    q_raw = [w for w in re.findall(r"[а-яa-z0-9%]+", q_norm) if len(w) >= 2]
+    q_stems = stem_token_set(q_norm)
     scored: List[Tuple[int, Dict[str, Any]]] = []
     for rec in kb:
         if species_filter != "Все" and species_filter not in rec.get("species", ""):
             continue
         if level_filter != "Все" and level_filter not in rec.get("bio_levels", []):
             continue
-        hay = (rec.get("fact_summary", "") + " " + rec.get("pathogenesis_chain", "") + " " + rec.get("exact_quote", "") + " " + " ".join(rec.get("domains", []))).lower()
-        score = sum(2 if t in rec.get("exact_quote", "").lower() else 1 for t in q_tokens if t in hay) if q_tokens else 1
+        if not q_raw and not q_stems:
+            scored.append((1, rec))
+            continue
+        fact_s = norm_ru_yo(rec.get("fact_summary", ""))
+        quote_s = norm_ru_yo(rec.get("exact_quote", ""))
+        meta_s = norm_ru_yo(" ".join(rec.get("organs", []) + rec.get("domains", [])) + " " + rec.get("species", ""))
+        hay_s = f"{fact_s} {norm_ru_yo(rec.get('pathogenesis_chain', ''))} {quote_s} {meta_s}"
+        score = sum(2 if t in quote_s else (2 if t in meta_s else 1) for t in q_raw if t in hay_s)
+        if q_stems:
+            rec_stems = stem_token_set(hay_s)
+            score += 2 * len(q_stems & rec_stems)
         if score > 0:
             scored.append((score, rec))
     scored.sort(key=lambda x: -x[0])

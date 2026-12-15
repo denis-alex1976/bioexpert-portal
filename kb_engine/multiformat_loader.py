@@ -27,6 +27,22 @@ def run_ocr_bytes(img_bytes: bytes) -> str:
     except Exception:
         pass
     try:
+        from PIL import Image
+        import pytesseract
+        p_exe = _Pt("D:/BIOEXPERT_PORTABLE/TESSERACT_OCR/tesseract.exe")
+        if p_exe.exists():
+            pytesseract.pytesseract.tesseract_cmd = str(p_exe)
+        out_t = pytesseract.image_to_string(Image.open(io.BytesIO(img_bytes)), lang="rus+eng", config="--psm 6").strip()
+        if out_t:
+            try:
+                with _sq.connect(_OCR_DB) as cx:
+                    cx.execute("INSERT OR REPLACE INTO ocr_cache (h, txt) VALUES (?, ?)", (h_key, out_t))
+            except Exception:
+                pass
+            return out_t
+    except Exception:
+        pass
+    try:
         from rapidocr_onnxruntime import RapidOCR
         eng = getattr(_OCR_TLS, "engine", None)
         if eng is None:
@@ -118,10 +134,12 @@ def load_document_pages(file_name: str, data_bytes: bytes) -> List[Dict[str, Any
         for frame in ImageSequence.Iterator(im):
             rgb = frame.convert("RGB")
             w, h = rgb.size
-            parts = [rgb.crop((0, 0, int(w * 0.515), h)), rgb.crop((int(w * 0.485), 0, w, h))] if (w / max(1, h)) >= 1.28 else [rgb]
+            parts = [rgb.crop((0, 0, int(w * 0.50), h)), rgb.crop((int(w * 0.50), 0, w, h))] if (w / max(1, h)) >= 1.28 else [rgb]
             for part in parts:
-                if max(part.size) > 1500:
-                    scale = 1500 / max(part.size)
+                from PIL import ImageEnhance, ImageOps
+                part = ImageEnhance.Sharpness(ImageOps.autocontrast(part.convert('L')).convert('RGB')).enhance(1.5)
+                if max(part.size) > 2200:
+                    scale = 2200 / max(part.size)
                     part = part.resize((int(part.width * scale), int(part.height * scale)))
                 buf = io.BytesIO()
                 part.save(buf, format="PNG")
