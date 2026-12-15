@@ -93,6 +93,6 @@ ANALYTE_CANON = {
 def canon_analyte(name: str) -> str:
     low = norm_ru_yo(name)
     for k, v in ANALYTE_CANON.items():
-        if k in low:
+        if re.search(rf"(?<![а-яa-z0-9]){re.escape(k)}(?![а-яa-z0-9])", low):
             return v
     return re.sub(r"[^a-zа-я0-9_]+", "_", low).strip("_")[:40] or "unknown"

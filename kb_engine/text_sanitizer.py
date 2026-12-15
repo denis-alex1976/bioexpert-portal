@@ -31,7 +31,12 @@ def fix_mixed_ocr_words(text: str) -> str:
     return " ".join(out)
 
 
+def _collapse_spaced_letters(txt: str) -> str:
+    return re.sub(r"(?<![А-Яа-яЁёA-Za-z])(?:[А-Яа-яЁёA-Za-z]\s+){2,}[А-Яа-яЁёA-Za-z](?![А-Яа-яЁёA-Za-z])",
+                  lambda m: re.sub(r"\s+", "", m.group(0)), txt)
+
 def sanitize_extracted_text(raw_text: str) -> str:
+    raw_text = _collapse_spaced_letters(raw_text or "")
     """Санитарная очистка текста из PDF/OCR: переносы, омоглифы, шум."""
     if not raw_text:
         return ""
@@ -48,6 +53,7 @@ def sanitize_extracted_text(raw_text: str) -> str:
 
 
 def classify_page_garbage(text: str) -> Tuple[bool, str]:
+    text = _collapse_spaced_letters(text or '')
     """Определяет мусорную страницу до отправки в LLM: (is_garbage, reason)."""
     clean = sanitize_extracted_text(text)
     if len(clean) < 110:

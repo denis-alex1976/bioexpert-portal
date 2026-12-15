@@ -51,6 +51,7 @@ def split_large_markdown_table(md_text: str, max_len: int = 1600) -> List[str]:
 
 
 def extract_pdf_page_tables_md(page) -> List[str]:
+    return []
     """Извлекает таблицы со страницы PyMuPDF в виде Markdown-блоков."""
     md_tables: List[str] = []
     try:
