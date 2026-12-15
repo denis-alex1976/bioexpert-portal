@@ -50,8 +50,6 @@ def evaluate_card_quality(card: Dict[str, Any], page_text: str = "") -> Tuple[bo
         return False, "uncertain_chart_axis", 0
     metrics = [str(m).strip() for m in (card.get("metrics_extracted") or []) if str(m).strip()]
     bare_nums = sum(1 for m in metrics if re.fullmatch(r"-?\d+(?:[.,]\d+)?", m))
-    if len(metrics) >= 10 and valid_sm == 0 and (bare_nums / len(metrics)) > 0.5:
-        return False, "unlabeled_chart_number_dump", 0
     s_metrics = card.get("structured_metrics") or []
     valid_sm = 0
     for sm in s_metrics:
@@ -62,6 +60,8 @@ def evaluate_card_quality(card: Dict[str, Any], page_text: str = "") -> Tuple[bo
             return False, f"inverted_range:{mn}>{mx}", 0
         if any(isinstance(sm.get(k), (int, float)) for k in ("min", "max", "exact")):
             valid_sm += 1
+    if len(metrics) >= 10 and valid_sm == 0 and (bare_nums / len(metrics)) > 0.5:
+        return False, "unlabeled_chart_number_dump", 0
     has_metrics = bool(metrics) or valid_sm > 0 or bool(METRIC_RE.search(fact))
     chain = str(card.get("pathogenesis_chain", "")).strip()
     is_norm = card.get("confidence_type") in ("Стандарт / Мета-анализ", "Физиология / Норма") or card.get("chain_role") == "Физиология / Норма"
