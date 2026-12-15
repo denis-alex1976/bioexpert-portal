@@ -275,6 +275,15 @@ def verify_yellow_card_with_reasoner(card: Dict[str, Any], api_key: str) -> Dict
     upd["extracted_by_model"] = "deepseek-reasoner"
     return upd
 
+def _make_unique_mf_id(offset: int) -> str:
+    d_tag = datetime.now().strftime("%y%m%d")
+    mx = 0
+    for jf in KC_DIR.glob("kb_*.jsonl"):
+        for m in re.findall(rf"MF-{d_tag}-(\d+)", jf.read_text(encoding="utf-8", errors="ignore")):
+            if int(m) > mx:
+                mx = int(m)
+    return f"MF-{d_tag}-{(mx + offset):03d}"
+
 def run_deepseek_multithreaded_extraction(
     scan: Dict[str, Any], api_key: str, routing_mode: str = "auto", max_workers: int = 4, fallback_source: str = "", save_brands: bool = True,
 ) -> Dict[str, Any]:
