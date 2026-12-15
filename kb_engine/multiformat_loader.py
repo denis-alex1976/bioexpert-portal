@@ -32,7 +32,16 @@ def run_ocr_bytes(img_bytes: bytes) -> str:
         p_exe = _Pt("D:/BIOEXPERT_PORTABLE/TESSERACT_OCR/tesseract.exe")
         if p_exe.exists():
             pytesseract.pytesseract.tesseract_cmd = str(p_exe)
-        out_t = pytesseract.image_to_string(Image.open(io.BytesIO(img_bytes)), lang="rus+eng", config="--psm 6").strip()
+        pil_im = Image.open(io.BytesIO(img_bytes))
+        try:
+            osd = pytesseract.image_to_osd(pil_im, config="--psm 0")
+            m_rot = re.search(r"Rotate:\s*(90|180|270)", osd)
+            if m_rot:
+                deg = int(m_rot.group(1))
+                pil_im = pil_im.rotate(360 - deg, expand=True)
+        except Exception:
+            pass
+        out_t = pytesseract.image_to_string(pil_im, lang="rus+eng", config="--psm 6").strip()
         if out_t:
             try:
                 with _sq.connect(_OCR_DB) as cx:

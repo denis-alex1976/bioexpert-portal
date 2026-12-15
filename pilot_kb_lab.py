@@ -44,6 +44,7 @@ DEEPSEEK_STATIC_SYSTEM_PROMPT = """Ты — главный научный ред
    - "fact_summary": самодостаточное плотное утверждение со всеми цифрами, дозами, порогами и механизмами
    - "pathogenesis_chain": причинно-следственная цепь "Причина/Фактор -> Механизм -> Маркер/Параметр -> Следствие/Решение"
    - "metrics_extracted": список точных цифр с единицами измерения из текста
+   - "structured_metrics": список объектов [{"analyte": "Белок общий", "species": "КРС", "age_group": "взрослые", "condition": "норма", "min": 72.0, "max": 90.0, "exact": null, "unit": "г/л", "source_table": ""}] (для "до 39" -> min=0.0, max=39.0; для "не менее 13" -> min=13.0, max=null; если точное число -> exact=float). Для таблиц создавай отдельную карточку на вид животного/группу показателей, строго привязывая сноски (*) только к отмеченным строкам.
    - "brand_names": список коммерческих названий препаратов из текста (или [])
    - "exact_quote": точная дословная цитата-подтверждение из переданного фрагмента (RU или EN, 15–180 символов)
    - "page_num": номер страницы из [PAGE X]
@@ -345,9 +346,20 @@ def run_deepseek_multithreaded_extraction(
             reasons.append("Неполная причинно-следственная цепь")
         if scan.get("source_year") and int(scan["source_year"]) < 2005 and not mod_note:
             reasons.append(f"Источник {scan['source_year']} г. (< 2005) — сверка норм 2026")
+        from kb_engine.nlp_normalizer import canon_analyte
+        sm_clean = []
+        for sm in (c.get("structured_metrics") or []):
+            if not isinstance(sm, dict):
+                continue
+            mn, mx = sm.get("min"), sm.get("max")
+            if isinstance(mn, (int, float)) and isinstance(mx, (int, float)) and mn > mx:
+                continue
+            sm["analyte_canon"] = canon_analyte(str(sm.get("analyte", "")))
+            sm_clean.append(sm)
         final_cards.append({
             "mf_id": f"MF-{datetime.now().strftime('%y%m%d')}-{idx:03d}",
-            "schema_version": "5.0-universal",
+            "schema_version": "5.1-machine",
+            "structured_metrics": sm_clean,
             "content_hash": c_hash,
             "species": c.get("species", "Общая физиология и биохимия (межвидовая)"),
             "organs": c.get("organs", []),
@@ -937,3 +949,40 @@ def generate_cards_from_mandatory_backlog(api_key: str) -> Tuple[List[Dict[str, 
             for r in items:
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
     return out_cards, st_b
+
+
+def rebuild_kb_metrics_sqlite_index() -> int:
+    """Перестраивает SQLite-индекс структурированных норм kb_metrics_index."""
+    cnt = 0
+    try:
+        with sqlite3.connect(Path(__file__).resolve().parent / "rag_llm_cache.sqlite") as cx:
+            cx.execute("CREATE TABLE IF NOT EXISTS kb_metrics_index (mf_id TEXT, analyte_canon TEXT, analyte TEXT, species TEXT, age_group TEXT, condition TEXT, min_val REAL, max_val REAL, exact_val REAL, unit TEXT, source_table TEXT)")
+            cx.execute("DELETE FROM kb_metrics_index")
+            for r in load_pilot_kb():
+                if "не является валидным" in str(r.get("modern_standard_note", "")).lower():
+                    continue
+                for sm in (r.get("structured_metrics") or []):
+                    cx.execute("INSERT INTO kb_metrics_index VALUES (?,?,?,?,?,?,?,?,?,?,?)", (
+                        r.get("mf_id", ""), sm.get("analyte_canon", ""), sm.get("analyte", ""),
+                        sm.get("species", r.get("species", "")), sm.get("age_group", ""), sm.get("condition", "норма"),
+                        sm.get("min"), sm.get("max"), sm.get("exact"), sm.get("unit", ""), sm.get("source_table", "")
+                    ))
+                    cnt += 1
+    except Exception:
+        pass
+    return cnt
+
+
+def query_kb_structured_metrics(analyte_query: str, species_query: str = "") -> List[Dict[str, Any]]:
+    from kb_engine.nlp_normalizer import canon_analyte, norm_ru_yo
+    ac = canon_analyte(analyte_query)
+    sp = norm_ru_yo(species_query)
+    out = []
+    for r in load_pilot_kb():
+        if "не является валидным" in str(r.get("modern_standard_note", "")).lower():
+            continue
+        for sm in (r.get("structured_metrics") or []):
+            if sm.get("analyte_canon") == ac or ac in norm_ru_yo(sm.get("analyte", "")):
+                if not sp or sp in norm_ru_yo(sm.get("species", "") + " " + r.get("species", "")):
+                    out.append({**sm, "mf_id": r.get("mf_id", ""), "sources": r.get("sources", [])})
+    return out

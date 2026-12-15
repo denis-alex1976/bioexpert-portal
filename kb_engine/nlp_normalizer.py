@@ -70,3 +70,29 @@ def route_card_filename(card: Dict) -> str:
     if has_cattle and any(k in f"{all_txt} {fact[:120]}" for k in ("патолог", "кетоз", "ацидоз", "мастит", "эндометрит", "дистроф", "лечен", "диагност", "болезн", "патогенез", "токсик")):
         return "kb_cattle_pathology.jsonl"
     return "kb_physiology_biochem.jsonl"
+
+
+ANALYTE_CANON = {
+    "общий белок": "total_protein", "белок общий": "total_protein", "total protein": "total_protein",
+    "альбумин": "albumin", "albumin": "albumin", "глобулины": "globulins", "гамма-глобулины": "gamma_globulins",
+    "мочевина": "urea", "urea": "urea", "креатинин": "creatinine", "creatinine": "creatinine",
+    "мочевая кислота": "uric_acid", "глюкоза": "glucose", "glucose": "glucose",
+    "лактат": "lactate", "молочная кислота": "lactate", "пируват": "pyruvate", "пировиноградная кислота": "pyruvate",
+    "кетоновые тела": "ketone_bodies", "богб": "bhb", "bhb": "bhb", "нэжк": "nefa", "nefa": "nefa",
+    "холестерин": "cholesterol", "холестерол": "cholesterol", "триглицериды": "triglycerides", "липиды": "total_lipids",
+    "билирубин общий": "bilirubin_total", "билирубин прямой": "bilirubin_direct", "билирубин": "bilirubin_total",
+    "аст": "ast", "асат": "ast", "алт": "alt", "алат": "alt", "ггт": "ggt", "ггтп": "ggt",
+    "щф": "alp", "щелочная фосфатаза": "alp", "лдг": "ldh", "амилаза": "amylase", "креатинкиназа": "ck",
+    "кальций": "calcium", "фосфор": "phosphorus_inorg", "магний": "magnesium", "калий": "potassium",
+    "натрий": "sodium", "хлориды": "chloride", "железо": "iron", "медь": "copper", "цинк": "zinc",
+    "кобальт": "cobalt", "марганец": "manganese", "селен": "selenium", "йод": "iodine", "сби": "pbi",
+    "витамин а": "vitamin_a", "ретинол": "vitamin_a", "витамин е": "vitamin_e", "токоферол": "vitamin_e",
+    "каротин": "carotene", "igg": "igg", "igm": "igm", "iga": "iga", "ph": "ph", "щелочной резерв": "alkali_reserve",
+}
+
+def canon_analyte(name: str) -> str:
+    low = norm_ru_yo(name)
+    for k, v in ANALYTE_CANON.items():
+        if k in low:
+            return v
+    return re.sub(r"[^a-zа-я0-9_]+", "_", low).strip("_")[:40] or "unknown"
