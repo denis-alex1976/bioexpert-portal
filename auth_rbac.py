@@ -1,3 +1,4 @@
+import re
 import hashlib
 import json
 import secrets
@@ -1050,14 +1051,32 @@ def render_superadmin_cabinet() -> None:
         if up_files:
             up_files = sorted(up_files, key=lambda f: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", f.name)])
             up_rag_doc = up_files[0]
-            raw_b = b"".join(f.getvalue() for f in up_files)
-            pages = []
-            for f_item in up_files:
-                for pg in extract_pages_from_uploaded_doc(f_item):
-                    pg["page"] = len(pages) + 1
-                    pages.append(pg)
-            doc_label = doc_label if len(up_files) == 1 else f"{doc_label} (+ ещё {len(up_files)-1} файл.)"
-            scan = prescan_document_value_and_cost(pages, raw_b, doc_label, 0)
+            doc_label = up_rag_doc.name if len(up_files) == 1 else f"{up_rag_doc.name} (+ ещё {len(up_files)-1} файл.)"
+            batch_sig = hashlib.md5("|".join(f"{f.name}:{f.size}" for f in up_files).encode("utf-8")).hexdigest()
+            cached_pkg = st.session_state.get("rag_parsed_cache")
+            if cached_pkg and cached_pkg.get("sig") == batch_sig:
+                pages, scan = cached_pkg["pages"], cached_pkg["scan"]
+            else:
+                import time as _tm
+                from kb_engine.multiformat_loader import load_document_pages
+                file_items = [(f.name, f.getvalue()) for f in up_files]
+                raw_b = b"".join(b for _, b in file_items)
+                pbar = st.progress(0, text=f"🔍 Распознавание и санитарный разбор: 0 из {len(file_items)}...")
+                t0 = _tm.time()
+                res_lists = []
+                for idx, (fname, fbytes) in enumerate(file_items, 1):
+                    res_lists.append(load_document_pages(fname, fbytes))
+                    el = _tm.time() - t0
+                    eta = round((el / idx) * (len(file_items) - idx))
+                    pbar.progress(idx / len(file_items), text=f"🔍 Распознавание и разбор: {idx} из {len(file_items)} (прошло {int(el)}с, осталось ~{eta}с)...")
+                pbar.empty()
+                pages = []
+                for sub in res_lists:
+                    for pg in (sub or []):
+                        pg["page"] = len(pages) + 1
+                        pages.append(pg)
+                scan = prescan_document_value_and_cost(pages, raw_b, doc_label, 0)
+                st.session_state["rag_parsed_cache"] = {"sig": batch_sig, "pages": pages, "scan": scan}
             eff_workers = int(scan.get("recommended_workers") or ds_workers)
             if scan["dup_warning"]:
                 st.error(scan["dup_warning"])

@@ -6,19 +6,42 @@ from typing import Any, Dict, List
 from kb_engine.table_parser import extract_pdf_page_tables_md, matrix_to_markdown, split_large_markdown_table
 from kb_engine.text_sanitizer import sanitize_extracted_text
 
-_RAPID_OCR = None
+import threading
+_OCR_TLS = threading.local()
+_OCR_INIT_LOCK = threading.Lock()
 
+
+import hashlib as _hl, sqlite3 as _sq
+from pathlib import Path as _Pt
+_OCR_DB = _Pt(__file__).resolve().parent.parent / "rag_llm_cache.sqlite"
 
 def run_ocr_bytes(img_bytes: bytes) -> str:
-    """Распознавание сканов (RU+EN): RapidOCR ONNX -> fallback pytesseract."""
-    global _RAPID_OCR
+    """Потокобезопасное распознавание сканов с дисковым кешем (RU+EN): RapidOCR ONNX."""
+    h_key = _hl.md5(img_bytes).hexdigest()
+    try:
+        with _sq.connect(_OCR_DB) as cx:
+            cx.execute("CREATE TABLE IF NOT EXISTS ocr_cache (h TEXT PRIMARY KEY, txt TEXT)")
+            row = cx.execute("SELECT txt FROM ocr_cache WHERE h=?", (h_key,)).fetchone()
+            if row:
+                return row[0]
+    except Exception:
+        pass
     try:
         from rapidocr_onnxruntime import RapidOCR
-        if _RAPID_OCR is None:
-            _RAPID_OCR = RapidOCR()
-        res, _ = _RAPID_OCR(img_bytes)
+        eng = getattr(_OCR_TLS, "engine", None)
+        if eng is None:
+            with _OCR_INIT_LOCK:
+                eng = RapidOCR(use_angle_cls=False)
+                _OCR_TLS.engine = eng
+        res, _ = eng(img_bytes)
         if res:
-            return "\n".join(x[1] for x in res if len(x) >= 2).strip()
+            out_s = "\n".join(x[1] for x in res if len(x) >= 2).strip()
+            try:
+                with _sq.connect(_OCR_DB) as cx:
+                    cx.execute("INSERT OR REPLACE INTO ocr_cache (h, txt) VALUES (?, ?)", (h_key, out_s))
+            except Exception:
+                pass
+            return out_s
     except Exception:
         pass
     try:
@@ -97,6 +120,9 @@ def load_document_pages(file_name: str, data_bytes: bytes) -> List[Dict[str, Any
             w, h = rgb.size
             parts = [rgb.crop((0, 0, int(w * 0.515), h)), rgb.crop((int(w * 0.485), 0, w, h))] if (w / max(1, h)) >= 1.28 else [rgb]
             for part in parts:
+                if max(part.size) > 1500:
+                    scale = 1500 / max(part.size)
+                    part = part.resize((int(part.width * scale), int(part.height * scale)))
                 buf = io.BytesIO()
                 part.save(buf, format="PNG")
                 txt = sanitize_extracted_text(run_ocr_bytes(buf.getvalue()))
