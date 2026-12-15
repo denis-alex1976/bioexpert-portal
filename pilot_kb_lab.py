@@ -1041,6 +1041,37 @@ def save_doc_checkpoint(f_hash: str, data: Dict[str, Any]) -> None:
     ck[f_hash] = data
     _CKPT_FILE.write_text(json.dumps(ck, ensure_ascii=False, indent=2), encoding="utf-8")
 
+
+def _is_corrupted_pdf_text(txt: str) -> bool:
+    if len((txt or "").strip()) < 120:
+        return True
+    ru = len(re.findall(r"[А-Яа-яЁё]", txt))
+    lat = len(re.findall(r"[A-Za-z]", txt))
+    if ru > 30 and lat > 0 and (lat / max(1, ru + lat)) > 0.12:
+        return True
+    words = txt.split()
+    short_w = sum(1 for w in words if len(w) <= 2)
+    return len(words) > 25 and (short_w / len(words)) > 0.45
+
+def get_volume_coverage_report(f_hash: str, total_pages: int, vol_size: int = 20) -> List[Dict[str, Any]]:
+    vols = [(s + 1, min(total_pages, s + vol_size)) for s in range(0, total_pages, vol_size)]
+    ck = load_doc_checkpoints().get(f_hash, {})
+    src_hint = ck.get("inherited_source") or ck.get("file_name", "")
+    counts = {i + 1: {"cards": 0, "metrics": 0} for i in range(len(vols))}
+    for rec in load_pilot_kb():
+        srcs = " ".join(rec.get("sources") or [])
+        if src_hint and src_hint[:28].lower() not in srcs.lower():
+            continue
+        pg = int(rec.get("page_num") or 1)
+        vi = min(len(vols), max(1, (pg - 1) // vol_size + 1))
+        counts[vi]["cards"] += 1
+        counts[vi]["metrics"] += len(rec.get("structured_metrics") or [])
+    out = []
+    for idx, (ps, pe) in enumerate(vols, 1):
+        c, m = counts[idx]["cards"], counts[idx]["metrics"]
+        out.append({"vol": idx, "p_start": ps, "p_end": pe, "cards": c, "metrics": m, "low": c < 5})
+    return out
+
 def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20) -> Dict[str, Any]:
     import fitz
     f_hash = hashlib.sha256(file_bytes).hexdigest()
@@ -1066,26 +1097,29 @@ def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20) 
 def process_pdf_volume_with_audit(
     file_bytes: bytes, file_name: str, vol_idx: int, p_start: int, p_end: int,
     api_key: str, routing_mode: str = "auto", workers: int = 4,
-    fallback_source: str = "", save_brands: bool = True, ai_audit: bool = True,
+    fallback_source: str = "", save_brands: bool = True, ai_audit: bool = True, step_cb=None,
 ) -> Dict[str, Any]:
     import fitz
     from kb_engine.multiformat_loader import run_ocr_bytes
     from kb_engine.text_sanitizer import sanitize_extracted_text
     doc = fitz.open(stream=file_bytes, filetype="pdf")
+    if step_cb: step_cb(1, 4, 'Чтение и Tesseract 5 OCR страниц тома...')
     vol_pages = []
     for pno in range(p_start - 1, p_end):
         pg = doc[pno]
         raw = sanitize_extracted_text(pg.get_text("text", sort=True) or "")
         layer = "text"
-        if len(raw.strip()) < 120:
+        if _is_corrupted_pdf_text(raw):
             pix = pg.get_pixmap(dpi=200)
             raw = sanitize_extracted_text(run_ocr_bytes(pix.tobytes("png")) or "")
             layer = "ocr" if len(raw.strip()) >= 40 else "scan_no_ocr"
         vol_pages.append({"page": pno + 1, "text": raw, "layer": layer})
     scan = prescan_document_value_and_cost(vol_pages, file_name=fallback_source or file_name, workers=workers)
+    if step_cb: step_cb(2, 4, 'Извлечение фактов и схем (DeepSeek Chat)...')
     res = run_deepseek_multithreaded_extraction(scan, api_key, routing_mode, workers, fallback_source or file_name, save_brands=save_brands)
     cards = res.get("cards", [])
     yellows = [c for c in cards if c.get("status") != "confirmed"]
+    if step_cb: step_cb(3, 4, f'Арбитраж стандартов Reasoner ({len(yellows)} жёлтых)...')
     if yellows:
         fy = verify_all_yellow_cards_batch(yellows, api_key, workers)
         ym = {c["mf_id"]: c for c in fy}
@@ -1104,6 +1138,7 @@ def process_pdf_volume_with_audit(
                 m_scan = prescan_document_value_and_cost(m_pages, file_name=fallback_source or file_name, workers=workers)
                 m_res = run_deepseek_multithreaded_extraction(m_scan, api_key, routing_mode, workers, fallback_source or file_name, save_brands=save_brands)
                 cards.extend(m_res.get("cards", []))
+    if step_cb: step_cb(4, 4, 'Аудит полноты и запись в SQLite-индекс...')
     saved, dupes = save_verified_cards_to_kb(cards, scan)
     rebuild_kb_metrics_sqlite_index()
     f_hash = hashlib.sha256(file_bytes).hexdigest()

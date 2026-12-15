@@ -1061,34 +1061,58 @@ def render_superadmin_cabinet() -> None:
                 from kb_engine.multiformat_loader import load_document_pages
                 file_items = [(f.name, f.getvalue()) for f in up_files]
                 if len(file_items) == 1 and file_items[0][0].lower().endswith(".pdf"):
-                    from pilot_kb_lab import probe_large_pdf_plan, process_pdf_volume_with_audit
+                    from pilot_kb_lab import probe_large_pdf_plan, process_pdf_volume_with_audit, get_volume_coverage_report
                     _plan = probe_large_pdf_plan(file_items[0][1], file_items[0][0], 20)
                     if _plan["total_pages"] > 25:
                         _tot_v = len(_plan["volumes"])
                         _done_set = set(_plan["done_vols"])
-                        st.info(f"📦 **Автономный конвейер крупного PDF ({_plan['total_pages']} стр. -> {_tot_v} томов по 20 стр.):** текстура: **{'Скан (Tesseract 5 OCR)' if _plan['is_scan'] else 'Текстовый PDF'}** | Готово томов: **{len(_done_set)}/{_tot_v}** | Сохранено карточек: **{_plan['saved_cards']}** | Прогноз сметы: **~${_plan['est_total_usd']:.3f} ({_plan['est_total_byn']:.2f} BYN)**, ~{_plan['est_total_min']} мин")
-                        _v_src = st.text_input("📚 Название источника для всех томов", value=_plan["inherited_source"] or rag_src_man.strip() or _plan["file_name"], key="vol_src_inp")
-                        _vc1, _vc2 = st.columns(2)
-                        _v_br = _vc1.checkbox("🏷️ Сохранять торговые марки (brand_names)", value=True, key="vol_br_chk")
-                        _v_aud = _vc2.checkbox("🎯 ИИ-аудит полноты с автодобором пропусков", value=True, key="vol_aud_chk")
-                        _rem_v = [i + 1 for i in range(_tot_v) if (i + 1) not in _done_set]
-                        if not _rem_v:
-                            st.success(f"✅ Все {_tot_v} томов этого PDF полностью обработаны и сохранены ({_plan['saved_cards']} карт.)!")
+                        _is_busy = bool(st.session_state.get("vol_pipe_running", False))
+                        if 0 < len(_done_set) < _tot_v:
+                            st.warning(f"⏸️ **Источник частично обработан:** готово **{len(_done_set)} из {_tot_v} томов**, в базе сохранено **{_plan['saved_cards']} карт.** Доступно продолжение с места прерывания (**Том {min(set(range(1, _tot_v+1)) - _done_set)}/{_tot_v}**).")
                         else:
-                            _bc1, _bc2 = st.columns(2)
-                            _run_one = _bc1.button(f"▶️ Прогнать 1 том (Том {_rem_v[0]}/{_tot_v}) для проверки", key="vol_one_btn")
-                            _run_all = _bc2.button(f"🚀 Запустить авто-прогон всех оставшихся ({len(_rem_v)} томов)", type="primary", key="vol_all_btn")
-                            if (_run_one or _run_all) and ds_key:
-                                _to_run = _rem_v[:1] if _run_one else _rem_v
-                                _vp = st.progress(0, text="Запуск конвейера томов...")
-                                for _k, _vi in enumerate(_to_run, 1):
-                                    _ps, _pe = _plan["volumes"][_vi - 1]
-                                    _vp.progress((_k - 1) / len(_to_run), text=f"⚙️ Том {_vi}/{_tot_v} (стр. {_ps}–{_pe}): OCR + извлечение + Reasoner + аудит...")
-                                    _vr = process_pdf_volume_with_audit(file_items[0][1], file_items[0][0], _vi, _ps, _pe, ds_key, routing_mode, 4, _v_src.strip(), _v_br, _v_aud)
-                                    _ic = "🟢" if _vr["recall_pct"] >= 85 else ("🟡" if _vr["recall_pct"] >= 60 else "🔴")
-                                    st.toast(f"{_ic} Том {_vi}/{_tot_v} готов: +{_vr['saved']} карт., полнота {_vr['recall_pct']}%")
-                                _vp.progress(1.0, text="✅ Выбранные тома обработаны!")
+                            st.info(f"📦 **Автономный конвейер крупного PDF ({_plan['total_pages']} стр. -> {_tot_v} томов по 20 стр.):** готово томов: **{len(_done_set)}/{_tot_v}** | Сохранено карточек: **{_plan['saved_cards']}** | Базовая смета: **~${_plan['est_total_usd']:.3f} ({_plan['est_total_byn']:.2f} BYN)**")
+                        _v_src = st.text_input("📚 Название источника для всех томов", value=_plan["inherited_source"] or rag_src_man.strip() or _plan["file_name"], disabled=_is_busy, key="vol_src_inp")
+                        _vc1, _vc2 = st.columns(2)
+                        _v_br = _vc1.checkbox("🏷️ Сохранять торговые марки (brand_names)", value=True, disabled=_is_busy, key="vol_br_chk")
+                        _v_aud = _vc2.checkbox("🎯 ИИ-аудит полноты с автодобором пропусков", value=True, disabled=_is_busy, key="vol_aud_chk")
+                        _cov = get_volume_coverage_report(_plan["file_hash"], _plan["total_pages"], 20)
+                        _low_vols = [x["vol"] for x in _cov if x["low"]]
+                        with st.expander(f"📊 Аудитор полноты монографии (слабых томов: {len(_low_vols)} из {_tot_v})", expanded=bool(_low_vols and len(_done_set) == _tot_v)):
+                            st.caption(" | ".join([f"Т.{x['vol']:02d}: {x['cards']}к/{x['metrics']}м{'⚠️' if x['low'] else ''}" for x in _cov]))
+                        _rem_v = [i + 1 for i in range(_tot_v) if (i + 1) not in _done_set]
+                        _c_go, _c_stop, _c_fix = st.columns([2, 1, 2])
+                        _go_lbl = "⏳ Выполняется обработка..." if _is_busy else (f"▶️ Продолжить с Тома {_rem_v[0]}/{_tot_v}" if _rem_v and _done_set else (f"🚀 Запустить полную обработку ({_tot_v} томов)" if _rem_v else "✅ Все тома пройдены"))
+                        if _c_go.button(_go_lbl, type="primary", disabled=(_is_busy or not _rem_v), key="vol_go_btn"):
+                            st.session_state["vol_pipe_running"] = True
+                            st.session_state["vol_pipe_targets"] = _rem_v
+                            st.session_state["vol_pipe_stop"] = False
+                            st.rerun()
+                        if _c_stop.button("⏹️ Пауза / Стоп", disabled=(not _is_busy), key="vol_stop_btn"):
+                            st.session_state["vol_pipe_stop"] = True
+                            st.warning("⏹️ Запрошена остановка: конвейер остановится сразу после завершения текущего тома.")
+                        if _low_vols and len(_done_set) == _tot_v:
+                            if _c_fix.button(f"🎯 Допрогнать слабые тома ({len(_low_vols)} шт.) через Tesseract 5", disabled=_is_busy, key="vol_fix_low_btn"):
+                                st.session_state["vol_pipe_running"] = True
+                                st.session_state["vol_pipe_targets"] = _low_vols
+                                st.session_state["vol_pipe_stop"] = False
                                 st.rerun()
+                        if _is_busy and ds_key:
+                            _targets = st.session_state.get("vol_pipe_targets", [])
+                            _vp = st.progress(0, text="Инициализация автономного конвейера...")
+                            _step_box = st.empty()
+                            for _k, _vi in enumerate(_targets, 1):
+                                if st.session_state.get("vol_pipe_stop"):
+                                    break
+                                _ps, _pe = _plan["volumes"][_vi - 1]
+                                def _upd_step(s_no, s_tot, s_msg):
+                                    _vp.progress(((_k - 1) + (s_no - 1) / s_tot) / max(1, len(_targets)), text=f"⚙️ Том {_vi}/{_tot_v} (стр. {_ps}–{_pe}) [{_k}/{len(_targets)}]")
+                                    _step_box.info(f"🔄 **Шаг {s_no}/{s_tot}:** {s_msg}")
+                                _vr = process_pdf_volume_with_audit(file_items[0][1], file_items[0][0], _vi, _ps, _pe, ds_key, routing_mode, 4, _v_src.strip(), _v_br, _v_aud, step_cb=_upd_step)
+                                _ic = "🟢" if _vr["recall_pct"] >= 85 else ("🟡" if _vr["recall_pct"] >= 60 else "🔴")
+                                st.toast(f"{_ic} Том {_vi}/{_tot_v} готов: +{_vr['saved']} карт., полнота {_vr['recall_pct']}%")
+                            st.session_state["vol_pipe_running"] = False
+                            st.session_state["vol_pipe_stop"] = False
+                            st.rerun()
                         st.stop()
                 raw_b = b"".join(b for _, b in file_items)
                 pbar = st.progress(0, text=f"🔍 Распознавание и санитарный разбор: 0 из {len(file_items)}...")
