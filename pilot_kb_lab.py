@@ -1015,3 +1015,93 @@ def query_kb_structured_metrics(analyte_query: str, species_query: str = "") -> 
                 if not sp or sp in norm_ru_yo(sm.get("species", "") + " " + r.get("species", "")):
                     out.append({**sm, "mf_id": r.get("mf_id", ""), "sources": r.get("sources", [])})
     return out
+
+
+_CKPT_FILE = KC_DIR / "doc_pipeline_checkpoints.json"
+
+def load_doc_checkpoints() -> Dict[str, Any]:
+    if _CKPT_FILE.exists():
+        try:
+            return json.loads(_CKPT_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {}
+
+def save_doc_checkpoint(f_hash: str, data: Dict[str, Any]) -> None:
+    ck = load_doc_checkpoints()
+    ck[f_hash] = data
+    _CKPT_FILE.write_text(json.dumps(ck, ensure_ascii=False, indent=2), encoding="utf-8")
+
+def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20) -> Dict[str, Any]:
+    import fitz
+    f_hash = hashlib.sha256(file_bytes).hexdigest()
+    doc = fitz.open(stream=file_bytes, filetype="pdf")
+    tot = len(doc)
+    sample_n = min(15, tot)
+    txt_chars = sum(len(doc[i].get_text().strip()) for i in range(sample_n))
+    is_scan = (txt_chars / max(1, sample_n)) < 120
+    vols = [(s + 1, min(tot, s + vol_size)) for s in range(0, tot, vol_size)]
+    ck = load_doc_checkpoints().get(f_hash, {})
+    done_vols = set(ck.get("done_vols", []))
+    est_usd_per_vol = 0.014 if is_scan else 0.011
+    return {
+        "file_hash": f_hash, "file_name": file_name, "total_pages": tot, "is_scan": is_scan,
+        "vol_size": vol_size, "volumes": vols, "done_vols": sorted(done_vols),
+        "saved_cards": int(ck.get("saved_cards", 0)), "spent_usd": float(ck.get("spent_usd", 0.0)),
+        "inherited_source": ck.get("inherited_source", ""),
+        "est_total_usd": round(len(vols) * est_usd_per_vol, 4),
+        "est_total_byn": round(len(vols) * est_usd_per_vol * USD_TO_BYN, 4),
+        "est_total_min": round(len(vols) * (0.45 if is_scan else 0.18), 1),
+    }
+
+def process_pdf_volume_with_audit(
+    file_bytes: bytes, file_name: str, vol_idx: int, p_start: int, p_end: int,
+    api_key: str, routing_mode: str = "auto", workers: int = 4,
+    fallback_source: str = "", save_brands: bool = True, ai_audit: bool = True,
+) -> Dict[str, Any]:
+    import fitz
+    from kb_engine.multiformat_loader import run_ocr_bytes
+    from kb_engine.text_sanitizer import sanitize_extracted_text
+    doc = fitz.open(stream=file_bytes, filetype="pdf")
+    vol_pages = []
+    for pno in range(p_start - 1, p_end):
+        pg = doc[pno]
+        raw = sanitize_extracted_text(pg.get_text("text", sort=True) or "")
+        layer = "text"
+        if len(raw.strip()) < 120:
+            pix = pg.get_pixmap(dpi=200)
+            raw = sanitize_extracted_text(run_ocr_bytes(pix.tobytes("png")) or "")
+            layer = "ocr" if len(raw.strip()) >= 40 else "scan_no_ocr"
+        vol_pages.append({"page": pno + 1, "text": raw, "layer": layer})
+    scan = prescan_document_value_and_cost(vol_pages, file_name=fallback_source or file_name, workers=workers)
+    res = run_deepseek_multithreaded_extraction(scan, api_key, routing_mode, workers, fallback_source or file_name, save_brands=save_brands)
+    cards = res.get("cards", [])
+    yellows = [c for c in cards if c.get("status") != "confirmed"]
+    if yellows:
+        fy = verify_all_yellow_cards_batch(yellows, api_key, workers)
+        ym = {c["mf_id"]: c for c in fy}
+        cards = [ym.get(c["mf_id"], c) for c in cards]
+    recall = int(res.get("recall_pct", 75))
+    if ai_audit and cards and recall < 75 and api_key:
+        facts_brief = "\n".join(f"- {c.get('fact_summary','')[:120]}" for c in cards[:25])
+        pg_brief = "\n".join(f"Стр.{x['page']}: {x['text'][:260]}" for x in scan.get("useful_pages", [])[:12])
+        aud_sys = 'Верни ТОЛЬКО JSON: {"missed_pages":, "completeness_pct": 85}. Укажи номера страниц с важными таблицами/нормами, не вошедшими в список фактов.'
+        aud_res, _ = _call_deepseek_single_batch(f"ФАКТЫ:\n{facts_brief}\n\nТЕКСТ:\n{pg_brief}", api_key, "deepseek-chat", aud_sys)
+        recall = max(recall, int(aud_res.get("completeness_pct", recall)))
+        missed = [m for m in (aud_res.get("missed_pages") or []) if isinstance(m, int) and p_start <= m <= p_end]
+        if missed:
+            m_pages = [x for x in vol_pages if x["page"] in set(missed)]
+            if m_pages:
+                m_scan = prescan_document_value_and_cost(m_pages, file_name=fallback_source or file_name, workers=workers)
+                m_res = run_deepseek_multithreaded_extraction(m_scan, api_key, routing_mode, workers, fallback_source or file_name, save_brands=save_brands)
+                cards.extend(m_res.get("cards", []))
+    saved, dupes = save_verified_cards_to_kb(cards, scan)
+    rebuild_kb_metrics_sqlite_index()
+    f_hash = hashlib.sha256(file_bytes).hexdigest()
+    ck = load_doc_checkpoints().get(f_hash, {"done_vols": [], "saved_cards": 0, "spent_usd": 0.0})
+    done_v = sorted(set(ck.get("done_vols", [])) | {vol_idx})
+    tot_saved = int(ck.get("saved_cards", 0)) + saved
+    tot_usd = round(float(ck.get("spent_usd", 0.0)) + float(res.get("stats", {}).get("usd", 0.0)), 5)
+    inh_src = fallback_source or ck.get("inherited_source") or res.get("citation", file_name)
+    save_doc_checkpoint(f_hash, {"file_name": file_name, "done_vols": done_v, "saved_cards": tot_saved, "spent_usd": tot_usd, "inherited_source": inh_src})
+    return {"vol_idx": vol_idx, "saved": saved, "dupes": dupes, "recall_pct": recall, "usd": res.get("stats", {}).get("usd", 0.0), "tot_saved": tot_saved, "tot_usd": tot_usd, "inherited_source": inh_src}

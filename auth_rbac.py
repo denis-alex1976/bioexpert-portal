@@ -1060,6 +1060,36 @@ def render_superadmin_cabinet() -> None:
                 import time as _tm
                 from kb_engine.multiformat_loader import load_document_pages
                 file_items = [(f.name, f.getvalue()) for f in up_files]
+                if len(file_items) == 1 and file_items[0][0].lower().endswith(".pdf"):
+                    from pilot_kb_lab import probe_large_pdf_plan, process_pdf_volume_with_audit
+                    _plan = probe_large_pdf_plan(file_items[0][1], file_items[0][0], 20)
+                    if _plan["total_pages"] > 25:
+                        _tot_v = len(_plan["volumes"])
+                        _done_set = set(_plan["done_vols"])
+                        st.info(f"📦 **Автономный конвейер крупного PDF ({_plan['total_pages']} стр. -> {_tot_v} томов по 20 стр.):** текстура: **{'Скан (Tesseract 5 OCR)' if _plan['is_scan'] else 'Текстовый PDF'}** | Готово томов: **{len(_done_set)}/{_tot_v}** | Сохранено карточек: **{_plan['saved_cards']}** | Прогноз сметы: **~${_plan['est_total_usd']:.3f} ({_plan['est_total_byn']:.2f} BYN)**, ~{_plan['est_total_min']} мин")
+                        _v_src = st.text_input("📚 Название источника для всех томов", value=_plan["inherited_source"] or rag_src_man.strip() or _plan["file_name"], key="vol_src_inp")
+                        _vc1, _vc2 = st.columns(2)
+                        _v_br = _vc1.checkbox("🏷️ Сохранять торговые марки (brand_names)", value=True, key="vol_br_chk")
+                        _v_aud = _vc2.checkbox("🎯 ИИ-аудит полноты с автодобором пропусков", value=True, key="vol_aud_chk")
+                        _rem_v = [i + 1 for i in range(_tot_v) if (i + 1) not in _done_set]
+                        if not _rem_v:
+                            st.success(f"✅ Все {_tot_v} томов этого PDF полностью обработаны и сохранены ({_plan['saved_cards']} карт.)!")
+                        else:
+                            _bc1, _bc2 = st.columns(2)
+                            _run_one = _bc1.button(f"▶️ Прогнать 1 том (Том {_rem_v[0]}/{_tot_v}) для проверки", key="vol_one_btn")
+                            _run_all = _bc2.button(f"🚀 Запустить авто-прогон всех оставшихся ({len(_rem_v)} томов)", type="primary", key="vol_all_btn")
+                            if (_run_one or _run_all) and ds_key:
+                                _to_run = _rem_v[:1] if _run_one else _rem_v
+                                _vp = st.progress(0, text="Запуск конвейера томов...")
+                                for _k, _vi in enumerate(_to_run, 1):
+                                    _ps, _pe = _plan["volumes"][_vi - 1]
+                                    _vp.progress((_k - 1) / len(_to_run), text=f"⚙️ Том {_vi}/{_tot_v} (стр. {_ps}–{_pe}): OCR + извлечение + Reasoner + аудит...")
+                                    _vr = process_pdf_volume_with_audit(file_items[0][1], file_items[0][0], _vi, _ps, _pe, ds_key, routing_mode, 4, _v_src.strip(), _v_br, _v_aud)
+                                    _ic = "🟢" if _vr["recall_pct"] >= 85 else ("🟡" if _vr["recall_pct"] >= 60 else "🔴")
+                                    st.toast(f"{_ic} Том {_vi}/{_tot_v} готов: +{_vr['saved']} карт., полнота {_vr['recall_pct']}%")
+                                _vp.progress(1.0, text="✅ Выбранные тома обработаны!")
+                                st.rerun()
+                        st.stop()
                 raw_b = b"".join(b for _, b in file_items)
                 pbar = st.progress(0, text=f"🔍 Распознавание и санитарный разбор: 0 из {len(file_items)}...")
                 t0 = _tm.time()
