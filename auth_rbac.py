@@ -1092,6 +1092,13 @@ def render_superadmin_cabinet() -> None:
                             st.warning("⏹️ Запрошена остановка: конвейер остановится сразу после завершения текущего тома.")
                         if _low_vols and len(_done_set) == _tot_v:
                             if _c_fix.button(f"🎯 Допрогнать слабые тома ({len(_low_vols)} шт.) через Tesseract 5", disabled=_is_busy, key="vol_fix_low_btn"):
+                                import sqlite3 as _sq
+                                from pilot_kb_lab import save_doc_checkpoint, load_doc_checkpoints
+                                _ck_all = load_doc_checkpoints().get(_plan["file_hash"], {})
+                                _ck_all["inherited_source"] = _v_src.strip()
+                                save_doc_checkpoint(_plan["file_hash"], _ck_all)
+                                with _sq.connect("rag_llm_cache.sqlite") as _cx:
+                                    _cx.execute("DELETE FROM llm_cache")
                                 st.session_state["vol_pipe_running"] = True
                                 st.session_state["vol_pipe_targets"] = _low_vols
                                 st.session_state["vol_pipe_stop"] = False

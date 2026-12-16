@@ -1043,15 +1043,15 @@ def save_doc_checkpoint(f_hash: str, data: Dict[str, Any]) -> None:
 
 
 def _is_corrupted_pdf_text(txt: str) -> bool:
-    if len((txt or "").strip()) < 120:
-        return True
-    ru = len(re.findall(r"[А-Яа-яЁё]", txt))
-    lat = len(re.findall(r"[A-Za-z]", txt))
-    if ru > 30 and lat > 0 and (lat / max(1, ru + lat)) > 0.12:
-        return True
-    words = txt.split()
+    t = (txt or str()).strip()
+    if len(t) < 120: return True
+    ru = len(re.findall(r'[А-Яа-яЁё]', t))
+    lat = len(re.findall(r'[A-Za-z]', t))
+    if lat > 20 and (lat / max(1, ru + lat)) > 0.08: return True
+    if len(re.findall(r'[А-Яа-яЁё][A-Za-z0-9]|[A-Za-z0-9][А-Яа-яЁё]', t)) >= 6: return True
+    words = t.split()
     short_w = sum(1 for w in words if len(w) <= 2)
-    return len(words) > 25 and (short_w / len(words)) > 0.45
+    return len(words) > 25 and (short_w / len(words)) > 0.40
 
 def get_volume_coverage_report(f_hash: str, total_pages: int, vol_size: int = 20) -> List[Dict[str, Any]]:
     vols = [(s + 1, min(total_pages, s + vol_size)) for s in range(0, total_pages, vol_size)]
