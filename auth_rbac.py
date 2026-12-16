@@ -1014,16 +1014,23 @@ def render_superadmin_cabinet() -> None:
 
     elif sa_sec == "🔬 Лаборатория знаний (Пилот RAG)":
         st.markdown("#### 🔬 Научный портал: Боевая фабрика знаний `knowledge_core/`")
+        try:
+            from pilot_kb_lab import ensure_daily_kb_backup; ensure_daily_kb_backup()
+        except Exception: pass
         ds_key = load_deepseek_api_key()
         led = get_total_token_ledger_summary()
         bal = fetch_deepseek_account_balance(ds_key) if ds_key else None
 
-        bm1, bm2, bm3, bm4, bm5 = st.columns(5)
+        bm1, bm2, bm3, bm4, bm5, bm6 = st.columns([1.2, 1.2, 1.2, 1.2, 1.2, 0.8])
         bm1.metric("💳 Баланс DeepSeek", f"${bal['usd']:.2f}" if bal else ("🟢 Активен" if ds_key else "🔴 Нет ключа"), f"🟢 Активен ({bal['byn']:.2f} BYN)" if bal else "API ключ")
         bm2.metric("📅 Расход за сегодня", f"${led['day_usd']:.4f}", f"{led['day_byn']:.4f} BYN")
         bm3.metric("📆 За 7 дней", f"${led['week_usd']:.4f}", f"{led['week_byn']:.4f} BYN")
         bm4.metric("🗓️ За 30 дней", f"${led['month_usd']:.4f}", f"{led['month_byn']:.4f} BYN")
         bm5.metric("∑ За всё время", f"${led['all_usd']:.4f}", f"{led['all_tokens']:,} ток.".replace(",", " "))
+        if bm6.button("🔄 Обновить", key="btn_refresh_ds_bal", help="Запросить актуальный остаток DeepSeek API"):
+            try: fetch_deepseek_account_balance.clear()
+            except Exception: pass
+            st.rerun()
 
         key_badge = "🟢 Ключ активен (контакт с DeepSeek API установлен)" if ds_key else "🔴 Требуется API-ключ"
         with st.expander(f"⚙️ Настройки ключа DeepSeek (.env), модели и потоков | {key_badge}", expanded=not bool(ds_key)):
@@ -1085,7 +1092,7 @@ def render_superadmin_cabinet() -> None:
                         if _c_go.button(_go_lbl, type="primary", disabled=(_is_busy or not _rem_v), key="vol_go_btn"):
                             st.session_state["vol_pipe_running"] = True
                             st.session_state["vol_pipe_targets"] = _rem_v
-                            st.session_state["vol_pipe_stop"] = False
+                            st.session_state["vol_pipe_stop"] = False; st.session_state["vol_run_log"] = []
                             st.rerun()
                         if _c_stop.button("⏹️ Пауза / Стоп", disabled=(not _is_busy), key="vol_stop_btn"):
                             st.session_state["vol_pipe_stop"] = True
@@ -1101,7 +1108,7 @@ def render_superadmin_cabinet() -> None:
                                     _cx.execute("DELETE FROM llm_cache")
                                 st.session_state["vol_pipe_running"] = True
                                 st.session_state["vol_pipe_targets"] = _low_vols
-                                st.session_state["vol_pipe_stop"] = False
+                                st.session_state["vol_pipe_stop"] = False; st.session_state["vol_run_log"] = []
                                 st.rerun()
                         if _is_busy and ds_key:
                             _targets = st.session_state.get("vol_pipe_targets", [])
@@ -1116,9 +1123,11 @@ def render_superadmin_cabinet() -> None:
                                     _step_box.info(f"🔄 **Шаг {s_no}/{s_tot}:** {s_msg}")
                                 _vr = process_pdf_volume_with_audit(file_items[0][1], file_items[0][0], _vi, _ps, _pe, ds_key, routing_mode, 4, _v_src.strip(), _v_br, _v_aud, step_cb=_upd_step)
                                 _ic = "🟢" if _vr["recall_pct"] >= 85 else ("🟡" if _vr["recall_pct"] >= 60 else "🔴")
-                                st.toast(f"{_ic} Том {_vi}/{_tot_v} готов: +{_vr['saved']} карт., полнота {_vr['recall_pct']}%")
+                                st.session_state.setdefault("vol_run_log", []).append(f"{_ic} **Том {_vi}/{_tot_v} (стр. {_ps}-{_pe}):** +{_vr['saved']} карт., полнота {_vr['recall_pct']}%, расход ")
+                            if st.session_state.get("vol_run_log"):
+                                st.info("📋 **Журнал обработки томов:**\n\n" + "\n\n".join(st.session_state["vol_run_log"]))
                             st.session_state["vol_pipe_running"] = False
-                            st.session_state["vol_pipe_stop"] = False
+                            st.session_state["vol_pipe_stop"] = False; st.session_state["vol_run_log"] = []
                             st.rerun()
                         st.stop()
                 raw_b = b"".join(b for _, b in file_items)
@@ -1163,6 +1172,9 @@ def render_superadmin_cabinet() -> None:
 
         res_ds = st.session_state.get("rag_ds_result")
         if res_ds:
+            from pilot_kb_lab import compute_source_completeness_index
+            _ci = compute_source_completeness_index(scan, res_ds.get("cards") or [])
+            st.info(f"📊 **Индекс полноты источника:** {_ci['badge']} ({_ci['pct']}%) — извлечено {_ci['cards']} карт. и {_ci['metrics']} метрик с {_ci['pages']} стр.")
             cards_cur = res_ds["cards"]
             green_c = [c for c in cards_cur if c.get("audit_status") == "green"]
             yellow_c = [c for c in cards_cur if c.get("audit_status") != "green"]

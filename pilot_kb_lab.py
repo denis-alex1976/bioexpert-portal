@@ -1069,7 +1069,7 @@ def get_volume_coverage_report(f_hash: str, total_pages: int, vol_size: int = 20
     out = []
     for idx, (ps, pe) in enumerate(vols, 1):
         c, m = counts[idx]["cards"], counts[idx]["metrics"]
-        out.append({"vol": idx, "p_start": ps, "p_end": pe, "cards": c, "metrics": m, "low": c < 5})
+        is_tail_idx = (idx == len(vols) and (pe - ps) < 12 and c == 0); out.append({"vol": idx, "p_start": ps, "p_end": pe, "cards": c, "metrics": m, "low": (c < 5 and not is_tail_idx)})
     return out
 
 def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20) -> Dict[str, Any]:
@@ -1149,3 +1149,22 @@ def process_pdf_volume_with_audit(
     inh_src = fallback_source or ck.get("inherited_source") or res.get("citation", file_name)
     save_doc_checkpoint(f_hash, {"file_name": file_name, "done_vols": done_v, "saved_cards": tot_saved, "spent_usd": tot_usd, "inherited_source": inh_src})
     return {"vol_idx": vol_idx, "saved": saved, "dupes": dupes, "recall_pct": recall, "usd": res.get("stats", {}).get("usd", 0.0), "tot_saved": tot_saved, "tot_usd": tot_usd, "inherited_source": inh_src}
+
+def ensure_daily_kb_backup() -> str:
+    import zipfile
+    bdir = Path("backups"); bdir.mkdir(exist_ok=True)
+    zpath = bdir / ("kb_" + datetime.now().strftime('%Y%m%d') + ".zip")
+    if not zpath.exists():
+        with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as zf:
+            for jf in KC_DIR.glob("*.jsonl"): zf.write(jf, arcname="knowledge_core/" + jf.name)
+            if Path("rag_llm_cache.sqlite").exists(): zf.write("rag_llm_cache.sqlite")
+        for old_z in sorted(bdir.glob("kb_*.zip"))[:-7]: old_z.unlink(missing_ok=True)
+    return str(zpath)
+
+def compute_source_completeness_index(scan: Dict[str, Any], cards: List[Dict[str, Any]]) -> Dict[str, Any]:
+    up = max(1, len(scan.get("useful_pages") or []))
+    det_m = max(1, int(scan.get("metrics_detected") or 1))
+    ext_m = sum(len(c.get("structured_metrics") or []) for c in cards)
+    cov_p = min(100, round((len(cards) / (up * 1.4)) * 70 + min(30, (ext_m / det_m) * 30)))
+    badge = "🟢 Высокая" if cov_p >= 85 else ("🟡 Средняя" if cov_p >= 60 else "🔴 Низкая")
+    return {"pct": cov_p, "badge": badge, "cards": len(cards), "pages": up, "metrics": ext_m}
