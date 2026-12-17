@@ -408,7 +408,7 @@ def convert_case_to_mf_card(case_id: str) -> Dict[str, Any]:
         "sources": [f"Клинический архив Биоэксперт ({case_id}, {now.strftime('%Y-%m-%d')})"],
         "content_hash": hashlib.md5(fact.encode("utf-8")).hexdigest()[:12],
     }
-    checked = evaluate_and_sanitize_card(card, {})
+    checked, _ = evaluate_and_sanitize_card(card, {})
     upsert_card_to_sqlite(cx, checked)
     jsonl_p = Path("knowledge_core") / "kb_clinical_cases.jsonl"
     with jsonl_p.open("a", encoding="utf-8") as fh:

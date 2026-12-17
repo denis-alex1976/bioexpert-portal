@@ -178,3 +178,26 @@ def run_quality_gate_batch(apply_changes: bool = False) -> Dict[str, Any]:
     rep = {'operation': 'quality_gate_full', 'mode': 'apply' if apply_changes else 'dry-run', 'total_cards': tot, 'total_metrics': tot_m, 'statuses': dict(st_cnt), 'tiers': dict(tier_cnt), 'elapsed_sec': el}
     append_audit_log(kc / ('kb_audit.jsonl' if apply_changes else 'kb_audit.dry-run.jsonl'), rep)
     return rep
+
+def evaluate_card_quality(card: Dict[str, Any], page_text: str = "") -> Tuple[bool, str, float]:
+    if not isinstance(card, dict):
+        return False, "not_a_dict", 0.0
+    fact = str(card.get("fact_summary") or "").strip()
+    if len(fact) < 25:
+        return False, "too_short_fact", 0.1
+    sanitized, _ = evaluate_and_sanitize_card(dict(card))
+    card.update(sanitized)
+    notes = card.get("quality_notes") or []
+    st = str(card.get("status") or "confirmed")
+    score = 0.95 if st == "confirmed" else (0.75 if st == "partially_confirmed" else 0.55)
+    if page_text and card.get("exact_quote"):
+        q_toks = {w for w in str(card["exact_quote"]).lower().split() if len(w) > 3}
+        if q_toks:
+            p_low = page_text.lower()
+            hit = sum(1 for w in q_toks if w in p_low) / len(q_toks)
+            score = round(min(1.0, 0.5 + 0.5 * hit), 3)
+            if hit < 0.25 and len(q_toks) >= 4:
+                return False, "quote_not_on_page", score
+    if "garbage_ocr" in " ".join(str(x) for x in notes).lower():
+        return False, "garbage_ocr", 0.2
+    return True, "", score
