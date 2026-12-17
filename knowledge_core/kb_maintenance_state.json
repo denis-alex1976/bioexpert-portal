@@ -1,7 +1,19 @@
 {
-  "last_dedup_at": "17.12.2026 12:00",
-  "last_dedup_mode": "авто",
-  "cards_since": 18,
-  "sources_since": 1,
-  "pages_since": 18
+  "operation": "quality_gate_full",
+  "mode": "apply",
+  "total_cards": 2909,
+  "total_metrics": 4133,
+  "statuses": {
+    "unverified": 1916,
+    "conflict": 179,
+    "partially_confirmed": 455,
+    "confirmed": 359
+  },
+  "tiers": {
+    "unverified": 457,
+    "tier_3": 1432,
+    "tier_4": 549,
+    "tier_2": 471
+  },
+  "elapsed_sec": 0.512
 }

@@ -295,6 +295,13 @@ EXCEL_COL_TO_ANALYTE: Dict[str, str] = {
 }
 
 
+def get_verified_kb_reference(analyte: str, species: str = "КРС"):
+    try:
+        from kb_engine.kb_storage import resolve_clinical_metric
+        res = resolve_clinical_metric(analyte, species, allow_partial=False)
+        return res.get("best") if res.get("ok") else None
+    except Exception: return None
+
 def _resolve_core_group_key(raw_grp: str, fallback_grp: str) -> str:
     """Подбирает точный ключ группы из data/references/mapping_groups.json ядра bio-expert_core."""
     mg_path = BIO_CORE_DIR / "data" / "references" / "mapping_groups.json"

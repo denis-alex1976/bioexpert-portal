@@ -182,6 +182,35 @@ DEFAULT_ROLE_FEATURES = {
     "user": ROLE_PRESETS["optimum"]["keys"],
 }
 
+@st.cache_resource
+@st.fragment(run_every="2s")
+def _render_bg_job_monitor(f_hash: str):
+    from kb_engine.kb_storage import ensure_jobs_schema, sweep_stale_jobs
+    cx = ensure_jobs_schema()
+    sweep_stale_jobs(60.0, cx)
+    row = cx.execute("SELECT * FROM jobs WHERE file_hash=? ORDER BY started_at DESC LIMIT 1", (f_hash,)).fetchone()
+    if not row: return
+    st_j = row["status"]
+    if st_j in ("queued", "running"):
+        cv, tv = int(row["cur_vol"] or 0), max(1, int(row["tot_vols"] or 1))
+        st.progress(min(1.0, cv / tv))
+        st.info("⚙️ Фоновый воркер: " + str(row["step_text"] or "в очереди..."))
+    elif st_j == "completed":
+        st.success("✅ Фоновая обработка завершена!")
+        if row["storage_diff_json"]: st.caption("💾 Изменение файлов БД (Было -> Стало): " + " | ".join(json.loads(row["storage_diff_json"])))
+    elif st_j == "failed":
+        st.error("❌ Ошибка фонового воркера: " + str(row["error_text"] or "таймаут"))
+    if row["log_json"]:
+        lgs = json.loads(row["log_json"])
+        if lgs: st.info("📋 **Журнал фонового воркера:**\n\n" + "\n\n".join(lgs))
+
+def _ensure_bg_worker_started():
+    import sys, subprocess
+    from kb_engine.kb_storage import sweep_stale_jobs
+    sweep_stale_jobs(60.0)
+    subprocess.Popen([sys.executable, "worker.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
+
 def generate_password(length: int = 10) -> str:
     alphabet = string.ascii_letters + string.digits
     return "".join(secrets.choice(alphabet) for _ in range(length))
@@ -1015,7 +1044,7 @@ def render_superadmin_cabinet() -> None:
     elif sa_sec == "🔬 Лаборатория знаний (Пилот RAG)":
         st.markdown("#### 🔬 Научный портал: Боевая фабрика знаний `knowledge_core/`")
         try:
-            from pilot_kb_lab import ensure_daily_kb_backup; ensure_daily_kb_backup()
+            from pilot_kb_lab import ensure_daily_kb_backup; ensure_daily_kb_backup(); _ensure_bg_worker_started()
         except Exception: pass
         ds_key = load_deepseek_api_key()
         led = get_total_token_ledger_summary()
@@ -1054,6 +1083,58 @@ def render_superadmin_cabinet() -> None:
         if st.session_state.get("rag_ds_result"):
             st.error(f"🔔 **Напоминание Суперадмину:** у вас есть **{len(st.session_state['rag_ds_result']['cards'])}** извлечённых карточек, которые **ещё не сохранены** в `knowledge_core/`!")
 
+        with st.expander("🤖 ИИ-Ассистент «Биоэксперт» (внутренний MVP: клиника и патвскрытие)", expanded=False):
+            from b2c_assistant import ask_bioexpert_mvp
+            _bc1, _bc2, _bc3 = st.columns([2, 1, 1])
+            _b_q = _bc1.text_input("Клинический вопрос или описание органов при вскрытии", placeholder="Например: печень увеличена, дряблая, глинисто-жёлтого цвета у коровы", key="b2c_mvp_q")
+            _b_sp = _bc2.selectbox("Вид животного", ["Все виды", "КРС", "Свиньи", "Лошади", "МРС", "Птица", "Собаки", "Кошки"], key="b2c_mvp_sp")
+            _b_md = _bc3.selectbox("Режим", ["Клиника", "Патвскрытие"], key="b2c_mvp_md")
+            if st.button("🔍 Получить доказательный разбор (МНН/АДВ)", key="b2c_mvp_go") and _b_q.strip():
+                _ans = ask_bioexpert_mvp(_b_q.strip(), species=("" if _b_sp == "Все виды" else _b_sp), mode=("necropsy" if _b_md == "Патвскрытие" else "clinic"), use_llm=bool(ds_key), api_key=ds_key or "")
+                st.markdown(_ans["answer"])
+
+        with st.expander("📊 Аналитика ядра, экономика по источникам и файлы БД (Было -> Стало)", expanded=False):
+            from kb_engine.kb_storage import get_kb_conn, get_kb_storage_snapshot, ensure_jobs_schema
+            _dcx = ensure_jobs_schema(get_kb_conn())
+            _per = st.radio("Период отчёта", ["Сегодня", "7 дней", "30 дней", "Год", "Всё время"], horizontal=True, index=4, key="kb_stat_per")
+            _days_map = {"Сегодня": 1, "7 дней": 7, "30 дней": 30, "Год": 365, "Всё время": 9999}
+            _cut = (datetime.now() - timedelta(days=_days_map[_per])).isoformat()
+            _st_rows = _dcx.execute("SELECT status, COUNT(*) cnt FROM cards GROUP BY status").fetchall()
+            _tr_rows = _dcx.execute("SELECT source_tier, COUNT(*) cnt FROM cards GROUP BY source_tier").fetchall()
+            _c1, _c2 = st.columns(2)
+            _c1.markdown("**Качество карточек (status):** " + " | ".join(f"{r[0]}: {r[1]}" for r in _st_rows))
+            _c2.markdown("**Уровни доказательности (Tier):** " + " | ".join(f"{r[0]}: {r[1]}" for r in _tr_rows))
+            _runs = _dcx.execute("SELECT ts, source_name, pages, cards_added, elapsed_sec, cost_usd, completeness_pct, storage_diff_json FROM ingest_runs WHERE ts >= ? ORDER BY id DESC LIMIT 20", (_cut,)).fetchall()
+            if _runs:
+                st.dataframe([{"Дата": r[0][:16], "Источник": r[1][:45], "Стр.": r[2], "Карт.": r[3], "Время (с)": r[4], "Расход ($)": r[5], "Полнота (%)": r[6]} for r in _runs], use_container_width=True)
+                if _runs[0][7]: st.caption("💾 Последнее изменение файлов БД: " + " | ".join(json.loads(_runs[0][7])))
+            st.markdown("#### 🧬 Прогресс видовых баз и готовность Цифровых двойников (цель: 15 000 карт./вид)")
+            _sh_meta = [("cattle", "🐄 КРС (молочный/мясной)"), ("swine", "🐖 Свиньи"), ("poultry", "🐔 Птица"), ("small_ruminants", "🐑 МРС (овцы/козы)"), ("equine", "🐎 Лошади"), ("pets", "🐕 МДЖ (собаки/кошки)"), ("general", "🌐 Общий межвидовой слой")]
+            _sh_map = dict(_dcx.execute("SELECT species_shard, COUNT(*) FROM cards GROUP BY species_shard").fetchall())
+            for _sk, _sl in _sh_meta:
+                _cnt_s = int(_sh_map.get(_sk, 0))
+                _pct_s = min(100.0, round(_cnt_s * 100.0 / 15000.0, 1))
+                _st_lbl = "🟢 Промышленный двойник" if _cnt_s >= 12000 else ("🟡 Рабочий пилот" if _cnt_s >= 2500 else "🔴 Начальное наполнение")
+                st.progress(min(1.0, _cnt_s / 15000.0), text=f"{_sl}: **{_cnt_s} / 15 000** карт. ({_pct_s}%) — {_st_lbl}")
+            _sel_tw = st.selectbox("Детализация Цифрового двойника по системам, органам и уровням", [_l for _, _l in _sh_meta], key="twin_detail_sh")
+            _sel_sk = next((_k for _k, _l in _sh_meta if _l == _sel_tw), "cattle")
+            _org_rows = _dcx.execute("SELECT domains_json, species_shard FROM cards WHERE species_shard IN (?, ?)", (_sel_sk, "general")).fetchall()
+            _sys_buckets = {"Кровь и биохимия": 0, "Печень и обмен веществ": 0, "ЖКТ и пищеварение": 0, "Репродукция и вымя": 0, "Органы дыхания": 0, "Почки и мочевыделение": 0, "Сердце и сосуды": 0, "Иммунитет и инфекции": 0, "Фармакология и токсикология": 0}
+            for _or in _org_rows:
+                _tx = str(_or[0] or str()).lower()
+                if any(k in _tx for k in ("биохим", "гематолог", "кров")): _sys_buckets["Кровь и биохимия"] += 1
+                if any(k in _tx for k in ("печен", "гепато", "метабол")): _sys_buckets["Печень и обмен веществ"] += 1
+                if any(k in _tx for k in ("жкт", "рубец", "пищевар", "кормл")): _sys_buckets["ЖКТ и пищеварение"] += 1
+                if any(k in _tx for k in ("репрод", "вымя", "мастит", "акушер")): _sys_buckets["Репродукция и вымя"] += 1
+                if any(k in _tx for k in ("дыхан", "легк", "пневмон")): _sys_buckets["Органы дыхания"] += 1
+                if any(k in _tx for k in ("почк", "нефр", "моч")): _sys_buckets["Почки и мочевыделение"] += 1
+                if any(k in _tx for k in ("серд", "миокард", "сосуд")): _sys_buckets["Сердце и сосуды"] += 1
+                if any(k in _tx for k in ("иммун", "инфекц", "вакцин")): _sys_buckets["Иммунитет и инфекции"] += 1
+                if any(k in _tx for k in ("фарма", "токсик", "pbpk")): _sys_buckets["Фармакология и токсикология"] += 1
+            st.dataframe([{"Система / Слой двойника": k, "Карточек (вид + общий)": v, "Цель слоя": 2000, "Покрытие": f"{min(100, round(v*100/2000))}%"} for k, v in _sys_buckets.items()], use_container_width=True)
+            _snap = get_kb_storage_snapshot()
+            st.caption("🗄️ Текущий вес файлов ядра: " + " | ".join(f"{k}: {v['kb']} КБ" for k, v in _snap.items()))
+
         up_files = st.file_uploader("Загрузить научный источник или пачку сканов (PDF, DOCX, XLSX/CSV, HTML, TXT, фото/сканы JPG/PNG/TIFF/GIF):", accept_multiple_files=True, key="rag_up_file")
         if up_files:
             up_files = sorted(up_files, key=lambda f: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", f.name)])
@@ -1077,7 +1158,7 @@ def render_superadmin_cabinet() -> None:
                         if 0 < len(_done_set) < _tot_v:
                             st.warning(f"⏸️ **Источник частично обработан:** готово **{len(_done_set)} из {_tot_v} томов**, в базе сохранено **{_plan['saved_cards']} карт.** Доступно продолжение с места прерывания (**Том {min(set(range(1, _tot_v+1)) - _done_set)}/{_tot_v}**).")
                         else:
-                            st.info(f"📦 **Автономный конвейер крупного PDF ({_plan['total_pages']} стр. -> {_tot_v} томов по 20 стр.):** готово томов: **{len(_done_set)}/{_tot_v}** | Сохранено карточек: **{_plan['saved_cards']}** | Базовая смета: **~${_plan['est_total_usd']:.3f} ({_plan['est_total_byn']:.2f} BYN)**")
+                                                        _t_tag = "🟢 Льготное окно DeepSeek (19:30-03:30 Минск)" if _plan.get("is_offpeak") else f"☀️ Дневной тариф (в льготное окно 19:30-03:30 Минск: ~ / {_plan['est_off_byn']:.2f} BYN)";                             _t_tag = "🟢 Льготное окно DeepSeek (19:30-03:30 Минск)" if _plan.get("is_offpeak") else f"☀️ Дневной тариф (в льготное окно 19:30-03:30 Минск: ~ / {_plan['est_off_byn']:.2f} BYN)"; st.info(f"📦 **Автономный конвейер крупного PDF ({_plan['total_pages']} стр. -> {_tot_v} томов, OCR: {_plan.get('ocr_pct',0)}%):** готово: **{len(_done_set)}/{_tot_v}** | В базе: **{_plan['saved_cards']} карт.** | Время: **~{_plan.get('est_total_min',0)} мин** | Полная смета: **~ ({_plan['est_total_byn']:.2f} BYN)** — {_t_tag}")
                         _v_src = st.text_input("📚 Название источника для всех томов", value=_plan["inherited_source"] or rag_src_man.strip() or _plan["file_name"], disabled=_is_busy, key="vol_src_inp")
                         _vc1, _vc2 = st.columns(2)
                         _v_br = _vc1.checkbox("🏷️ Сохранять торговые марки (brand_names)", value=True, disabled=_is_busy, key="vol_br_chk")
@@ -1090,13 +1171,22 @@ def render_superadmin_cabinet() -> None:
                         _c_go, _c_stop, _c_fix = st.columns([2, 1, 2])
                         _go_lbl = "⏳ Выполняется обработка..." if _is_busy else (f"▶️ Продолжить с Тома {_rem_v[0]}/{_tot_v}" if _rem_v and _done_set else (f"🚀 Запустить полную обработку ({_tot_v} томов)" if _rem_v else "✅ Все тома пройдены"))
                         if _c_go.button(_go_lbl, type="primary", disabled=(_is_busy or not _rem_v), key="vol_go_btn"):
-                            st.session_state["vol_pipe_running"] = True
+                            st.session_state["vol_pipe_running"] = False
                             st.session_state["vol_pipe_targets"] = _rem_v
+                            _qdir = Path("backups/_job_queue"); _qdir.mkdir(parents=True, exist_ok=True)
+                            _qpath = _qdir / (_plan["file_hash"] + ".pdf"); _qpath.write_bytes(raw_bytes)
+                            from kb_engine.kb_storage import ensure_jobs_schema
+                            _jcx = ensure_jobs_schema()
+                            _jid = "JOB_" + _plan["file_hash"] + "_" + datetime.now().strftime('%H%M%S')
+                            _jcx.execute("INSERT OR REPLACE INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, save_brands, ai_audit, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (_jid, str(_qpath), doc_label, _plan["file_hash"], _v_src.strip() or doc_label, json.dumps(_rem_v), int(save_brands_opt), int(ai_audit_opt), "queued", len(_done_set), _tot_v, "Поставлено в очередь...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
+                            _jcx.commit(); _ensure_bg_worker_started()
                             st.session_state["vol_pipe_stop"] = False; st.session_state["vol_run_log"] = []
                             st.rerun()
                         if _c_stop.button("⏹️ Пауза / Стоп", disabled=(not _is_busy), key="vol_stop_btn"):
+                            from kb_engine.kb_storage import ensure_jobs_schema; _scx = ensure_jobs_schema(); _scx.execute("UPDATE jobs SET status=? WHERE file_hash=? AND status IN (?,?)", ("paused", _plan["file_hash"], "queued", "running")); _scx.commit()
                             st.session_state["vol_pipe_stop"] = True
                             st.warning("⏹️ Запрошена остановка: конвейер остановится сразу после завершения текущего тома.")
+                        _render_bg_job_monitor(_plan["file_hash"])
                         if _low_vols and len(_done_set) == _tot_v:
                             if _c_fix.button(f"🎯 Допрогнать слабые тома ({len(_low_vols)} шт.) через Tesseract 5", disabled=_is_busy, key="vol_fix_low_btn"):
                                 import sqlite3 as _sq
@@ -1115,6 +1205,10 @@ def render_superadmin_cabinet() -> None:
                             _vp = st.progress(0, text="Инициализация автономного конвейера...")
                             _step_box = st.empty()
                             for _k, _vi in enumerate(_targets, 1):
+                                from pilot_kb_lab import load_doc_checkpoints as _ldc
+                                if _vi in set(_ldc().get(_plan["file_hash"], {}).get("done_vols", [])): continue
+                                from pilot_kb_lab import load_doc_checkpoints as _ldc
+                                if _vi in set(_ldc().get(_plan["file_hash"], {}).get("done_vols", [])): continue
                                 if st.session_state.get("vol_pipe_stop"):
                                     break
                                 _ps, _pe = _plan["volumes"][_vi - 1]

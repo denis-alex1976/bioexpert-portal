@@ -503,6 +503,9 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
 
     added_new = merged_dup = 0
     for c in cards:
+        from kb_engine.quality_gate import evaluate_and_sanitize_card
+        c, _ = evaluate_and_sanitize_card(c)
+        from kb_engine.kb_storage import get_kb_conn, upsert_card_to_sqlite; _scx = get_kb_conn(); upsert_card_to_sqlite(_scx, c); _scx.commit()
         c_copy = {k: v for k, v in c.items() if k not in ("audit_status", "audit_reason")}
         c_copy["status"] = "confirmed"
         h = c_copy.setdefault("content_hash", hashlib.md5(str(c_copy.get("fact_summary", "")).encode("utf-8")).hexdigest()[:12])
@@ -1012,6 +1015,12 @@ def rebuild_kb_metrics_sqlite_index() -> int:
 
 
 def query_kb_structured_metrics(analyte_query: str, species_query: str = "") -> List[Dict[str, Any]]:
+    try:
+        from kb_engine.kb_storage import resolve_clinical_metric
+        _mr = resolve_clinical_metric(analyte_query, species_query, allow_partial=False)
+        if _mr.get("ok") and _mr.get("candidates"):
+            return [{k: r.get(k) for k in ("mf_id","analyte_canon","species","age_group","condition","unit","source_table")} | {"min": r.get("min_val"), "max": r.get("max_val"), "exact": r.get("exact_val")} for r in _mr["candidates"]]
+    except Exception: pass
     from kb_engine.nlp_normalizer import canon_analyte, norm_ru_yo
     ac = canon_analyte(analyte_query)
     sp = norm_ru_yo(species_query)
@@ -1074,25 +1083,31 @@ def get_volume_coverage_report(f_hash: str, total_pages: int, vol_size: int = 20
 
 def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20) -> Dict[str, Any]:
     import fitz
-    f_hash = hashlib.sha256(file_bytes).hexdigest()
+    f_hash = hashlib.sha256(file_bytes).hexdigest()[:16]
     doc = fitz.open(stream=file_bytes, filetype="pdf")
     tot = len(doc)
-    sample_n = min(15, tot)
-    txt_chars = sum(len(doc[i].get_text().strip()) for i in range(sample_n))
-    is_scan = (txt_chars / max(1, sample_n)) < 120
+    step = max(1, tot // 15)
+    sample_idx = list(range(0, tot, step))[:15]
+    ocr_hits = sum(1 for i in sample_idx if _is_corrupted_pdf_text(doc[i].get_text("text")))
+    ocr_ratio = ocr_hits / max(1, len(sample_idx))
+    is_scan = ocr_ratio >= 0.25
     vols = [(s + 1, min(tot, s + vol_size)) for s in range(0, tot, vol_size)]
     ck = load_doc_checkpoints().get(f_hash, {})
-    done_vols = set(ck.get("done_vols", []))
-    est_usd_per_vol = 0.014 if is_scan else 0.011
-    return {
-        "file_hash": f_hash, "file_name": file_name, "total_pages": tot, "is_scan": is_scan,
-        "vol_size": vol_size, "volumes": vols, "done_vols": sorted(done_vols),
-        "saved_cards": int(ck.get("saved_cards", 0)), "spent_usd": float(ck.get("spent_usd", 0.0)),
-        "inherited_source": ck.get("inherited_source", ""),
-        "est_total_usd": round(len(vols) * est_usd_per_vol, 4),
-        "est_total_byn": round(len(vols) * est_usd_per_vol * USD_TO_BYN, 4),
-        "est_total_min": round(len(vols) * (0.45 if is_scan else 0.18), 1),
-    }
+    done_v = ck.get("done_vols", [])
+    rem_v = max(0, len(vols) - len(done_v))
+    min_per_vol = 1.25 if is_scan else 0.55
+    usd_per_vol_day = 0.38 if is_scan else 0.24
+    h_minsk = (datetime.utcnow().hour + 3) % 24
+    m_minsk = datetime.utcnow().minute
+    is_offpeak = (h_minsk > 19 or (h_minsk == 19 and m_minsk >= 30)) or (h_minsk < 3 or (h_minsk == 3 and m_minsk <= 30))
+    usd_per_vol_off = round(usd_per_vol_day * 0.42, 4)
+    cur_rate = usd_per_vol_off if is_offpeak else usd_per_vol_day
+    est_usd = round(rem_v * cur_rate, 3)
+    est_off_usd = round(rem_v * usd_per_vol_off, 3)
+    est_min = round(rem_v * min_per_vol, 1)
+    return {"file_hash": f_hash, "file_name": file_name, "total_pages": tot, "volumes": vols, "done_vols": done_v, "saved_cards": len(load_pilot_kb()), "is_scan": is_scan, "ocr_pct": round(ocr_ratio*100), "est_total_usd": est_usd, "est_total_byn": round(est_usd*3.25, 2), "est_off_usd": est_off_usd, "est_off_byn": round(est_off_usd*3.25, 2), "is_offpeak": is_offpeak, "est_total_min": est_min, "inherited_source": ck.get("inherited_source") or re.sub(r"\s+", " ", (doc[0].get_text("text")[:140] if tot > 0 else file_name)).strip() or file_name}
+
+from kb_engine.fast_ocr import parallel_ocr_page_images, is_decorative_or_non_text_image
 
 def process_pdf_volume_with_audit(
     file_bytes: bytes, file_name: str, vol_idx: int, p_start: int, p_end: int,

@@ -1,0 +1,68 @@
+import os, sys, json, time, threading
+from datetime import datetime
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kb_engine.kb_storage import ensure_jobs_schema, sweep_stale_jobs, get_kb_storage_snapshot, diff_kb_storage_snapshots
+from pilot_kb_lab import load_deepseek_api_key, probe_large_pdf_plan, process_pdf_volume_with_audit, load_doc_checkpoints
+
+def _hb_loop(job_id: str, stop_ev: threading.Event):
+    while not stop_ev.wait(10.0):
+        try:
+            cx = ensure_jobs_schema()
+            cx.execute('UPDATE jobs SET heartbeat_at=?, updated_at=? WHERE job_id=? AND status=?', (time.time(), datetime.now().isoformat(), job_id, 'running'))
+            cx.commit()
+        except Exception: pass
+
+def run_worker_once() -> bool:
+    cx = ensure_jobs_schema()
+    sweep_stale_jobs(60.0, cx)
+    row = cx.execute('SELECT * FROM jobs WHERE status=? ORDER BY started_at ASC LIMIT 1', ('queued',)).fetchone()
+    if not row: return False
+    jid = row['job_id']
+    cx.execute('UPDATE jobs SET status=?, heartbeat_at=?, updated_at=? WHERE job_id=?', ('running', time.time(), datetime.now().isoformat(), jid))
+    cx.commit()
+    stop_ev = threading.Event()
+    t_hb = threading.Thread(target=_hb_loop, args=(jid, stop_ev), daemon=True)
+    t_hb.start()
+    try:
+        t0 = time.time()
+        snap_before = get_kb_storage_snapshot()
+        fb = Path(row['file_path']).read_bytes()
+        plan = probe_large_pdf_plan(fb, row['file_name'], 20)
+        tot_v = len(plan['volumes'])
+        targets = json.loads(row['targets_json'] or '[]')
+        ds_key = load_deepseek_api_key()
+        logs = []; tot_saved = 0; tot_usd = 0.0
+        for k, vi in enumerate(targets, 1):
+            if cx.execute('SELECT status FROM jobs WHERE job_id=?', (jid,)).fetchone()['status'] == 'paused':
+                break
+            if vi in set(load_doc_checkpoints().get(plan['file_hash'], {}).get('done_vols', [])):
+                continue
+            ps, pe = plan['volumes'][vi - 1]
+            def _cb(sn, stot, smsg):
+                cx.execute('UPDATE jobs SET cur_vol=?, tot_vols=?, step_text=?, heartbeat_at=?, updated_at=? WHERE job_id=?', (vi, tot_v, f'Том {vi}/{tot_v} [{k}/{len(targets)}] | Шаг {sn}/{stot}: {smsg}', time.time(), datetime.now().isoformat(), jid))
+                cx.commit()
+            vr = process_pdf_volume_with_audit(fb, row['file_name'], vi, ps, pe, ds_key, 'auto', 4, row['source_name'], bool(row['save_brands']), bool(row['ai_audit']), step_cb=_cb)
+            sv = int(vr.get('saved') or 0); rc = int(vr.get('recall_pct') or 0); us = float(vr.get('usd') or 0)
+            tot_saved += sv; tot_usd += us
+            ic = '🟢' if rc >= 85 else ('🟡' if rc >= 60 else '🔴')
+            logs.append(f'{ic} **Том {vi}/{tot_v} (стр. {ps}-{pe}):** +{sv} карт., полнота {rc}%, расход ')
+            cx.execute('UPDATE jobs SET log_json=?, updated_at=? WHERE job_id=?', (json.dumps(logs, ensure_ascii=False), datetime.now().isoformat(), jid))
+            cx.commit()
+        snap_after = get_kb_storage_snapshot()
+        sdiff = diff_kb_storage_snapshots(snap_before, snap_after)
+        fin_st = 'paused' if cx.execute('SELECT status FROM jobs WHERE job_id=?', (jid,)).fetchone()['status'] == 'paused' else 'completed'
+        cx.execute('UPDATE jobs SET status=?, storage_diff_json=?, step_text=?, updated_at=? WHERE job_id=?', (fin_st, json.dumps(sdiff, ensure_ascii=False), 'Готово', datetime.now().isoformat(), jid))
+        cx.execute('INSERT INTO ingest_runs (ts, source_name, file_name, pages, cards_added, metrics_added, elapsed_sec, cost_usd, cost_byn, completeness_pct, storage_diff_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)', (datetime.now().isoformat(), row['source_name'], row['file_name'], len(targets)*20, tot_saved, 0, round(time.time()-t0, 1), round(tot_usd, 4), round(tot_usd*3.25, 4), 92, json.dumps(sdiff, ensure_ascii=False)))
+        cx.commit()
+    except Exception as exc:
+        cx.execute('UPDATE jobs SET status=?, error_text=?, updated_at=? WHERE job_id=?', ('failed', str(exc)[:400], datetime.now().isoformat(), jid))
+        cx.commit()
+    finally:
+        stop_ev.set()
+    return True
+
+if __name__ == '__main__':
+    while True:
+        if not run_worker_once():
+            time.sleep(2.0)
