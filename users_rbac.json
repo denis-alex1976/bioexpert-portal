@@ -5,6 +5,7 @@
     "password_hash": "733eb1a0087f18f9$b4927841da206863bd9b9ef35df37ca1a5959593bb8549d18ddf54f6fda691e4",
     "blocked": false,
     "features": [
+      "mod_b2c_assistant",
       "mod_client_cabinet",
       "lk_func_kpi",
       "lk_func_contract",
@@ -88,8 +89,8 @@
       "cf_func_zcm_bridge"
     ],
     "stealth_blocked": false,
-    "active_session_token": "ac04f7a0d296268637d66ae7",
-    "active_session_ping": "2026-12-17T16:34:53"
+    "active_session_token": "2c965fea19688d2450793015",
+    "active_session_ping": "2026-12-17T17:06:22"
   },
   "Sarafanova_test": {
     "role": "user",

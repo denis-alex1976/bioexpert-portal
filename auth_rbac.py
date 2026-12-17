@@ -38,7 +38,7 @@ USERS_DB_PATH = Path("users_rbac.json")
 BRANDING_DIR = Path("branding_assets")
 
 FEATURE_CATALOG: Dict[str, Dict[str, str]] = {
-    "mod_b2c_assistant": {"label": "🤖 Модуль: ИИ-Ассистент «Биоэксперт» (клиника, фото и кейсы)", "group": "Модули портала"},
+    "mod_b2c_assistant": {"label": "🤖 Модуль: ИИ-Ассистент «Биоэксперт» (клиника, фото и кейсы)", "cat": "Модули платформы"},
     # 1. Модули платформы
     "mod_client_cabinet": {"cat": "1. Модули платформы", "label": "Модуль «👤 Личный кабинет клиента (архив отчётов, дашборд, договора)»"},
     "lk_func_kpi": {"cat": "1.1 Опции Личного кабинета", "label": "Функция ЛК: Показатели работы и экономический эффект (KPI)"},
@@ -1085,9 +1085,6 @@ def render_superadmin_cabinet() -> None:
         if st.session_state.get("rag_ds_result"):
             st.error(f"🔔 **Напоминание Суперадмину:** у вас есть **{len(st.session_state['rag_ds_result']['cards'])}** извлечённых карточек, которые **ещё не сохранены** в `knowledge_core/`!")
 
-        if st.button("🤖 Перейти в самостоятельный модуль «ИИ-Ассистент Биоэксперт» (с фото-базой кейсов)", key="go_b2c_mod_btn", use_container_width=True):
-            st.session_state["force_nav_section"] = "🤖 ИИ-Ассистент «Биоэксперт»"
-            st.rerun()
         with st.expander("📊 Аналитика ядра, экономика по источникам и файлы БД (Было -> Стало)", expanded=False):
             from kb_engine.kb_storage import get_kb_conn, get_kb_storage_snapshot, ensure_jobs_schema
             _dcx = ensure_jobs_schema(get_kb_conn())
