@@ -48,13 +48,13 @@ def upsert_card_to_sqlite(cx: sqlite3.Connection, c: Dict[str, Any]) -> None:
     mf = str(c.get('macroscopic_findings') or '')
     st = str(c.get('status') or 'unverified')
     tr = str(c.get('source_tier') or 'tier_3')
-    cx.execute('INSERT OR REPLACE INTO cards VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
+    cx.execute('INSERT OR REPLACE INTO cards VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
         mid, ch, str(c.get('species') or ''), str(c.get('age_group') or ''), str(c.get('chain_role') or ''),
         st, tr, str(c.get('ruleset_version') or '1.0.0'), str(c.get('fact_summary') or ''),
         str(c.get('exact_quote') or ''), str(c.get('raw_ocr') or ''), str(c.get('pathogenesis_chain') or ''),
         str(c.get('modern_standard_note') or ''), str(c.get('quality_notes') or ''), cs, mf,
         json.dumps(c.get('domains') or [], ensure_ascii=False), json.dumps(c.get('sources') or [], ensure_ascii=False),
-        int(c.get('page_num') or 1), datetime.now().isoformat()
+        int(c.get('page_num') or 1), datetime.now().isoformat(), detect_species_shard(str(c.get('species') or str()))
     ))
     cx.execute('DELETE FROM cards_fts WHERE mf_id = ?', (mid,))
     cx.execute('INSERT INTO cards_fts VALUES (?,?,?,?,?,?,?)', (mid, str(c.get('species') or ''), str(c.get('fact_summary') or ''), str(c.get('exact_quote') or ''), str(c.get('pathogenesis_chain') or ''), cs, mf))
