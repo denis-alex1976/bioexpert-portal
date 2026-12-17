@@ -1195,9 +1195,11 @@ def render_superadmin_cabinet() -> None:
                             st.rerun()
                         if _c_stop.button("⏹️ Пауза / Стоп", disabled=(not _is_busy), key="vol_stop_btn"):
                             from kb_engine.kb_storage import ensure_jobs_schema; _scx = ensure_jobs_schema(); _scx.execute("UPDATE jobs SET status=? WHERE file_hash=? AND status IN (?,?)", ("paused", _plan["file_hash"], "queued", "running")); _scx.commit()
+
                             st.session_state["vol_pipe_stop"] = True
                             st.warning("⏹️ Запрошена остановка: конвейер остановится сразу после завершения текущего тома.")
                         _render_bg_job_monitor(_plan["file_hash"])
+
                         if _low_vols and len(_done_set) == _tot_v:
                             if _c_fix.button(f"🎯 Допрогнать слабые тома ({len(_low_vols)} шт.) через Tesseract 5", disabled=_is_busy, key="vol_fix_low_btn"):
                                 import sqlite3 as _sq
