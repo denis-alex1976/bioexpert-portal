@@ -1468,4 +1468,4 @@ def render_superadmin_cabinet() -> None:
         f_sp = sq2.selectbox("Вид:", ["Все", "КРС", "Телята", "Свиньи", "Птица", "МРС", "Мелкие домашние", "Общая"], key="rag_f_sp")
         f_lvl = sq3.selectbox("Уровень:", ["Все", "Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный", "Технологический"], key="rag_f_lvl")
         for h in search_pilot_kb(q_str, f_sp, f_lvl)[:15]:
-            st.markdown(f"- **`{h['mf_id']}`** ({h['species']} | *{', '.join(h['bio_levels'])}* | **{h['chain_role']}**): {format_text_with_abbr_tooltips(h['fact_summary'])} *(Источники: {', '.join(h.get('sources', []))})*", unsafe_allow_html=True)
+            st.markdown(f"- **`{h['mf_id']}`** ({h.get('species', 'Все виды')} | *{', '.join(h.get('bio_levels', []))}* | **{h.get('chain_role', 'Общее')}**): {format_text_with_abbr_tooltips(h['fact_summary'])} *(Источники: {', '.join(h.get('sources', []))})*", unsafe_allow_html=True)
