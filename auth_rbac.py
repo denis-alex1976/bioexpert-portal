@@ -11,7 +11,6 @@ import streamlit as st
 from pilot_kb_lab import (
     KC_DIR,
     calibrate_digital_twin_benchmark_with_reasoner,
-    compute_digital_twin_radar,
     deduplicate_semantic_kb,
     extract_pages_from_uploaded_doc,
     fetch_deepseek_account_balance,
@@ -39,6 +38,7 @@ USERS_DB_PATH = Path("users_rbac.json")
 BRANDING_DIR = Path("branding_assets")
 
 FEATURE_CATALOG: Dict[str, Dict[str, str]] = {
+    "mod_b2c_assistant": {"label": "🤖 Модуль: ИИ-Ассистент «Биоэксперт» (клиника, фото и кейсы)", "group": "Модули портала"},
     # 1. Модули платформы
     "mod_client_cabinet": {"cat": "1. Модули платформы", "label": "Модуль «👤 Личный кабинет клиента (архив отчётов, дашборд, договора)»"},
     "lk_func_kpi": {"cat": "1.1 Опции Личного кабинета", "label": "Функция ЛК: Показатели работы и экономический эффект (KPI)"},
@@ -1085,16 +1085,9 @@ def render_superadmin_cabinet() -> None:
         if st.session_state.get("rag_ds_result"):
             st.error(f"🔔 **Напоминание Суперадмину:** у вас есть **{len(st.session_state['rag_ds_result']['cards'])}** извлечённых карточек, которые **ещё не сохранены** в `knowledge_core/`!")
 
-        with st.expander("🤖 ИИ-Ассистент «Биоэксперт» (внутренний MVP: клиника и патвскрытие)", expanded=False):
-            from b2c_assistant import ask_bioexpert_mvp
-            _bc1, _bc2, _bc3 = st.columns([2, 1, 1])
-            _b_q = _bc1.text_input("Клинический вопрос или описание органов при вскрытии", placeholder="Например: печень увеличена, дряблая, глинисто-жёлтого цвета у коровы", key="b2c_mvp_q")
-            _b_sp = _bc2.selectbox("Вид животного", ["Все виды", "КРС", "Свиньи", "Лошади", "МРС", "Птица", "Собаки", "Кошки"], key="b2c_mvp_sp")
-            _b_md = _bc3.selectbox("Режим", ["Клиника", "Патвскрытие"], key="b2c_mvp_md")
-            if st.button("🔍 Получить доказательный разбор (МНН/АДВ)", key="b2c_mvp_go") and _b_q.strip():
-                _ans = ask_bioexpert_mvp(_b_q.strip(), species=("" if _b_sp == "Все виды" else _b_sp), mode=("necropsy" if _b_md == "Патвскрытие" else "clinic"), use_llm=bool(ds_key), api_key=ds_key or "")
-                st.markdown(_ans["answer"])
-
+        if st.button("🤖 Перейти в самостоятельный модуль «ИИ-Ассистент Биоэксперт» (с фото-базой кейсов)", key="go_b2c_mod_btn", use_container_width=True):
+            st.session_state["force_nav_section"] = "🤖 ИИ-Ассистент «Биоэксперт»"
+            st.rerun()
         with st.expander("📊 Аналитика ядра, экономика по источникам и файлы БД (Было -> Стало)", expanded=False):
             from kb_engine.kb_storage import get_kb_conn, get_kb_storage_snapshot, ensure_jobs_schema
             _dcx = ensure_jobs_schema(get_kb_conn())
@@ -1110,30 +1103,42 @@ def render_superadmin_cabinet() -> None:
             if _runs:
                 st.dataframe([{"Дата": r[0][:16], "Источник": r[1][:45], "Стр.": r[2], "Карт.": r[3], "Время (с)": r[4], "Расход ($)": r[5], "Полнота (%)": r[6]} for r in _runs], use_container_width=True)
                 if _runs[0][7]: st.caption("💾 Последнее изменение файлов БД: " + " | ".join(json.loads(_runs[0][7])))
-            st.markdown("#### 🧬 Прогресс видовых баз и готовность Цифровых двойников (цель: 15 000 карт./вид)")
-            _sh_meta = [("cattle", "🐄 КРС (молочный/мясной)"), ("swine", "🐖 Свиньи"), ("poultry", "🐔 Птица"), ("small_ruminants", "🐑 МРС (овцы/козы)"), ("equine", "🐎 Лошади"), ("pets", "🐕 МДЖ (собаки/кошки)"), ("general", "🌐 Общий межвидовой слой")]
-            _sh_map = dict(_dcx.execute("SELECT species_shard, COUNT(*) FROM cards GROUP BY species_shard").fetchall())
-            for _sk, _sl in _sh_meta:
-                _cnt_s = int(_sh_map.get(_sk, 0))
-                _pct_s = min(100.0, round(_cnt_s * 100.0 / 15000.0, 1))
+            from kb_engine.kb_storage import get_digital_twins_dashboard_data
+            _dt = get_digital_twins_dashboard_data()
+            _sh_icons = {"cattle": "🐄", "swine": "🐖", "poultry": "🐔", "small_ruminants": "🐑", "equine": "🐎", "pets": "🐕", "general": "🌐"}
+            st.markdown("#### 🧬 Единый дашборд Цифровых двойников (цель: 15 000 карт./вид)")
+            for _sk, _sinfo in _dt["shards"].items():
+                _cnt_s = _sinfo["total"]
+                _tgt_s = _sinfo["target"]
+                _pct_s = _sinfo["pct"]
                 _st_lbl = "🟢 Промышленный двойник" if _cnt_s >= 12000 else ("🟡 Рабочий пилот" if _cnt_s >= 2500 else "🔴 Начальное наполнение")
-                st.progress(min(1.0, _cnt_s / 15000.0), text=f"{_sl}: **{_cnt_s} / 15 000** карт. ({_pct_s}%) — {_st_lbl}")
-            _sel_tw = st.selectbox("Детализация Цифрового двойника по системам, органам и уровням", [_l for _, _l in _sh_meta], key="twin_detail_sh")
-            _sel_sk = next((_k for _k, _l in _sh_meta if _l == _sel_tw), "cattle")
-            _org_rows = _dcx.execute("SELECT domains_json, species_shard FROM cards WHERE species_shard IN (?, ?)", (_sel_sk, "general")).fetchall()
-            _sys_buckets = {"Кровь и биохимия": 0, "Печень и обмен веществ": 0, "ЖКТ и пищеварение": 0, "Репродукция и вымя": 0, "Органы дыхания": 0, "Почки и мочевыделение": 0, "Сердце и сосуды": 0, "Иммунитет и инфекции": 0, "Фармакология и токсикология": 0}
-            for _or in _org_rows:
-                _tx = str(_or[0] or str()).lower()
-                if any(k in _tx for k in ("биохим", "гематолог", "кров")): _sys_buckets["Кровь и биохимия"] += 1
-                if any(k in _tx for k in ("печен", "гепато", "метабол")): _sys_buckets["Печень и обмен веществ"] += 1
-                if any(k in _tx for k in ("жкт", "рубец", "пищевар", "кормл")): _sys_buckets["ЖКТ и пищеварение"] += 1
-                if any(k in _tx for k in ("репрод", "вымя", "мастит", "акушер")): _sys_buckets["Репродукция и вымя"] += 1
-                if any(k in _tx for k in ("дыхан", "легк", "пневмон")): _sys_buckets["Органы дыхания"] += 1
-                if any(k in _tx for k in ("почк", "нефр", "моч")): _sys_buckets["Почки и мочевыделение"] += 1
-                if any(k in _tx for k in ("серд", "миокард", "сосуд")): _sys_buckets["Сердце и сосуды"] += 1
-                if any(k in _tx for k in ("иммун", "инфекц", "вакцин")): _sys_buckets["Иммунитет и инфекции"] += 1
-                if any(k in _tx for k in ("фарма", "токсик", "pbpk")): _sys_buckets["Фармакология и токсикология"] += 1
-            st.dataframe([{"Система / Слой двойника": k, "Карточек (вид + общий)": v, "Цель слоя": 2000, "Покрытие": f"{min(100, round(v*100/2000))}%"} for k, v in _sys_buckets.items()], use_container_width=True)
+                st.progress(min(1.0, _cnt_s / max(1, _tgt_s)), text=f"{_sh_icons.get(_sk, '')} {_sinfo['label']}: **{_cnt_s} / {_tgt_s:,}** карт. ({_pct_s}%) — {_st_lbl} | ✅ {_sinfo['confirmed']}")
+            _sh_keys = list(_dt["shards"].keys())
+            _sel_sk = st.selectbox("Детализация по 9 системам органов (вид + общий слой)", _sh_keys, format_func=lambda k: f"{_sh_icons.get(k, '')} {_dt['shards'][k]['label']}", key="twin_detail_sh")
+            _sys_map = _dt["systems_by_shard"][_sel_sk]
+            _gen_map = _dt["systems_by_shard"]["general"] if _sel_sk != "general" else {}
+            _rows_sys = []
+            _deficits = []
+            for _sname, _sd in _sys_map.items():
+                _tot_sys = _sd["count"] + (_gen_map.get(_sname, {}).get("count", 0) if _sel_sk != "general" else 0)
+                _cov = min(100.0, round(_tot_sys * 100.0 / 2000.0, 1))
+                _flag = "⚠️ Дефицит" if _cov < 15.0 else "✅ В норме"
+                if _cov < 15.0:
+                    _deficits.append(_sname)
+                _rows_sys.append({"Система / Слой двойника": _sname, "Карточек (вид + общий)": _tot_sys, "Цель": 2000, "Покрытие (%)": _cov, "Статус": _flag})
+            st.dataframe(_rows_sys, use_container_width=True, hide_index=True)
+            if _deficits:
+                st.caption("🎯 Дефицитные слои: " + ", ".join(_deficits))
+            _gp1, _gp2 = st.columns([2.2, 1.3], vertical_alignment="bottom")
+            _gap_org = _gp1.selectbox("🔭 Подобрать литературу для закрытия пробела (система):", list(_sys_map.keys()), key="rag_gap_org")
+            if _gp2.button("🔭 Подобрать первоисточники (DeepSeek)", key="rag_gen_gap_btn", use_container_width=True):
+                if not ds_key:
+                    st.error("Подключите DEEPSEEK_API_KEY!")
+                else:
+                    with st.spinner("Подбираем фундаментальные первоисточники..."):
+                        add_r = generate_literature_recommendations_for_gap(_dt["shards"][_sel_sk]["label"], _gap_org, ds_key)
+                        st.success(f"✅ В Реестр источников добавлено рекомендаций: **{add_r}**!")
+                        st.rerun()
             _snap = get_kb_storage_snapshot()
             st.caption("🗄️ Текущий вес файлов ядра: " + " | ".join(f"{k}: {v['kb']} КБ" for k, v in _snap.items()))
 
@@ -1326,60 +1331,6 @@ def render_superadmin_cabinet() -> None:
         if st.session_state.get("rag_dedup_notice"):
             st.success(st.session_state.pop("rag_dedup_notice"))
 
-        import pandas as pd
-        radar = compute_digital_twin_radar()
-        with st.expander(f"🧭 Радар прогресса «Цифрового двойника»: общая готовность {radar['overall_pct']}% | В базе: {radar['total_cards']} карточек (эталон: {radar['calibrated_at']})", expanded=False):
-            if radar.get("rationale"):
-                st.info(f"📐 **Обоснование эталона (DeepSeek Reasoner):** {radar['rationale']}")
-            _, cal_mid, _ = st.columns([1.1, 1.8, 1.1])
-            with cal_mid:
-                if st.button("🧠 Откалибровать эталон норм через Reasoner", key="rag_cal_bm_btn", use_container_width=True):
-                    if not ds_key:
-                        st.error("Подключите DEEPSEEK_API_KEY!")
-                    else:
-                        with st.spinner("DeepSeek Reasoner рассчитывает научный эталон карточек по уровням, тканям и органам..."):
-                            calibrate_digital_twin_benchmark_with_reasoner(ds_key)
-                            st.rerun()
-                cal_status = "🟢 Актуальна (перекалибровка рекомендуется после добавления +200 новых карточек или нового вида животных)" if radar["calibrated_at"] != "Базовый научный норматив" else "🟡 Рекомендуется первичная калибровка под текущую базу"
-                st.caption(
-                    f"📅 **Последняя калибровка:** {radar['calibrated_at']}  \n"
-                    f"📌 **Статус:** {cal_status}  \n"
-                    f"⏱️ **Время и стоимость:** ~15–20 сек | ~$0.004 (~0,013 BYN)"
-                )
-
-            if radar["next_focus"]:
-                st.info(f"🎯 **Приоритетные пробелы для закрытия в следующих источниках:** {', '.join(radar['next_focus'])}")
-
-            _p_cfg = {"Готовность (%)": st.column_config.ProgressColumn("Готовность (%)", format="%.1f%%", min_value=0, max_value=100)}
-            r1_c1, r1_c2 = st.columns(2)
-            with r1_c1:
-                st.markdown("**1. По 7 уровням биологической организации:**")
-                st.dataframe(pd.DataFrame(radar["levels"]), use_container_width=True, hide_index=True, height=318, column_config=_p_cfg)
-            with r1_c2:
-                st.markdown("**2. По органам и системам «Цифрового двойника»:**")
-                st.dataframe(pd.DataFrame(radar["organs"]), use_container_width=True, hide_index=True, height=318, column_config=_p_cfg)
-
-            r2_c1, r2_c2 = st.columns(2)
-            with r2_c1:
-                st.markdown("**3. По группам тканей:**")
-                st.dataframe(pd.DataFrame(radar["tissues"]), use_container_width=True, hide_index=True, height=215, column_config=_p_cfg)
-            with r2_c2:
-                st.markdown("**4. По видам и категориям животных:**")
-                st.dataframe(pd.DataFrame(radar["species"]), use_container_width=True, hide_index=True, height=215, column_config=_p_cfg)
-
-            st.markdown("**🔭 Целевой поиск литературы для закрытия пробела:**")
-            gp1, gp2, gp3 = st.columns([1.2, 1.4, 1.4], vertical_alignment="bottom")
-            gap_sp = gp1.selectbox("Вид животных:", ["КРС (коровы и нетели)", "Телята (0–6 мес.)", "Свиньи", "Птица", "МРС (овцы / козы)", "Мелкие домашние"], key="rag_gap_sp")
-            gap_org = gp2.selectbox("Орган / система:", [r["Орган / Система"] for r in radar["organs"]], key="rag_gap_org")
-            if gp3.button("🔭 Подобрать первоисточники (DeepSeek)", key="rag_gen_gap_btn", use_container_width=True):
-                if not ds_key:
-                    st.error("Подключите DEEPSEEK_API_KEY!")
-                else:
-                    with st.spinner("Подбираем фундаментальные первоисточники..."):
-                        add_r = generate_literature_recommendations_for_gap(gap_sp, gap_org, ds_key)
-                        st.success(f"✅ В Реестр источников добавлено новых рекомендаций: **{add_r}**!")
-                        st.rerun()
-
         backlog_items = load_recommended_sources_backlog()
         mand_items = [x for x in backlog_items if x.get("priority") == "mandatory_standard"]
         rec_items = [x for x in backlog_items if x.get("priority") != "mandatory_standard"]
@@ -1468,4 +1419,4 @@ def render_superadmin_cabinet() -> None:
         f_sp = sq2.selectbox("Вид:", ["Все", "КРС", "Телята", "Свиньи", "Птица", "МРС", "Мелкие домашние", "Общая"], key="rag_f_sp")
         f_lvl = sq3.selectbox("Уровень:", ["Все", "Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный", "Технологический"], key="rag_f_lvl")
         for h in search_pilot_kb(q_str, f_sp, f_lvl)[:15]:
-            st.markdown(f"- **`{h['mf_id']}`** ({h.get('species', 'Все виды')} | *{', '.join(h.get('bio_levels', []))}* | **{h.get('chain_role', 'Общее')}**): {format_text_with_abbr_tooltips(h['fact_summary'])} *(Источники: {', '.join(h.get('sources', []))})*", unsafe_allow_html=True)
+            st.markdown(f"- **`{h.get('mf_id', str())}`** ({h.get('species', 'Все виды')} | *{', '.join(h.get('bio_levels', []))}* | **{h.get('chain_role', 'Общее')}**): {format_text_with_abbr_tooltips(h.get('fact_summary', str()))} *(Источники: {', '.join(h.get('sources', []))})*", unsafe_allow_html=True)

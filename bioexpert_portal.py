@@ -490,6 +490,8 @@ if has_access("mod_ration_builder"):
     nav_items.append("🐄 Рационы и аудит КРС")
 if has_access("mod_pbpk"):
     nav_items.append("🧬 PBPK и сроки ожидания")
+if has_access("mod_b2c_assistant") or CURRENT_USER.get("role") == "superadmin":
+    nav_items.append("🤖 ИИ-Ассистент «Биоэксперт»")
 if CURRENT_USER.get("role") == "superadmin":
     nav_items.append("⚙️ Кабинет Суперадмина")
 
@@ -2661,6 +2663,9 @@ elif "Кормовой бюджет" in active_section:
     render_feed_budget_module()
 elif "PBPK" in active_section:
     page_pbpk()
+elif "ИИ-Ассистент" in active_section:
+    from b2c_assistant_module import render_b2c_assistant_module
+    render_b2c_assistant_module(CURRENT_USER)
 elif "Суперадмина" in active_section:
     render_superadmin_cabinet()
 elif "Антибиотики" in active_section:

@@ -168,3 +168,255 @@ def sweep_stale_jobs(timeout_sec: float = 60.0, cx: Optional[sqlite3.Connection]
     cur = cx.execute('UPDATE jobs SET status=?, error_text=?, updated_at=? WHERE status=? AND heartbeat_at < ?', ('failed', 'worker_heartbeat_timeout_60s', datetime.now().isoformat(), 'running', cutoff))
     cx.commit()
     return cur.rowcount
+
+# === DIGITAL TWINS UNIFIED DASHBOARD AGGREGATOR ===
+SHARD_META = {
+    "cattle": ("КРС", 15000),
+    "swine": ("Свиньи", 15000),
+    "poultry": ("Птица", 15000),
+    "small_ruminants": ("МРС", 15000),
+    "equine": ("Лошади", 15000),
+    "pets": ("МДЖ", 15000),
+    "general": ("Общее ядро (General)", 10000),
+}
+
+SYSTEM_KEYWORDS = {
+    "Кровь и биохимия": ("кров", "биохим", "гематолог", "сыворот", "эритроцит", "лейкоцит", "фермент", "кщс"),
+    "Печень и обмен веществ": ("печен", "гепат", "желч", "обмен", "метабол", "кетоз", "гликоген", "липид"),
+    "ЖКТ и пищеварение": ("жкт", "желуд", "кишеч", "рубец", "пищевар", "энтерит", "диаре", "ацидоз"),
+    "Репродукция и вымя": ("репродук", "матк", "яичник", "вымя", "мастит", "стельност", "отел", "плод"),
+    "Органы дыхания": ("дыхан", "легк", "бронх", "пневмон", "трахе", "плевр", "респиратор"),
+    "Почки и мочевыделение": ("почк", "нефр", "моч", "уреми", "цистит", "мочевыдел"),
+    "Сердце и сосуды": ("сердц", "миокард", "сосуд", "кардио", "перикард", "кровообращ"),
+    "Иммунитет и инфекции": ("иммун", "инфекц", "вирус", "бактер", "вакцин", "антител", "сепсис", "лимф"),
+    "Фармакология и токсикология": ("фармако", "токсик", "препарат", "доза", "антибиот", "пдк", "mrl", "pbpk"),
+}
+
+
+def get_digital_twins_dashboard_data(db_path: str = "knowledge_core/kb.sqlite") -> dict:
+    import sqlite3
+    shards = {
+        k: {"label": lbl, "target": tgt, "total": 0, "confirmed": 0, "partial": 0, "conflict": 0}
+        for k, (lbl, tgt) in SHARD_META.items()
+    }
+    sys_target = 2000
+    systems_by_shard = {
+        k: {s: {"count": 0, "target": sys_target, "is_deficit": True} for s in SYSTEM_KEYWORDS}
+        for k in SHARD_META
+    }
+    conn = sqlite3.connect(db_path)
+    try:
+        cur = conn.execute(
+            "SELECT species_shard, status, domains_json, clinical_signs, macroscopic_findings, fact_summary FROM cards"
+        )
+        for sh_raw, st_raw, dom, clin, macro, fact in cur:
+            sh = sh_raw if sh_raw in shards else "general"
+            st = (st_raw or "confirmed").lower()
+            shards[sh]["total"] += 1
+            if st == "confirmed":
+                shards[sh]["confirmed"] += 1
+            elif st == "conflict":
+                shards[sh]["conflict"] += 1
+            else:
+                shards[sh]["partial"] += 1
+            blob = f"{dom or ''} {clin or ''} {macro or ''} {fact or ''}".lower()
+            for sys_name, kws in SYSTEM_KEYWORDS.items():
+                if any(w in blob for w in kws):
+                    systems_by_shard[sh][sys_name]["count"] += 1
+    finally:
+        conn.close()
+    for sh, info in shards.items():
+        info["pct"] = round(min(100.0, info["total"] * 100.0 / max(1, info["target"])), 1)
+        for sys_name, s_info in systems_by_shard[sh].items():
+            s_info["pct"] = round(min(100.0, s_info["count"] * 100.0 / sys_target), 1)
+            s_info["is_deficit"] = s_info["pct"] < 15.0
+    return {"shards": shards, "systems_by_shard": systems_by_shard}
+
+
+# === CLINICAL & NECROPSY CASES + VISUAL MEDIA BANK ===
+def ensure_cases_schema(cx: Optional[sqlite3.Connection] = None) -> sqlite3.Connection:
+    if cx is None:
+        cx = get_kb_conn()
+    cx.executescript('''
+        CREATE TABLE IF NOT EXISTS necropsy_cases (
+            case_id TEXT PRIMARY KEY,
+            created_at TEXT NOT NULL,
+            user_login TEXT,
+            species_shard TEXT NOT NULL,
+            species_label TEXT,
+            age_group TEXT,
+            organ_system TEXT,
+            anamnesis TEXT,
+            macro_description TEXT,
+            vlm_extracted_signs TEXT,
+            preliminary_dx TEXT,
+            confirmed_dx TEXT,
+            status TEXT DEFAULT 'draft',
+            linked_mf_id TEXT,
+            matched_mf_ids TEXT
+        );
+        CREATE TABLE IF NOT EXISTS case_images (
+            img_id TEXT PRIMARY KEY,
+            case_id TEXT NOT NULL,
+            sha256 TEXT NOT NULL,
+            file_path TEXT NOT NULL,
+            width INTEGER,
+            height INTEGER,
+            blur_score REAL,
+            brightness REAL,
+            quality_ok INTEGER DEFAULT 1
+        );
+        CREATE INDEX IF NOT EXISTS idx_cases_shard ON necropsy_cases(species_shard);
+        CREATE INDEX IF NOT EXISTS idx_case_imgs_cid ON case_images(case_id);
+    ''')
+    cx.commit()
+    return cx
+
+def save_clinical_case(
+    user_login: str,
+    species_shard: str,
+    species_label: str,
+    age_group: str,
+    organ_system: str,
+    anamnesis: str,
+    macro_description: str,
+    preliminary_dx: str,
+    matched_mf_ids: List[str],
+    photos: Optional[List[Dict[str, Any]]] = None,
+    vlm_extracted_signs: str = "",
+) -> str:
+    import hashlib, json, uuid
+    from datetime import datetime
+    cx = ensure_cases_schema()
+    now = datetime.now()
+    case_id = f"CASE-{now.strftime('%y%m%d-%H%M%S')}-{uuid.uuid4().hex[:4].upper()}"
+    cx.execute(
+        '''INSERT INTO necropsy_cases
+           (case_id, created_at, user_login, species_shard, species_label, age_group,
+            organ_system, anamnesis, macro_description, vlm_extracted_signs,
+            preliminary_dx, confirmed_dx, status, linked_mf_id, matched_mf_ids)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+        (
+            case_id, now.isoformat(timespec="seconds"), user_login or "guest",
+            species_shard or "general", species_label or "", age_group or "",
+            organ_system or "", anamnesis or "", macro_description or "",
+            vlm_extracted_signs or "", preliminary_dx or "", "",
+            "draft", "", json.dumps(matched_mf_ids or [], ensure_ascii=False),
+        ),
+    )
+    media_dir = Path("knowledge_core") / "case_media" / now.strftime("%Y%m")
+    media_dir.mkdir(parents=True, exist_ok=True)
+    for idx, ph in enumerate(photos or []):
+        raw = ph.get("bytes") or b""
+        if not raw:
+            continue
+        h = hashlib.sha256(raw).hexdigest()
+        ext = (ph.get("ext") or "jpg").lstrip(".").lower()
+        if ext not in ("jpg", "jpeg", "png", "webp"):
+            ext = "jpg"
+        fpath = media_dir / f"{h[:16]}.{ext}"
+        if not fpath.exists():
+            fpath.write_bytes(raw)
+        img_id = f"IMG-{now.strftime('%y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+        cx.execute(
+            '''INSERT INTO case_images
+               (img_id, case_id, sha256, file_path, width, height, blur_score, brightness, quality_ok)
+               VALUES (?,?,?,?,?,?,?,?,?)''',
+            (
+                img_id, case_id, h, str(fpath).replace("\\", "/"),
+                int(ph.get("width") or 0), int(ph.get("height") or 0),
+                float(ph.get("blur_score") or 0.0), float(ph.get("brightness") or 0.0),
+                1 if ph.get("quality_ok", True) else 0,
+            ),
+        )
+    cx.commit()
+    cx.close()
+    return case_id
+
+def list_clinical_cases(limit: int = 50) -> List[Dict[str, Any]]:
+    import json
+    cx = ensure_cases_schema()
+    rows = cx.execute(
+        '''SELECT c.case_id, c.created_at, c.user_login, c.species_shard, c.species_label,
+                  c.age_group, c.organ_system, c.anamnesis, c.macro_description,
+                  c.preliminary_dx, c.confirmed_dx, c.status, c.linked_mf_id, c.matched_mf_ids,
+                  (SELECT COUNT(*) FROM case_images i WHERE i.case_id = c.case_id) AS img_cnt
+           FROM necropsy_cases c ORDER BY c.created_at DESC LIMIT ?''',
+        (int(limit),),
+    ).fetchall()
+    out = []
+    for r in rows:
+        imgs = [x[0] for x in cx.execute("SELECT file_path FROM case_images WHERE case_id=?", (r[0],)).fetchall()]
+        out.append({
+            "case_id": r[0], "created_at": r[1], "user_login": r[2], "species_shard": r[3],
+            "species_label": r[4], "age_group": r[5], "organ_system": r[6], "anamnesis": r[7],
+            "macro_description": r[8], "preliminary_dx": r[9], "confirmed_dx": r[10],
+            "status": r[11], "linked_mf_id": r[12],
+            "matched_mf_ids": json.loads(r[13] or "[]"), "img_cnt": r[14], "images": imgs,
+        })
+    cx.close()
+    return out
+
+def update_case_confirmed_dx(case_id: str, confirmed_dx: str) -> None:
+    cx = ensure_cases_schema()
+    cx.execute(
+        "UPDATE necropsy_cases SET confirmed_dx=?, status='confirmed' WHERE case_id=?",
+        (confirmed_dx.strip(), case_id),
+    )
+    cx.commit()
+    cx.close()
+
+def convert_case_to_mf_card(case_id: str) -> Dict[str, Any]:
+    import hashlib, json, uuid
+    from datetime import datetime
+    from kb_engine.quality_gate import evaluate_and_sanitize_card
+    cx = ensure_cases_schema()
+    row = cx.execute(
+        '''SELECT species_shard, species_label, age_group, organ_system,
+                  anamnesis, macro_description, preliminary_dx, confirmed_dx, linked_mf_id
+           FROM necropsy_cases WHERE case_id=?''',
+        (case_id,),
+    ).fetchone()
+    if not row:
+        cx.close()
+        raise ValueError(f"Кейс {case_id} не найден")
+    sh, sp_lbl, age_g, org_sys, anam, macro, pre_dx, conf_dx, linked = row
+    if linked:
+        cx.close()
+        return {"mf_id": linked, "already_exists": True}
+    dx_final = (conf_dx or pre_dx or "").strip()
+    if not dx_final:
+        cx.close()
+        raise ValueError("Укажите подтверждённый или предварительный диагноз перед конвертацией")
+    now = datetime.now()
+    mf_id = f"MF-{now.strftime('%y%m%d')}-CS{uuid.uuid4().hex[:3].upper()}"
+    fact = f"[{sp_lbl or sh}, {age_g or 'все группы'}] Диагноз: {dx_final}. Макрокартина/клиника: {macro}. Анамнез: {anam}.".strip()
+    card = {
+        "mf_id": mf_id,
+        "species": sp_lbl or sh,
+        "species_shard": sh or "general",
+        "age_group": age_g or "все группы",
+        "organs": [org_sys] if org_sys else [],
+        "domains": ["Клинический случай", "Патвскрытие", org_sys or "Диагностика"],
+        "chain_role": "Диагностика и Маркеры",
+        "fact_summary": fact,
+        "exact_quote": (macro or anam or dx_final)[:180],
+        "clinical_signs": anam or "",
+        "macroscopic_findings": macro or "",
+        "pathogenesis_chain": f"{anam[:80]} -> {macro[:80]} -> {dx_final}",
+        "source_tier": "tier_3",
+        "sources": [f"Клинический архив Биоэксперт ({case_id}, {now.strftime('%Y-%m-%d')})"],
+        "content_hash": hashlib.md5(fact.encode("utf-8")).hexdigest()[:12],
+    }
+    checked = evaluate_and_sanitize_card(card, {})
+    upsert_card_to_sqlite(cx, checked)
+    jsonl_p = Path("knowledge_core") / "kb_clinical_cases.jsonl"
+    with jsonl_p.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(checked, ensure_ascii=False) + chr(10))
+    cx.execute(
+        "UPDATE necropsy_cases SET status='converted_to_mf', linked_mf_id=? WHERE case_id=?",
+        (mf_id, case_id),
+    )
+    cx.commit()
+    cx.close()
+    return {"mf_id": mf_id, "status": checked.get("status", "partially_confirmed")}
