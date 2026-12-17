@@ -1162,8 +1162,8 @@ def render_superadmin_cabinet() -> None:
                         if 0 < len(_done_set) < _tot_v:
                             st.warning(f"⏸️ **Источник частично обработан:** готово **{len(_done_set)} из {_tot_v} томов**, в базе сохранено **{_plan['saved_cards']} карт.** Доступно продолжение с места прерывания (**Том {min(set(range(1, _tot_v+1)) - _done_set)}/{_tot_v}**).")
                         else:
-                            _t_tag = "🟢 Льготное окно DeepSeek (19:30-03:30 Минск)" if _plan.get("is_offpeak") else f"☀️ Дневной тариф (в льготное окно 19:30-03:30 Минск: ~${_plan.get('est_off_usd', _plan['est_off_byn']/3.25):.2f} / {_plan['est_off_byn']:.2f} BYN)"
-                            st.info(f"📦 **Автономный конвейер крупного PDF ({_plan['total_pages']} стр. -> {_tot_v} томов, OCR: {_plan.get('ocr_pct',0)}%):** готово: **{len(_done_set)}/{_tot_v}** | В базе: **{_plan['saved_cards']} карт.** | Время: **~{_plan.get('est_total_min',0)} мин** | Полная смета: **~${_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.2f} ({_plan['est_total_byn']:.2f} BYN)** — {_t_tag}")
+                            _t_tag = "🟢 Льготное окно DeepSeek (19:30-03:30 Минск)" if _plan.get("is_offpeak") else f"☀️ Дневной тариф (в льготное окно 19:30-03:30 Минск: ~{_plan.get('est_off_usd', _plan['est_off_byn']/3.25):.2f} USD / {_plan['est_off_byn']:.2f} BYN)"
+                            st.info(f"📦 **Автономный конвейер крупного PDF ({_plan['total_pages']} стр. -> {_tot_v} томов, OCR: {_plan.get('ocr_pct',0)}%):** готово: **{len(_done_set)}/{_tot_v}** | В базе: **{_plan['saved_cards']} карт.** | Время: **~{_plan.get('est_total_min',0)} мин** | Полная смета: **~{_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.2f} USD ({_plan['est_total_byn']:.2f} BYN)** — {_t_tag}")
                         _v_src = st.text_input("📚 Название источника для всех томов", value=_plan["inherited_source"] or rag_src_man.strip() or _plan["file_name"], disabled=_is_busy, key="vol_src_inp")
                         _vc1, _vc2 = st.columns(2)
                         _v_br = _vc1.checkbox("🏷️ Сохранять торговые марки (brand_names)", value=True, disabled=_is_busy, key="vol_br_chk")
@@ -1258,7 +1258,7 @@ def render_superadmin_cabinet() -> None:
                 f"• **Полезных страниц:** {len(scan['useful_pages'])} из {scan['total_pages']}{ocr_note}\n\n"
                 f"• **Индекс научной плотности и ценности:** {scan['value_score_pct']}% (обнаружено {scan['metrics_detected']} числовых показателей)\n\n"
                 f"• **Прогноз времени (авто: {eff_workers} потока):** ~{scan['est_sec']} сек\n\n"
-                f"• **Ожидаемая стоимость:** ~${scan['est_usd']:.5f} ({scan['est_byn']:.4f} BYN)"
+                f"• **Ожидаемая стоимость:** ~{scan['est_usd']:.5f} USD ({scan['est_byn']:.4f} BYN)"
             )
             save_brands_opt = st.checkbox("🏷️ Извлекать и сохранять торговые марки препаратов (brand_names) отдельно от МНН", value=True, key="rag_save_brands_chk")
             if st.button("🚀 Запустить многопоточное извлечение знаний", type="primary", key="rag_run_ds_btn"):
@@ -1292,7 +1292,7 @@ def render_superadmin_cabinet() -> None:
             if yellow_c:
                 est_y_sec = round(max(4.0, (len(yellow_c) / max(1, ds_workers)) * 12.0), 1)
                 est_y_usd = round(len(yellow_c) * 0.0012, 4)
-                if act_c2.button(f"🧠 Уточнить ВСЕ жёлтые (🟡 {len(yellow_c)} шт.) через Reasoner (~{est_y_sec} сек / ~${est_y_usd})", key="rag_batch_yellow_rsn", use_container_width=True):
+                if act_c2.button(f"🧠 Уточнить ВСЕ жёлтые (🟡 {len(yellow_c)} шт.) через Reasoner (~{est_y_sec} сек / ~{est_y_usd} USD)", key="rag_batch_yellow_rsn", use_container_width=True):
                     with st.spinner(f"DeepSeek Reasoner проверяет все {len(yellow_c)} спорных карточек..."):
                         fixed_all = verify_all_yellow_cards_batch(yellow_c, ds_key, ds_workers)
                         res_ds["cards"] = green_c + fixed_all
@@ -1339,7 +1339,7 @@ def render_superadmin_cabinet() -> None:
             if mand_items:
                 b_est = estimate_backlog_generation_cost()
                 bc_a, bc_b = st.columns(2)
-                if bc_a.button(f"🔄 Проверить актуальность нормативов (2026) через Reasoner (~{b_est['est_sec']} сек / ~${b_est['est_usd']:.4f} / ~{b_est['est_byn']:.3f} BYN)", key="btn_reval_stds_2026", use_container_width=True):
+                if bc_a.button(f"🔄 Проверить актуальность нормативов (2026) через Reasoner (~{b_est['est_sec']} сек / ~{b_est['est_usd']:.4f} USD / ~{b_est['est_byn']:.3f} BYN)", key="btn_reval_stds_2026", use_container_width=True):
                     if not ds_key:
                         st.error("Укажите API-ключ DeepSeek для проверки актуальности.")
                     else:
@@ -1348,7 +1348,7 @@ def render_superadmin_cabinet() -> None:
                         st.success(f"Проверено и актуализировано позиций: {cnt_upd} (расход: ${usd_spent:.5f})")
                         st.rerun()
                 if b_est["count"] > 0 and bc_b.button(
-                    f"⚡ Сформировать карточки по обязательным стандартам (Reasoner -> 🟡 | ~{b_est['est_sec']} сек / ~${b_est['est_usd']:.4f} / ~{b_est['est_byn']:.3f} BYN)",
+                    f"⚡ Сформировать карточки по обязательным стандартам (Reasoner -> 🟡 | ~{b_est['est_sec']} сек / ~{b_est['est_usd']:.4f} USD / ~{b_est['est_byn']:.3f} BYN)",
                     key="btn_gen_mand_cards",
                     type="primary",
                     use_container_width=True,
