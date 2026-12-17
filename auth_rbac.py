@@ -189,7 +189,7 @@ DEFAULT_ROLE_FEATURES = {
 def _render_bg_job_monitor(f_hash: str):
     from kb_engine.kb_storage import ensure_jobs_schema, sweep_stale_jobs
     cx = ensure_jobs_schema()
-    sweep_stale_jobs(60.0, cx)
+    sweep_stale_jobs(180.0, cx)
     row = cx.execute("SELECT * FROM jobs WHERE file_hash=? ORDER BY started_at DESC LIMIT 1", (f_hash,)).fetchone()
     if not row: return
     st_j = row["status"]
@@ -209,8 +209,8 @@ def _render_bg_job_monitor(f_hash: str):
 def _ensure_bg_worker_started():
     import sys, subprocess
     from kb_engine.kb_storage import sweep_stale_jobs
-    sweep_stale_jobs(60.0)
-    subprocess.Popen([sys.executable, "worker.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    sweep_stale_jobs(180.0)
+    subprocess.Popen([sys.executable, "worker.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
     return True
 
 def generate_password(length: int = 10) -> str:
@@ -1154,7 +1154,12 @@ def render_superadmin_cabinet() -> None:
                 file_items = [(f.name, f.getvalue()) for f in up_files]
                 if len(file_items) == 1 and file_items[0][0].lower().endswith(".pdf"):
                     from pilot_kb_lab import probe_large_pdf_plan, process_pdf_volume_with_audit, get_volume_coverage_report
-                    _plan = probe_large_pdf_plan(file_items[0][1], file_items[0][0], 20)
+                    _p_cache = st.session_state.get("rag_pdf_plan_cache") or {}
+                    if _p_cache.get("sig") == batch_sig:
+                        _plan = _p_cache["plan"]
+                    else:
+                        _plan = probe_large_pdf_plan(file_items[0][1], file_items[0][0], 20)
+                        st.session_state["rag_pdf_plan_cache"] = {"sig": batch_sig, "plan": _plan}
                     if _plan["total_pages"] > 25:
                         _tot_v = len(_plan["volumes"])
                         _done_set = set(_plan["done_vols"])
@@ -1176,6 +1181,7 @@ def render_superadmin_cabinet() -> None:
                         _c_go, _c_stop, _c_fix = st.columns([2, 1, 2])
                         _go_lbl = "⏳ Выполняется обработка..." if _is_busy else (f"▶️ Продолжить с Тома {_rem_v[0]}/{_tot_v}" if _rem_v and _done_set else (f"🚀 Запустить полную обработку ({_tot_v} томов)" if _rem_v else "✅ Все тома пройдены"))
                         if _c_go.button(_go_lbl, type="primary", disabled=(_is_busy or not _rem_v), key="vol_go_btn"):
+                            st.session_state.pop("rag_pdf_plan_cache", None)
                             st.session_state["vol_pipe_running"] = False
                             st.session_state["vol_pipe_targets"] = _rem_v
                             _qdir = Path("backups/_job_queue"); _qdir.mkdir(parents=True, exist_ok=True)
