@@ -1162,7 +1162,8 @@ def render_superadmin_cabinet() -> None:
                         if 0 < len(_done_set) < _tot_v:
                             st.warning(f"⏸️ **Источник частично обработан:** готово **{len(_done_set)} из {_tot_v} томов**, в базе сохранено **{_plan['saved_cards']} карт.** Доступно продолжение с места прерывания (**Том {min(set(range(1, _tot_v+1)) - _done_set)}/{_tot_v}**).")
                         else:
-                                                        _t_tag = "🟢 Льготное окно DeepSeek (19:30-03:30 Минск)" if _plan.get("is_offpeak") else f"☀️ Дневной тариф (в льготное окно 19:30-03:30 Минск: ~ / {_plan['est_off_byn']:.2f} BYN)";                             _t_tag = "🟢 Льготное окно DeepSeek (19:30-03:30 Минск)" if _plan.get("is_offpeak") else f"☀️ Дневной тариф (в льготное окно 19:30-03:30 Минск: ~ / {_plan['est_off_byn']:.2f} BYN)"; st.info(f"📦 **Автономный конвейер крупного PDF ({_plan['total_pages']} стр. -> {_tot_v} томов, OCR: {_plan.get('ocr_pct',0)}%):** готово: **{len(_done_set)}/{_tot_v}** | В базе: **{_plan['saved_cards']} карт.** | Время: **~{_plan.get('est_total_min',0)} мин** | Полная смета: **~ ({_plan['est_total_byn']:.2f} BYN)** — {_t_tag}")
+                            _t_tag = "🟢 Льготное окно DeepSeek (19:30-03:30 Минск)" if _plan.get("is_offpeak") else f"☀️ Дневной тариф (в льготное окно 19:30-03:30 Минск: ~${_plan.get('est_off_usd', _plan['est_off_byn']/3.25):.2f} / {_plan['est_off_byn']:.2f} BYN)"
+                            st.info(f"📦 **Автономный конвейер крупного PDF ({_plan['total_pages']} стр. -> {_tot_v} томов, OCR: {_plan.get('ocr_pct',0)}%):** готово: **{len(_done_set)}/{_tot_v}** | В базе: **{_plan['saved_cards']} карт.** | Время: **~{_plan.get('est_total_min',0)} мин** | Полная смета: **~${_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.2f} ({_plan['est_total_byn']:.2f} BYN)** — {_t_tag}")
                         _v_src = st.text_input("📚 Название источника для всех томов", value=_plan["inherited_source"] or rag_src_man.strip() or _plan["file_name"], disabled=_is_busy, key="vol_src_inp")
                         _vc1, _vc2 = st.columns(2)
                         _v_br = _vc1.checkbox("🏷️ Сохранять торговые марки (brand_names)", value=True, disabled=_is_busy, key="vol_br_chk")
@@ -1178,11 +1179,11 @@ def render_superadmin_cabinet() -> None:
                             st.session_state["vol_pipe_running"] = False
                             st.session_state["vol_pipe_targets"] = _rem_v
                             _qdir = Path("backups/_job_queue"); _qdir.mkdir(parents=True, exist_ok=True)
-                            _qpath = _qdir / (_plan["file_hash"] + ".pdf"); _qpath.write_bytes(raw_bytes)
+                            _qpath = _qdir / (_plan["file_hash"] + ".pdf"); _qpath.write_bytes(file_items[0][1])
                             from kb_engine.kb_storage import ensure_jobs_schema
                             _jcx = ensure_jobs_schema()
                             _jid = "JOB_" + _plan["file_hash"] + "_" + datetime.now().strftime('%H%M%S')
-                            _jcx.execute("INSERT OR REPLACE INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, save_brands, ai_audit, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (_jid, str(_qpath), doc_label, _plan["file_hash"], _v_src.strip() or doc_label, json.dumps(_rem_v), int(save_brands_opt), int(ai_audit_opt), "queued", len(_done_set), _tot_v, "Поставлено в очередь...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
+                            _jcx.execute("INSERT OR REPLACE INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, save_brands, ai_audit, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (_jid, str(_qpath), doc_label, _plan["file_hash"], _v_src.strip() or doc_label, json.dumps(_rem_v), int(_v_br), int(_v_aud), "queued", len(_done_set), _tot_v, "Поставлено в очередь...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
                             _jcx.commit(); _ensure_bg_worker_started()
                             st.session_state["vol_pipe_stop"] = False; st.session_state["vol_run_log"] = []
                             st.rerun()
