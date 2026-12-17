@@ -1,22 +1,7 @@
 {
-  "operation": "quality_gate_full",
-  "mode": "apply",
-  "total_cards": 2909,
-  "total_metrics": 4133,
-  "statuses": {
-    "unverified": 1916,
-    "conflict": 179,
-    "partially_confirmed": 455,
-    "confirmed": 359
-  },
-  "tiers": {
-    "unverified": 457,
-    "tier_3": 1432,
-    "tier_4": 549,
-    "tier_2": 471
-  },
-  "elapsed_sec": 0.512,
-  "cards_since": 38,
-  "sources_since": 2,
-  "pages_since": 36
+  "last_dedup_at": "17.12.2026 19:14",
+  "last_dedup_mode": "авто",
+  "cards_since": 0,
+  "sources_since": 0,
+  "pages_since": 0
 }

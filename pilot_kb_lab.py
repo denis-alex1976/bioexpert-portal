@@ -1081,33 +1081,44 @@ def get_volume_coverage_report(f_hash: str, total_pages: int, vol_size: int = 20
         is_tail_idx = (idx == len(vols) and (pe - ps) < 12 and c == 0); out.append({"vol": idx, "p_start": ps, "p_end": pe, "cards": c, "metrics": m, "low": (c < 5 and not is_tail_idx)})
     return out
 
-def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20) -> Dict[str, Any]:
+def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20, ai_audit: bool = True) -> Dict[str, Any]:
     import fitz
     f_hash = hashlib.sha256(file_bytes).hexdigest()[:16]
     doc = fitz.open(stream=file_bytes, filetype="pdf")
     tot = len(doc)
     step = max(1, tot // 15)
-    sample_idx = list(range(0, tot, step))[:15]
-    ocr_hits = sum(1 for i in sample_idx if _is_corrupted_pdf_text(doc[i].get_text("text")))
-    ocr_ratio = ocr_hits / max(1, len(sample_idx))
-    is_scan = ocr_ratio >= 0.25
+    s_idx = list(range(0, tot, step))[:15]
+    ocr_hits = 0; chars_sum = 0; tbl_hits = 0
+    for i in s_idx:
+        tx = doc[i].get_text("text") or str()
+        chars_sum += len(tx.strip())
+        if _is_corrupted_pdf_text(tx): ocr_hits += 1
+        if len(re.findall(r"\d+[.,]\d+", tx)) >= 8: tbl_hits += 1
+    n_s = max(1, len(s_idx))
+    ocr_ratio = ocr_hits / n_s
+    tbl_ratio = tbl_hits / n_s
+    dens_k = max(0.65, min(1.45, (chars_sum / n_s) / 2200.0))
     vols = [(s + 1, min(tot, s + vol_size)) for s in range(0, tot, vol_size)]
     ck = load_doc_checkpoints().get(f_hash, {})
     done_v = ck.get("done_vols", [])
-    rem_v = max(0, len(vols) - len(done_v))
-    min_per_vol = 1.25 if is_scan else 0.55
-    usd_per_vol_day = 0.38 if is_scan else 0.24
+    done_set = set(done_v)
+    rem_pages = sum((pe - ps + 1) for idx_v, (ps, pe) in enumerate(vols, 1) if idx_v not in done_set)
+    sec_pg = (1.65 * ocr_ratio) + (1.35 * dens_k) + (2.05 * (1.0 + 0.55 * tbl_ratio)) + (0.85 if ai_audit else 0.0)
+    try:
+        from kb_engine.kb_storage import get_kb_conn
+        _hrow = get_kb_conn().execute("SELECT SUM(elapsed_sec), SUM(pages) FROM ingest_runs WHERE pages > 0 AND elapsed_sec > 0").fetchone()
+        if _hrow and _hrow[0] and _hrow[1] >= 40: sec_pg = 0.5 * sec_pg + 0.5 * (float(_hrow[0]) / float(_hrow[1]))
+    except Exception: pass
+    usd_pg_day = (0.0085 * dens_k) + (0.0075 * (1.0 + 0.5 * tbl_ratio)) + (0.0035 if ai_audit else 0.0)
     h_minsk = (datetime.utcnow().hour + 3) % 24
     m_minsk = datetime.utcnow().minute
     is_offpeak = (h_minsk > 19 or (h_minsk == 19 and m_minsk >= 30)) or (h_minsk < 3 or (h_minsk == 3 and m_minsk <= 30))
-    usd_per_vol_off = round(usd_per_vol_day * 0.42, 4)
-    cur_rate = usd_per_vol_off if is_offpeak else usd_per_vol_day
-    est_usd = round(rem_v * cur_rate, 3)
-    est_off_usd = round(rem_v * usd_per_vol_off, 3)
-    est_min = round(rem_v * min_per_vol, 1)
-    return {"file_hash": f_hash, "file_name": file_name, "total_pages": tot, "volumes": vols, "done_vols": done_v, "saved_cards": len(load_pilot_kb()), "is_scan": is_scan, "ocr_pct": round(ocr_ratio*100), "est_total_usd": est_usd, "est_total_byn": round(est_usd*3.25, 2), "est_off_usd": est_off_usd, "est_off_byn": round(est_off_usd*3.25, 2), "is_offpeak": is_offpeak, "est_total_min": est_min, "inherited_source": ck.get("inherited_source") or re.sub(r"\s+", " ", (doc[0].get_text("text")[:140] if tot > 0 else file_name)).strip() or file_name}
-
-from kb_engine.fast_ocr import parallel_ocr_page_images, is_decorative_or_non_text_image
+    usd_pg_off = usd_pg_day * 0.42
+    est_usd = round(rem_pages * (usd_pg_off if is_offpeak else usd_pg_day), 3)
+    est_off_usd = round(rem_pages * usd_pg_off, 3)
+    est_min = round((rem_pages * sec_pg) / 60.0, 1)
+    auto_src = re.sub(r"\s+", " ", (doc[0].get_text("text")[:140] if tot > 0 else file_name)).strip() or file_name
+    return {"file_hash": f_hash, "file_name": file_name, "total_pages": tot, "volumes": vols, "done_vols": done_v, "saved_cards": len(load_pilot_kb()), "is_scan": ocr_ratio >= 0.25, "ocr_pct": round(ocr_ratio*100), "est_total_usd": est_usd, "est_total_byn": round(est_usd*3.25, 2), "est_off_usd": est_off_usd, "est_off_byn": round(est_off_usd*3.25, 2), "is_offpeak": is_offpeak, "est_total_min": est_min, "inherited_source": ck.get("inherited_source") or auto_src}
 
 def process_pdf_volume_with_audit(
     file_bytes: bytes, file_name: str, vol_idx: int, p_start: int, p_end: int,

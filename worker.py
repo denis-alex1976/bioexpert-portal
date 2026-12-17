@@ -78,6 +78,7 @@ def run_worker_once() -> bool:
                     (vi, tot_v, f"Том {vi}/{tot_v} [{k}/{len(targets)}] | Шаг {sn}/{stot}: {smsg}", time.time(), datetime.now().isoformat(), jid),
                 )
                 cx.commit()
+            _tv0 = time.time()
             vr = process_pdf_volume_with_audit(
                 fb, row["file_name"], vi, ps, pe, ds_key, "auto", 4,
                 row["source_name"], bool(row["save_brands"]), bool(row["ai_audit"]), step_cb=_cb
@@ -88,7 +89,7 @@ def run_worker_once() -> bool:
             tot_saved += sv
             tot_usd += us
             ic = "🟢" if rc >= 85 else ("🟡" if rc >= 60 else "🔴")
-            logs.append(f"{ic} **Том {vi}/{tot_v} (стр. {ps}-{pe}):** +{sv} карт., полнота {rc}%, расход {us:.4f} USD ({us*3.25:.3f} BYN)")
+            logs.append(f"{ic} **Том {vi}/{tot_v} (стр. {ps}-{pe}):** +{sv} карт., полнота {rc}%, время {round(time.time()-_tv0, 1)}с, расход {us:.4f} USD ({us*3.25:.3f} BYN)")
             cx.execute(
                 "UPDATE jobs SET log_json=?, heartbeat_at=?, updated_at=? WHERE job_id=?",
                 (json.dumps(logs, ensure_ascii=False), time.time(), datetime.now().isoformat(), jid),
