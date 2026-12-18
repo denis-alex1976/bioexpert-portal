@@ -207,41 +207,51 @@ def _render_instructions_registry_ui():
                 _c1.warning(f"⏸️ **Пакет инструкций на паузе ({_icv}/{_itv}):** можно продолжить после перерыва")
                 if _c2.button("▶️ Продолжить", type="primary", key="ires_" + _ij["job_id"]):
                     _icx.execute("UPDATE jobs SET status=?, heartbeat_at=? WHERE job_id=?", ("queued", time.time(), _ij["job_id"])); _icx.commit()
-                    subprocess.Popen([sys.executable, "-m", "kb_engine.inst_worker"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000); st.rerun()
+                    subprocess.Popen([sys.executable, "-m", "kb_engine.inst_worker"], cwd=os.path.dirname(os.path.abspath(__file__)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000); st.rerun()
             st.progress(min(1.0, _icv / _itv))
             if _ij["log_json"]: st.markdown(chr(10).join(json.loads(_ij["log_json"])))
+            if _ist in ("running", "queued"):
+                _el_m = round((datetime.now() - datetime.fromisoformat(_ij["started_at"])).total_seconds() / 60.0, 2)
+                st.caption(f"⏱️ Прошло: {_el_m:.2f} мин | Автообновление шагов каждые 2.5 сек...")
+                time.sleep(2.5); st.rerun()
         _s1, _s2 = st.columns([2, 2])
         _icat = _s1.selectbox("Категория группы", ["auto", "vaccine", "vet_drug", "feed_additive"], format_func=lambda x: {"auto": "🤖 Автоопределение (смешанная пачка)", "vaccine": "💉 Вакцина", "vet_drug": "💊 Ветпрепарат", "feed_additive": "🌾 Кормовая добавка"}[x], key="inst_cat_sel")
         _it2 = _s2.checkbox("🧬 Глубокая аналитика возбудителя/ДВ (Tier 2)", value=True, key="inst_t2_chk")
         _busy = bool(_ij and _ij["status"] in ("running", "queued"))
         _iups = None if _busy else st.file_uploader("Загрузить одну или пачку инструкций (PDF, DOCX, TXT, JPG/PNG):", type=["pdf", "docx", "txt", "jpg", "png"], accept_multiple_files=True, key="inst_file_up")
         if _iups:
-            import os, sys
-            _rdir = os.path.dirname(os.path.abspath(__file__))
-            if _rdir not in sys.path: sys.path.insert(0, _rdir)
-            import os, importlib.util
-            _sp_ip = importlib.util.spec_from_file_location("instruction_parser", os.path.join(os.path.dirname(os.path.abspath(__file__)), "kb_engine", "instruction_parser.py"))
-            _mod_ip = importlib.util.module_from_spec(_sp_ip); _sp_ip.loader.exec_module(_mod_ip)
-            probe_instruction_xray = _mod_ip.probe_instruction_xray
+            _sp_i = importlib.util.spec_from_file_location("instruction_parser", os.path.join(os.path.dirname(os.path.abspath(__file__)), "kb_engine", "instruction_parser.py"))
+            _md_i = importlib.util.module_from_spec(_sp_i); _sp_i.loader.exec_module(_md_i)
             _xt = []; _nq = []; _tm = 0.0; _tud = 0.0; _tuo = 0.0
-            for _uf in _iups:
+            _xpb = st.progress(0.0, text=f"?? ??????????????? ??????? ????? (0/{len(_iups)})...")
+            for _xi, _uf in enumerate(_iups, 1):
+                _xpb.progress(_xi / len(_iups), text=f"?? ??????? ????? [{_xi}/{len(_iups)}]: ?????? {_uf.name}...")
                 _fb = _uf.getvalue(); _pgs = extract_pages_from_uploaded_doc(_uf)
-                _rt = chr(10).join([p.get("text", str()) for p in _pgs])
+                _rt = chr(10).join([p.get("text", "") for p in _pgs])
+                _gname = _md_i.guess_trade_name_from_text(_rt, _uf.name)
                 _ch = hashlib.sha256(_rt[:12000].encode("utf-8")).hexdigest()[:20]
-                _ex = _icx.execute("SELECT inst_id FROM product_instructions WHERE content_hash=?", (_ch,)).fetchone()
-                if _ex: _xt.append({"Файл": _uf.name, "Статус": f"✅ В базе ({_ex[0]})", "Стр.": len(_pgs), "OCR %": 0, "Мин": 0.0, "Днём USD/BYN": "0 / 0", "Льгота USD/BYN": "0 / 0"})
+                _ex = _icx.execute("SELECT inst_id, trade_name FROM product_instructions WHERE content_hash=?", (_ch,)).fetchone()
+                if _ex:
+                    _xt.append({"????": _uf.name, "???????????? ????????": _ex[1], "??????": f"? ? ???? ({_ex[0]})", "???.": len(_pgs), "OCR %": 0, "???": 0.0, "???? USD/BYN": "0 / 0", "?????? USD/BYN": "0 / 0"})
                 else:
-                    _xr = probe_instruction_xray(_fb, _uf.name, use_tier2=_it2); _mn = round(_xr["est_sec"] / 60.0, 2)
+                    _xr = _md_i.probe_instruction_xray(_fb, _uf.name, use_tier2=_it2); _mn = round(_xr["est_sec"] / 60.0, 2)
                     _tm += _mn; _tud += _xr["usd_day"]; _tuo += _xr["usd_off"]; _nq.append((_uf.name, _fb))
-                    _xt.append({"Файл": _uf.name, "Статус": "🆕 Новый", "Стр.": _xr["pages"], "OCR %": _xr["ocr_pct"], "Мин": _mn, "Днём USD/BYN": f"{_xr['usd_day']:.4f} / {_xr['byn_day']:.3f}", "Льгота USD/BYN": f"{_xr['usd_off']:.4f} / {_xr['byn_off']:.3f}"})
+                    _xt.append({"????": _uf.name, "???????????? ????????": _gname, "??????": "?? ?????", "???.": _xr["pages"], "OCR %": _xr["ocr_pct"], "???": _mn, "???? USD/BYN": f"{_xr['usd_day']:.4f} / {_xr['byn_day']:.3f}", "?????? USD/BYN": f"{_xr['usd_off']:.4f} / {_xr['byn_off']:.3f}"})
+            _xpb.empty()
             st.dataframe(_xt, use_container_width=True)
-            st.info(f"📊 Итого новых ({len(_nq)} из {len(_iups)}): ⏱️ ~{round(_tm, 1)} мин | 💰 Днём: ~{_tud:.3f} USD (~{_tud*3.25:.2f} BYN) | 🌙 Льгота (19:30–03:30 Минск): ~{_tuo:.3f} USD (~{_tuo*3.25:.2f} BYN).")
-            if _nq and st.button(f"🚀 Запустить в фоне ({len(_nq)} шт.)", type="primary", key="btn_inst_bg"):
+            st.info(f"?? ????? ????? ({len(_nq)} ?? {len(_iups)}): ?? ~{round(_tm, 1)} ??? | ?? ????: ~{_tud:.3f} USD (~{_tud*3.25:.2f} BYN) | ?? ?????? (19:30?03:30 ?????): ~{_tuo:.3f} USD (~{_tuo*3.25:.2f} BYN).")
+            if _nq and st.button(f"?? ????????? ? ???? ({len(_nq)} ??.)", type="primary", key="btn_inst_bg"):
                 _bid = "INST_BATCH_" + datetime.now().strftime("%y%m%d_%H%M%S")
                 _bd = Path("backups/_inst_queue") / _bid; _bd.mkdir(parents=True, exist_ok=True); _fl = []
-                for _fn, _fb in _nq: _fp = _bd / _fn; _fp.write_bytes(_fb); _fl.append({"name": _fn, "path": str(_fp)})
-                _icx.execute("INSERT INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (_bid, str(_bd), f"Пакет инструкций ({len(_fl)} шт.)", _bid, _icat, json.dumps({"files": _fl, "category": _icat, "tier2": _it2}, ensure_ascii=False), "queued", 0, len(_fl), "В очереди...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
-                _icx.commit(); subprocess.Popen([sys.executable, "-m", "kb_engine.inst_worker"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000); st.rerun()
+                for _fn, _fb in _nq:
+                    _fp = _bd / _fn; _fp.write_bytes(_fb); _fl.append({"name": _fn, "path": str(_fp)})
+                _icx.execute("INSERT INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (_bid, str(_bd), f"????? ?????????? ({len(_fl)} ??.)", _bid, _icat, json.dumps({"files": _fl, "category": _icat, "tier2": _it2}, ensure_ascii=False), "queued", 0, len(_fl), "? ???????...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
+                _icx.commit(); subprocess.Popen([sys.executable, "-m", "kb_engine.inst_worker"], cwd=os.path.dirname(os.path.abspath(__file__)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000); st.rerun()
+        _sq = st.text_input("?? ????????? ????? ?? ??????? ?????????? (FTS5 + 384-dim: ????????, ??/?????, ????, ????????, ?????????):", key="inst_hyb_q")
+        if _sq:
+            _sp_s = importlib.util.spec_from_file_location("instruction_parser", os.path.join(os.path.dirname(os.path.abspath(__file__)), "kb_engine", "instruction_parser.py"))
+            _md_s = importlib.util.module_from_spec(_sp_s); _sp_s.loader.exec_module(_md_s)
+            st.dataframe(_md_s.search_instructions_hybrid(_sq), use_container_width=True)
         _ri = _icx.execute("SELECT inst_id, category, trade_name, species_shard, vaccine_type, antigens_or_inn, approval_date, valid_until FROM product_instructions ORDER BY created_at DESC LIMIT 30").fetchall()
         if _ri:
             st.dataframe([dict(r) for r in _ri], use_container_width=True)
@@ -1528,11 +1538,13 @@ def render_instructions_registry_page():
     _bal_txt = "Не проверен"; _key_st = "🔴 Не задан" if not _ak else "🟢 Активен"
     if _ak:
         try:
-            _rq = urllib.request.Request("https://api." + "https://deepseek.com", headers={"Authorization": f"Bearer {_ak}", "User-Agent": "Mozilla/5.0"})
+            _rq = urllib.request.Request("https://api.deepseek.com/user/balance", headers={"Authorization": f"Bearer {_ak}", "User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(_rq, timeout=8) as _rs: _bd = json.loads(_rs.read().decode("utf-8"))
-            _bi = (_bd.get("balance_infos") or [{}])[0]
-            _bu = float(_bi.get("total_balance") or 0.0)
-            _bal_txt = f"{_bu:.2f} USD (~{_bu*3.25:.2f} BYN)"
+            _bis = _bd.get("balance_infos") or []
+            _cny = sum(float(x.get("total_balance") or 0) for x in _bis if x.get("currency") == "CNY")
+            _usd = sum(float(x.get("total_balance") or 0) for x in _bis if x.get("currency") == "USD")
+            _bu = round(_usd + (_cny / 7.25), 2)
+            _bal_txt = f"{_bu:.2f} USD / {_cny:.2f} CNY (~{_bu*3.25:.2f} BYN)"
             _key_st = "🟢 Активен" if _bd.get("is_available", True) else "🟡 Баланс 0"
         except Exception: _key_st = "🟡 Ошибка связи"
     _ir = _kcx.execute("SELECT COUNT(*), COALESCE(SUM(cost_usd),0), COALESCE(SUM(cost_byn),0) FROM ingest_runs WHERE source_name LIKE ?", ("[Инструкция]%",)).fetchone()
