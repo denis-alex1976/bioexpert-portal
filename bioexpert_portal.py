@@ -486,12 +486,16 @@ if has_access("mod_amr"):
     nav_items.append("💊 Антибиотики (EUCAST)")
 if has_access("mod_biochem"):
     nav_items.append("🩸 Биохимия крови КРС")
+if has_access("mod_vac_audit") or CURRENT_USER.get("role") == "superadmin":
+    nav_items.append("💉 Аудит схем вакцинаций")
 if has_access("mod_ration_builder"):
     nav_items.append("🐄 Рационы и аудит КРС")
 if has_access("mod_pbpk"):
     nav_items.append("🧬 PBPK и сроки ожидания")
 if has_access("mod_b2c_assistant") or CURRENT_USER.get("role") == "superadmin":
     nav_items.append("🤖 ИИ-Ассистент «Биоэксперт»")
+if has_access("mod_inst_registry") or CURRENT_USER.get("role") == "superadmin":
+    nav_items.append("💊 Реестр инструкций")
 if CURRENT_USER.get("role") == "superadmin":
     nav_items.append("⚙️ Кабинет Суперадмина")
 
@@ -2666,6 +2670,19 @@ elif "PBPK" in active_section:
 elif "ИИ-Ассистент" in active_section:
     from b2c_assistant_module import render_b2c_assistant_module
     render_b2c_assistant_module(CURRENT_USER)
+elif "Аудит схем вакцинаций" in active_section:
+    import os, sys
+    _root_d = os.path.dirname(os.path.abspath(__file__))
+    if _root_d not in sys.path: sys.path.insert(0, _root_d)
+    import os, importlib.util
+    _sp = importlib.util.spec_from_file_location("vaccination_audit_module", os.path.join(os.path.dirname(os.path.abspath(__file__)), "vaccination_audit_module.py"))
+    _mod = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(_mod)
+    render_vaccination_audit_module = _mod.render_vaccination_audit_module
+    render_vaccination_audit_module()
+elif "Реестр инструкций" in active_section:
+    import importlib, auth_rbac as _ar_i
+    importlib.reload(_ar_i)
+    _ar_i.render_instructions_registry_page()
 elif "Суперадмина" in active_section:
     import importlib, auth_rbac as _ar_mod
     importlib.reload(_ar_mod)

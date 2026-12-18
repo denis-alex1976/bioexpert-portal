@@ -20,6 +20,8 @@
       "mod_feed_budget",
       "mod_amr",
       "mod_biochem",
+      "mod_vac_audit",
+      "mod_inst_registry",
       "mod_ration_builder",
       "ui_show_sidebar_logo",
       "ui_show_watermark",
@@ -89,8 +91,8 @@
       "cf_func_zcm_bridge"
     ],
     "stealth_blocked": false,
-    "active_session_token": "1c7bd72f967b9923091f2824",
-    "active_session_ping": "2026-12-17T20:54:34"
+    "active_session_token": "06ebcf9327690bf6d7f1844c",
+    "active_session_ping": "2026-12-18T16:54:06"
   },
   "Sarafanova_test": {
     "role": "user",

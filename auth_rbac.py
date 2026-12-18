@@ -54,6 +54,8 @@ FEATURE_CATALOG: Dict[str, Dict[str, str]] = {
     "mod_feed_budget": {"cat": "1. Модули платформы", "label": "Модуль «Биоэксперт: Кормовой бюджет и экономика стада»"},
     "mod_amr": {"cat": "1. Модули платформы", "label": "Модуль «Биоэксперт: Подбор антибиотиков и резистентность (EUCAST)»"},
     "mod_biochem": {"cat": "1. Модули платформы", "label": "Модуль «Биоэксперт: Биохимия крови и диагностика кормления»"},
+    "mod_vac_audit": {"label": "💉 Модуль «Биоэксперт: Аудит и оптимизация схем вакцинаций КРС»", "cat": "1. Модули платформы"},
+    "mod_inst_registry": {"label": "💊 Модуль «Биоэксперт: Реестр официальных инструкций»", "cat": "1. Модули платформы"},
     "mod_ration_builder": {"cat": "1. Модули платформы", "label": "Модуль «Биоэксперт: Составление, аудит и оптимизация рационов КРС»"},
 
     # 2. Оформление и брендирование
@@ -184,6 +186,68 @@ DEFAULT_ROLE_FEATURES = {
     "user": ROLE_PRESETS["optimum"]["keys"],
 }
 
+
+def _render_instructions_registry_ui():
+    with st.expander("💊 Реестр официальных инструкций (Вакцины / Ветпрепараты / Кормовые добавки)", expanded=False):
+        import hashlib, subprocess, sys
+        from kb_engine.kb_storage import ensure_jobs_schema
+        _icx = ensure_jobs_schema()
+        _cv = _icx.execute("SELECT COUNT(*) FROM product_instructions WHERE category=? AND species_shard=?", ("vaccine", "cattle")).fetchone()[0]
+        _ca = _icx.execute("SELECT COUNT(*) FROM product_instructions").fetchone()[0]
+        st.progress(min(1.0, _cv / 20.0), text=f"Готовность базового ядра вакцин КРС (гейт Этапа 2): **{_cv} / 20** (всего в реестре: {_ca})")
+        _ij = _icx.execute("SELECT * FROM jobs WHERE job_id LIKE ? AND status IN (?,?,?) ORDER BY started_at DESC LIMIT 1", ("INST_BATCH_%", "running", "queued", "paused")).fetchone()
+        if _ij:
+            _ist = _ij["status"]; _icv = int(_ij["cur_vol"] or 0); _itv = max(1, int(_ij["tot_vols"] or 1))
+            _c1, _c2 = st.columns([4, 1])
+            if _ist in ("running", "queued"):
+                _c1.info(f"⚙️ **Фоновый воркер инструкций:** {_ij['step_text']}")
+                if _c2.button("⏹️ Остановить", key="istop_" + _ij["job_id"]):
+                    _icx.execute("UPDATE jobs SET status=? WHERE job_id=?", ("paused", _ij["job_id"])); _icx.commit(); st.rerun()
+            else:
+                _c1.warning(f"⏸️ **Пакет инструкций на паузе ({_icv}/{_itv}):** можно продолжить после перерыва")
+                if _c2.button("▶️ Продолжить", type="primary", key="ires_" + _ij["job_id"]):
+                    _icx.execute("UPDATE jobs SET status=?, heartbeat_at=? WHERE job_id=?", ("queued", time.time(), _ij["job_id"])); _icx.commit()
+                    subprocess.Popen([sys.executable, "-m", "kb_engine.inst_worker"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000); st.rerun()
+            st.progress(min(1.0, _icv / _itv))
+            if _ij["log_json"]: st.markdown(chr(10).join(json.loads(_ij["log_json"])))
+        _s1, _s2 = st.columns([2, 2])
+        _icat = _s1.selectbox("Категория группы", ["auto", "vaccine", "vet_drug", "feed_additive"], format_func=lambda x: {"auto": "🤖 Автоопределение (смешанная пачка)", "vaccine": "💉 Вакцина", "vet_drug": "💊 Ветпрепарат", "feed_additive": "🌾 Кормовая добавка"}[x], key="inst_cat_sel")
+        _it2 = _s2.checkbox("🧬 Глубокая аналитика возбудителя/ДВ (Tier 2)", value=True, key="inst_t2_chk")
+        _busy = bool(_ij and _ij["status"] in ("running", "queued"))
+        _iups = None if _busy else st.file_uploader("Загрузить одну или пачку инструкций (PDF, DOCX, TXT, JPG/PNG):", type=["pdf", "docx", "txt", "jpg", "png"], accept_multiple_files=True, key="inst_file_up")
+        if _iups:
+            import os, sys
+            _rdir = os.path.dirname(os.path.abspath(__file__))
+            if _rdir not in sys.path: sys.path.insert(0, _rdir)
+            import os, importlib.util
+            _sp_ip = importlib.util.spec_from_file_location("instruction_parser", os.path.join(os.path.dirname(os.path.abspath(__file__)), "kb_engine", "instruction_parser.py"))
+            _mod_ip = importlib.util.module_from_spec(_sp_ip); _sp_ip.loader.exec_module(_mod_ip)
+            probe_instruction_xray = _mod_ip.probe_instruction_xray
+            _xt = []; _nq = []; _tm = 0.0; _tud = 0.0; _tuo = 0.0
+            for _uf in _iups:
+                _fb = _uf.getvalue(); _pgs = extract_pages_from_uploaded_doc(_uf)
+                _rt = chr(10).join([p.get("text", str()) for p in _pgs])
+                _ch = hashlib.sha256(_rt[:12000].encode("utf-8")).hexdigest()[:20]
+                _ex = _icx.execute("SELECT inst_id FROM product_instructions WHERE content_hash=?", (_ch,)).fetchone()
+                if _ex: _xt.append({"Файл": _uf.name, "Статус": f"✅ В базе ({_ex[0]})", "Стр.": len(_pgs), "OCR %": 0, "Мин": 0.0, "Днём USD/BYN": "0 / 0", "Льгота USD/BYN": "0 / 0"})
+                else:
+                    _xr = probe_instruction_xray(_fb, _uf.name, use_tier2=_it2); _mn = round(_xr["est_sec"] / 60.0, 2)
+                    _tm += _mn; _tud += _xr["usd_day"]; _tuo += _xr["usd_off"]; _nq.append((_uf.name, _fb))
+                    _xt.append({"Файл": _uf.name, "Статус": "🆕 Новый", "Стр.": _xr["pages"], "OCR %": _xr["ocr_pct"], "Мин": _mn, "Днём USD/BYN": f"{_xr['usd_day']:.4f} / {_xr['byn_day']:.3f}", "Льгота USD/BYN": f"{_xr['usd_off']:.4f} / {_xr['byn_off']:.3f}"})
+            st.dataframe(_xt, use_container_width=True)
+            st.info(f"📊 Итого новых ({len(_nq)} из {len(_iups)}): ⏱️ ~{round(_tm, 1)} мин | 💰 Днём: ~{_tud:.3f} USD (~{_tud*3.25:.2f} BYN) | 🌙 Льгота (19:30–03:30 Минск): ~{_tuo:.3f} USD (~{_tuo*3.25:.2f} BYN).")
+            if _nq and st.button(f"🚀 Запустить в фоне ({len(_nq)} шт.)", type="primary", key="btn_inst_bg"):
+                _bid = "INST_BATCH_" + datetime.now().strftime("%y%m%d_%H%M%S")
+                _bd = Path("backups/_inst_queue") / _bid; _bd.mkdir(parents=True, exist_ok=True); _fl = []
+                for _fn, _fb in _nq: _fp = _bd / _fn; _fp.write_bytes(_fb); _fl.append({"name": _fn, "path": str(_fp)})
+                _icx.execute("INSERT INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (_bid, str(_bd), f"Пакет инструкций ({len(_fl)} шт.)", _bid, _icat, json.dumps({"files": _fl, "category": _icat, "tier2": _it2}, ensure_ascii=False), "queued", 0, len(_fl), "В очереди...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
+                _icx.commit(); subprocess.Popen([sys.executable, "-m", "kb_engine.inst_worker"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000); st.rerun()
+        _ri = _icx.execute("SELECT inst_id, category, trade_name, species_shard, vaccine_type, antigens_or_inn, approval_date, valid_until FROM product_instructions ORDER BY created_at DESC LIMIT 30").fetchall()
+        if _ri:
+            st.dataframe([dict(r) for r in _ri], use_container_width=True)
+            _sid = st.selectbox("🔍 Инспектор карточки (Tier 1 + Tier 2):", [r[0] + " — " + r[2] for r in _ri], key="inst_insp_sel").split(" — ")[0]
+            _det = _icx.execute("SELECT * FROM product_instructions WHERE inst_id=?", (_sid,)).fetchone()
+            if _det: st.json(dict(_det))
 
 def _render_global_active_jobs():
     from kb_engine.kb_storage import ensure_jobs_schema, sweep_stale_jobs
@@ -1192,6 +1256,7 @@ def render_superadmin_cabinet() -> None:
                         _is_busy = bool(st.session_state.get("vol_pipe_running", False)) or bool(_ejs().execute("SELECT 1 FROM jobs WHERE file_hash=? AND status IN (?,?)", (_plan["file_hash"], "queued", "running")).fetchone())
                         if 0 < len(_done_set) < _tot_v:
                             st.warning(f"⏸️ **Источник частично обработан:** готово **{len(_done_set)} из {_tot_v} томов**, в базе сохранено **{_plan['saved_cards']} карт.** Доступно продолжение с места прерывания (**Том {min(set(range(1, _tot_v+1)) - _done_set)}/{_tot_v}**).")
+                            st.caption(f"⏱️ Прогноз остатка: ~{_plan['est_total_min']:.1f} мин | 💰 Смета остатка (днём): ~{_plan['est_total_usd']:.2f} USD (~{_plan['est_total_byn']:.2f} BYN) | 🌙 Льготное окно (19:30–03:30 Минск): ~{_plan['est_off_usd']:.2f} USD (~{_plan['est_off_byn']:.2f} BYN).")
                         else:
                             _t_tag = "🟢 Льготное окно DeepSeek (19:30-03:30 Минск)" if _plan.get("is_offpeak") else f"☀️ Дневной тариф (в льготное окно 19:30-03:30 Минск: ~{_plan.get('est_off_usd', _plan['est_off_byn']/3.25):.2f} USD / {_plan['est_off_byn']:.2f} BYN)"
                             st.info(f"📦 **Автономный конвейер крупного PDF ({_plan['total_pages']} стр. -> {_tot_v} томов, OCR: {_plan.get('ocr_pct',0)}%):** готово: **{len(_done_set)}/{_tot_v}** | В базе: **{_plan['saved_cards']} карт.** | Время: **~{_plan.get('est_total_min',0)} мин** | Полная смета: **~{_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.2f} USD ({_plan['est_total_byn']:.2f} BYN)** — {_t_tag}")
@@ -1452,3 +1517,28 @@ def render_superadmin_cabinet() -> None:
         f_lvl = sq3.selectbox("Уровень:", ["Все", "Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный", "Технологический"], key="rag_f_lvl")
         for h in search_pilot_kb(q_str, f_sp, f_lvl)[:15]:
             st.markdown(f"- **`{h.get('mf_id', str())}`** ({h.get('species', 'Все виды')} | *{', '.join(h.get('bio_levels', []))}* | **{h.get('chain_role', 'Общее')}**): {format_text_with_abbr_tooltips(h.get('fact_summary', str()))} *(Источники: {', '.join(h.get('sources', []))})*", unsafe_allow_html=True)
+
+def render_instructions_registry_page():
+    st.markdown("## 💊 Реестр официальных инструкций (Вакцины / Ветпрепараты / Кормовые добавки)")
+    import urllib.request
+    from kb_engine.kb_storage import get_kb_conn
+    _kcx = get_kb_conn()
+    _ak = load_deepseek_api_key()
+    _kc1, _kc2, _kc3, _kc4 = st.columns([2, 2, 2, 1])
+    _bal_txt = "Не проверен"; _key_st = "🔴 Не задан" if not _ak else "🟢 Активен"
+    if _ak:
+        try:
+            _rq = urllib.request.Request("https://api." + "https://deepseek.com", headers={"Authorization": f"Bearer {_ak}", "User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(_rq, timeout=8) as _rs: _bd = json.loads(_rs.read().decode("utf-8"))
+            _bi = (_bd.get("balance_infos") or [{}])[0]
+            _bu = float(_bi.get("total_balance") or 0.0)
+            _bal_txt = f"{_bu:.2f} USD (~{_bu*3.25:.2f} BYN)"
+            _key_st = "🟢 Активен" if _bd.get("is_available", True) else "🟡 Баланс 0"
+        except Exception: _key_st = "🟡 Ошибка связи"
+    _ir = _kcx.execute("SELECT COUNT(*), COALESCE(SUM(cost_usd),0), COALESCE(SUM(cost_byn),0) FROM ingest_runs WHERE source_name LIKE ?", ("[Инструкция]%",)).fetchone()
+    _tot_ds = _kcx.execute("SELECT COALESCE(SUM(cost_usd),0), COALESCE(SUM(cost_byn),0) FROM ingest_runs").fetchone()
+    _kc1.metric("Ключ DeepSeek API", _key_st, _bal_txt)
+    _kc2.metric("Общий расход DeepSeek (Портал + Реестр)", f"{float(_tot_ds[0]):.4f} USD ({float(_tot_ds[1]):.2f} BYN)", f"В т.ч. Реестр: {float(_ir[1]):.4f} USD")
+    _kc3.metric("Обработано инструкций", f"{int(_ir[0])} шт.", f"В реестре: {int(_ir[0])}")
+    if _kc4.button("🔄 Обновить", key="btn_ref_ikpi"): st.rerun()
+    _render_instructions_registry_ui()
