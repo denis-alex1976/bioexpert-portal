@@ -184,8 +184,27 @@ DEFAULT_ROLE_FEATURES = {
     "user": ROLE_PRESETS["optimum"]["keys"],
 }
 
-@st.cache_resource
-@st.fragment(run_every="2s")
+
+def _render_global_active_jobs():
+    from kb_engine.kb_storage import ensure_jobs_schema, sweep_stale_jobs
+    cx = ensure_jobs_schema()
+    sweep_stale_jobs(60.0, cx)
+    rows = cx.execute("SELECT * FROM jobs WHERE status IN (?,?) ORDER BY started_at DESC", ("running", "queued")).fetchall()
+    if not rows: return
+    for r in rows:
+        cv, tv = int(r["cur_vol"] or 0), max(1, int(r["tot_vols"] or 1))
+        c1, c2 = st.columns([4, 1])
+        c1.info("⚙️ **Активный фоновый процесс:** " + str(r["file_name"]) + " — " + str(r["step_text"] or "в очереди"))
+        if c2.button("⏹️ Остановить", key="gstop_" + str(r["job_id"])):
+            cx.execute("UPDATE jobs SET status=? WHERE job_id=?", ("paused", r["job_id"]))
+            cx.commit(); st.rerun()
+        st.progress(min(1.0, cv / tv))
+        if r["log_json"]:
+            lgs = json.loads(r["log_json"])
+            if lgs:
+                with st.expander(f"📋 Журнал всех завершённых томов ({len(lgs)} шт.)", expanded=True):
+                    st.markdown("\n\n".join(lgs))
+
 def _render_bg_job_monitor(f_hash: str):
     from kb_engine.kb_storage import ensure_jobs_schema, sweep_stale_jobs
     cx = ensure_jobs_schema()
@@ -206,6 +225,7 @@ def _render_bg_job_monitor(f_hash: str):
         lgs = json.loads(row["log_json"])
         if lgs: st.info("📋 **Журнал фонового воркера:**\n\n" + "\n\n".join(lgs))
 
+@st.cache_resource
 def _ensure_bg_worker_started():
     import sys, subprocess
     from kb_engine.kb_storage import sweep_stale_jobs
@@ -463,7 +483,9 @@ def render_superadmin_cabinet() -> None:
                 new_role_edit, is_blocked, is_stealth_blocked = "superadmin", False, False
 
             with st.expander("🖼️ Индивидуальный логотип и фоновый рисунок для этого пользователя"):
-                up_sb = st.file_uploader("Загрузить логотип для левой панели (PNG/JPG)", key=f"up_sb_{target_uname}")
+                from kb_engine.kb_storage import ensure_jobs_schema as _ejs_u
+                _has_active_job = bool(_ejs_u().execute("SELECT 1 FROM jobs WHERE status IN (?,?)", ("running", "queued")).fetchone())
+                up_sb = None if _has_active_job else st.file_uploader("Загрузить логотип для левой панели (PNG/JPG)", key=f"up_sb_{target_uname}")
                 if up_sb is not None:
                     dest_sb = BRANDING_DIR / f"{target_uname}_sidebar_{up_sb.name}"
                     dest_sb.write_bytes(up_sb.read())
@@ -1139,7 +1161,10 @@ def render_superadmin_cabinet() -> None:
             _snap = get_kb_storage_snapshot()
             st.caption("🗄️ Текущий вес файлов ядра: " + " | ".join(f"{k}: {v['kb']} КБ" for k, v in _snap.items()))
 
-        up_files = st.file_uploader("Загрузить научный источник или пачку сканов (PDF, DOCX, XLSX/CSV, HTML, TXT, фото/сканы JPG/PNG/TIFF/GIF):", accept_multiple_files=True, key="rag_up_file")
+        _render_global_active_jobs()
+        from kb_engine.kb_storage import ensure_jobs_schema as _ejs_u
+        _has_active_job = bool(_ejs_u().execute("SELECT 1 FROM jobs WHERE status IN (?,?)", ("running", "queued")).fetchone())
+        up_files = None if _has_active_job else st.file_uploader("Загрузить научный источник или пачку сканов (PDF, DOCX, XLSX/CSV, HTML, TXT, фото/сканы JPG/PNG/TIFF/GIF):", accept_multiple_files=True, key="rag_up_file")
         if up_files:
             up_files = sorted(up_files, key=lambda f: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", f.name)])
             up_rag_doc = up_files[0]
@@ -1163,7 +1188,8 @@ def render_superadmin_cabinet() -> None:
                     if _plan["total_pages"] > 25:
                         _tot_v = len(_plan["volumes"])
                         _done_set = set(_plan["done_vols"])
-                        _is_busy = bool(st.session_state.get("vol_pipe_running", False))
+                        from kb_engine.kb_storage import ensure_jobs_schema as _ejs
+                        _is_busy = bool(st.session_state.get("vol_pipe_running", False)) or bool(_ejs().execute("SELECT 1 FROM jobs WHERE file_hash=? AND status IN (?,?)", (_plan["file_hash"], "queued", "running")).fetchone())
                         if 0 < len(_done_set) < _tot_v:
                             st.warning(f"⏸️ **Источник частично обработан:** готово **{len(_done_set)} из {_tot_v} томов**, в базе сохранено **{_plan['saved_cards']} карт.** Доступно продолжение с места прерывания (**Том {min(set(range(1, _tot_v+1)) - _done_set)}/{_tot_v}**).")
                         else:

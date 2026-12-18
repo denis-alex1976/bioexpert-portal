@@ -2667,7 +2667,9 @@ elif "ИИ-Ассистент" in active_section:
     from b2c_assistant_module import render_b2c_assistant_module
     render_b2c_assistant_module(CURRENT_USER)
 elif "Суперадмина" in active_section:
-    render_superadmin_cabinet()
+    import importlib, auth_rbac as _ar_mod
+    importlib.reload(_ar_mod)
+    _ar_mod.render_superadmin_cabinet()
 elif "Антибиотики" in active_section:
     render_amr_module()
 elif "Биохимия" in active_section:
