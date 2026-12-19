@@ -688,10 +688,31 @@ def fetch_deepseek_account_balance(api_key: str) -> Optional[Dict[str, Any]]:
 def get_total_token_ledger_summary() -> Dict[str, Any]:
     """Возвращает статистику расхода токенов и денег: за сегодня, за 7 дней, за 30 дней и за всё время."""
     from datetime import timedelta
-    res = {"day_usd": 0.0, "week_usd": 0.0, "month_usd": 0.0, "all_usd": 0.0, "all_tokens": 0}
-    if not TOKEN_LEDGER_FILE.exists():
-        return res
+    res = {"day_usd": 0.0, "day_byn": 0.0, "week_usd": 0.0, "week_byn": 0.0, "month_usd": 0.0, "month_byn": 0.0, "all_usd": 0.0, "all_byn": 0.0, "all_tokens": 0}
     now_dt = datetime.now()
+    if not TOKEN_LEDGER_FILE.exists():
+        try:
+            from kb_engine.kb_storage import get_kb_conn
+            cx = get_kb_conn()
+            for ts_s, u_val, b_val in cx.execute("SELECT ts, cost_usd, cost_byn FROM ingest_runs").fetchall():
+                u = float(u_val or 0.0)
+                b = float(b_val or (u * USD_TO_BYN))
+                res["all_usd"] += u
+                res["all_byn"] += b
+                try:
+                    dt_r = datetime.fromisoformat(str(ts_s or "")[:19])
+                    age = now_dt - dt_r
+                    if dt_r.date() == now_dt.date():
+                        res["day_usd"] += u; res["day_byn"] += b
+                    if age <= timedelta(days=7):
+                        res["week_usd"] += u; res["week_byn"] += b
+                    if age <= timedelta(days=30):
+                        res["month_usd"] += u; res["month_byn"] += b
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        return res
     for ln in TOKEN_LEDGER_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
         if not ln.strip():
             continue
