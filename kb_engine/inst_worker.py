@@ -25,10 +25,14 @@ def run_inst_worker():
             rt = chr(10).join([p.get("text", str()) for p in pgs])
             ch = hashlib.sha256(rt[:12000].encode("utf-8")).hexdigest()[:20]
             ex = cx.execute("SELECT inst_id FROM product_instructions WHERE content_hash=?", (ch,)).fetchone()
-            if ex: logs.append(f"⏭️ **{fn}:** уже в базе ({ex[0]})")
+            if ex:
+                logs.append(f"⏭️ **{fn}:** уже в базе ({ex[0]})")
             else:
-                res = parse_and_enrich_instruction(rt, fn, cat, ak, use_reasoner_tier2=t2, progress_cb=_step)
-                logs.append(f"🟢 **{fn} -> {res['inst_id']} ({res['tier1'].get('trade_name')}):** время {res['elapsed_min']} мин, расход {res['usd']:.4f} USD ({res['usd']*3.25:.3f} BYN)")
+                try:
+                    res = parse_and_enrich_instruction(rt, fn, cat, ak, use_reasoner_tier2=t2, progress_cb=_step)
+                    logs.append(f"🟢 **{fn} -> {res['inst_id']} ({res['tier1'].get('trade_name')}):** время {res['elapsed_min']} мин, расход {res['usd']:.4f} USD ({res['usd']*3.25:.3f} BYN)")
+                except Exception as f_err:
+                    logs.append(f"⚠️ **{fn}:** пропущено из-за ошибки ({f_err})")
             cx.execute("UPDATE jobs SET cur_vol=?, log_json=?, updated_at=?, heartbeat_at=? WHERE job_id=?", (idx, json.dumps(logs, ensure_ascii=False), datetime.now().isoformat(), time.time(), jid)); cx.commit()
         cx.execute("UPDATE jobs SET status=?, step_text=?, updated_at=? WHERE job_id=?", ("done", "Пакет инструкций обработан", datetime.now().isoformat(), jid)); cx.commit()
     except Exception as ex_e:

@@ -7,6 +7,9 @@ KB_DB_PATH = Path('knowledge_core/kb.sqlite')
 KC_DIR = Path('knowledge_core')
 
 def get_kb_conn(db_path: Path = KB_DB_PATH) -> sqlite3.Connection:
+    if db_path == KB_DB_PATH and not db_path.exists():
+        from kb_engine.cloud_sync_pack import restore_cloud_snapshot_if_needed
+        restore_cloud_snapshot_if_needed(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     cx = sqlite3.connect(str(db_path), check_same_thread=False)
     cx.row_factory = sqlite3.Row

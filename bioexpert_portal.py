@@ -486,15 +486,15 @@ if has_access("mod_amr"):
     nav_items.append("💊 Антибиотики (EUCAST)")
 if has_access("mod_biochem"):
     nav_items.append("🩸 Биохимия крови КРС")
-if has_access("mod_vac_audit") or CURRENT_USER.get("role") == "superadmin":
+if has_access("mod_vac_audit"):
     nav_items.append("💉 Аудит схем вакцинаций")
 if has_access("mod_ration_builder"):
     nav_items.append("🐄 Рационы и аудит КРС")
 if has_access("mod_pbpk"):
     nav_items.append("🧬 PBPK и сроки ожидания")
-if has_access("mod_b2c_assistant") or CURRENT_USER.get("role") == "superadmin":
+if has_access("mod_b2c_assistant"):
     nav_items.append("🤖 ИИ-Ассистент «Биоэксперт»")
-if has_access("mod_inst_registry") or CURRENT_USER.get("role") == "superadmin":
+if has_access("mod_inst_registry"):
     nav_items.append("💊 Реестр инструкций")
 if CURRENT_USER.get("role") == "superadmin":
     nav_items.append("⚙️ Кабинет Суперадмина")

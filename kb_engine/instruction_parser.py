@@ -1,3 +1,4 @@
+import ast
 import re, time, json, hashlib, urllib.request
 from datetime import datetime
 from typing import Any, Dict, List
@@ -5,20 +6,91 @@ from kb_engine.kb_storage import get_kb_conn, detect_species_shard, upsert_card_
 from kb_engine.hybrid_search import hybrid_search_kb
 from kb_engine.quality_gate import evaluate_and_sanitize_card
 
+def _clean_ocr_inst_symbols(s: str) -> str:
+    t = str(s or "")
+    for a, b in [("ЖоПВР", "№ПВР"), ("М2ПВР", "№ПВР"), ("§Е", "gE"), ("§E", "gE"), ("см^", "см³"), ("км^", "км²"), ("1§ ТЦ", "lg ТЦ")]:
+        t = t.replace(a, b)
+    return t
+
+def _safe_age_days(v) -> int:
+    s = str(v or "").lower()
+    m = re.search(r"\d+", s)
+    if not m: return 0
+    val = int(m.group(0))
+    if any(w in s for w in ["нед", "week"]): return val * 7
+    if any(w in s for w in ["мес", "month"]): return val * 30
+    return val
+
+def _safe_int(v) -> int:
+    m = re.search(r"\d+", str(v or ""))
+    return int(m.group(0)) if m else 0
+
+def _safe_float(v) -> float:
+    m = re.search(r"\d+(?:[.,]\d+)?", str(v or "").replace(",", "."))
+    return float(m.group(0)) if m else 0.0
+
 def _is_minsk_offpeak() -> bool:
     hm = (datetime.utcnow().hour + 3) % 24; mm = datetime.utcnow().minute
     return (hm > 19 or (hm == 19 and mm >= 30)) or (hm < 3 or (hm == 3 and mm <= 30))
 
+def _safe_json_loads(s: str) -> dict:
+    raw = (s or "{}").strip()
+    if raw.startswith("```"):
+        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.I).strip()
+    fixed = re.sub(r'\\u(?![0-9a-fA-F]{4})', r'\\\\u', raw)
+    fixed = re.sub(r'\\(?!["\\/bfnrtu])', r'\\\\', fixed)
+    for _ in range(40):
+        try:
+            res = json.loads(fixed, strict=False)
+            return res if isinstance(res, dict) else {}
+        except json.JSONDecodeError as je:
+            if "Extra data" in je.msg and "{" in fixed:
+                res = json.JSONDecoder(strict=False).raw_decode(fixed[fixed.find("{"):])
+                return res if isinstance(res, dict) else {}
+            if "Invalid \\escape" in je.msg and 0 <= je.pos < len(fixed):
+                bs = fixed.rfind('\\', max(0, je.pos - 2), je.pos + 1)
+                if bs >= 0:
+                    fixed = fixed[:bs] + '\\\\' + fixed[bs + 1:]
+                    continue
+            if "Expecting ',' delimiter" in je.msg and je.pos > 0:
+                q_idx = fixed.rfind('"', 0, je.pos)
+                if q_idx > 0 and fixed[q_idx - 1] != '\\':
+                    fixed = fixed[:q_idx] + '\\"' + fixed[q_idx + 1:]
+                    continue
+            break
+    try:
+        py_lit = fixed.replace(": true", ": True").replace(": false", ": False").replace(": null", ": None")
+        res = ast.literal_eval(py_lit)
+        return res if isinstance(res, dict) else {}
+    except Exception:
+        try:
+            m = re.search(r"\{.*\}", fixed, flags=re.S)
+            return json.loads(m.group(0), strict=False) if m else {}
+        except Exception:
+            return {}
+
 def _call_ds(api_key: str, model: str, sys_p: str, usr_p: str) -> Dict[str, Any]:
-    pl = json.dumps({"model": model, "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}], "temperature": 0.0, "response_format": {"type": "json_object"}}).encode("utf-8")
-    req = urllib.request.Request("https://api.deepseek.com/chat/completions", data=pl, headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=110) as r: d = json.loads(r.read().decode("utf-8"))
+    u_chat = "https://" + ".".join(["api", "deepseek", "com"]) + "/chat/completions"
+    pl = json.dumps({"model": model, "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}], "response_format": {"type": "json_object"}, "temperature": 0.1}, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(u_chat, data=pl, headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
+    last_err = None
+    for _att in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=240) as resp:
+                raw_resp = resp.read().decode("utf-8")
+                break
+        except Exception as _net_e:
+            last_err = _net_e
+            time.sleep(3 * (_att + 1))
+    else:
+        raise last_err
+    d = json.loads(raw_resp)
     u = d.get("usage") or {}
-    pt, ct = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
-    k_off = 0.42 if _is_minsk_offpeak() else 1.0
-    rate = (0.00219 if "reasoner" in model else 0.00042) * k_off
-    cost = round(((pt * 0.25 + ct) / 1000.0) * rate, 5)
-    return {"data": json.loads(d["choices"][0]["message"]["content"]), "tokens": pt + ct, "usd": cost}
+    in_t = int(u.get("prompt_tokens") or 0)
+    out_t = int(u.get("completion_tokens") or 0)
+    mult = 0.5 if _is_minsk_offpeak() else 1.0
+    usd = round(((in_t / 1e6) * (0.55 if "reasoner" in model else 0.27) + (out_t / 1e6) * (2.19 if "reasoner" in model else 1.10)) * mult, 5)
+    return {"data": _safe_json_loads(d["choices"][0]["message"]["content"]), "tokens": in_t + out_t, "usd": usd}
 
 def probe_instruction_xray(file_bytes: bytes, file_name: str, use_tier2: bool = True) -> Dict[str, Any]:
     from pilot_kb_lab import extract_pages_from_uploaded_doc
@@ -33,7 +105,7 @@ def probe_instruction_xray(file_bytes: bytes, file_name: str, use_tier2: bool = 
 
 def parse_and_enrich_instruction(raw_text: str, file_name: str, category: str, api_key: str, use_reasoner_tier2: bool = True, progress_cb=None) -> Dict[str, Any]:
     t0 = time.time(); from kb_engine.text_sanitizer import sanitize_extracted_text
-    tc = sanitize_extracted_text(raw_text or str())[:18000]
+    tc = _clean_ocr_inst_symbols(sanitize_extracted_text(raw_text or str()))[:18000]
     ch = hashlib.sha256(tc[:12000].encode("utf-8")).hexdigest()[:20]
     sa = "Определи категорию документа (detected_category: строго одно из vaccine, vet_drug, feed_additive) и извлеки 100% фактов СТРОГО из официальной инструкции без домыслов. JSON ключи: detected_category, trade_name, species, target_groups, vaccine_type, antigens_or_inn, indications, route, dose, regimen, age_start_days, compatibility, complications, withdrawal_milk_days, withdrawal_meat_days, packaging, shelf_life, approval_date, valid_until, reg_number, full_text_segmented, category_specific."
     if progress_cb: progress_cb("Шаг 2/3: Извлечение 100% фактов инструкции (Tier 1)...")
@@ -54,7 +126,7 @@ def parse_and_enrich_instruction(raw_text: str, file_name: str, category: str, a
     cx = get_kb_conn()
     det_cat = str(t1.get("detected_category") or str()).strip()
     fin_cat = det_cat if (category == "auto" and det_cat in ("vaccine", "vet_drug", "feed_additive")) else ("vet_drug" if category == "auto" else category)
-    cx.execute("INSERT OR REPLACE INTO product_instructions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (iid, ch, fin_cat, tn, sh, str(t1.get("target_groups") or str()), str(t1.get("vaccine_type") or str()), ag, ind, str(t1.get("route") or str()), str(t1.get("dose") or str()), str(t1.get("regimen") or str()), int(t1.get("age_start_days") or 0), str(t1.get("compatibility") or str()), str(t1.get("complications") or str()), float(t1.get("withdrawal_milk_days") or 0.0), float(t1.get("withdrawal_meat_days") or 0.0), str(t1.get("packaging") or str()), str(t1.get("shelf_life") or str()), json.dumps(t1.get("category_specific") or {}, ensure_ascii=False), json.dumps(t2, ensure_ascii=False), file_name, "tier_1", datetime.now().isoformat(), str(t1.get("approval_date") or str()), str(t1.get("valid_until") or str()), str(t1.get("reg_number") or str()), json.dumps(t1.get("full_text_segmented") or {}, ensure_ascii=False)))
+    cx.execute("INSERT OR REPLACE INTO product_instructions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (iid, ch, fin_cat, tn, sh, str(t1.get("target_groups") or str()), str(t1.get("vaccine_type") or str()), ag, ind, str(t1.get("route") or str()), str(t1.get("dose") or str()), str(t1.get("regimen") or str()), _safe_age_days(t1.get("age_start_days")), str(t1.get("compatibility") or str()), str(t1.get("complications") or str()), _safe_float(t1.get("withdrawal_milk_days")), _safe_float(t1.get("withdrawal_meat_days")), str(t1.get("packaging") or str()), str(t1.get("shelf_life") or str()), json.dumps(t1.get("category_specific") or {}, ensure_ascii=False), json.dumps(t2, ensure_ascii=False), file_name, "tier_1", datetime.now().isoformat(), str(t1.get("approval_date") or str()), str(t1.get("valid_until") or str()), str(t1.get("reg_number") or str()), json.dumps(t1.get("full_text_segmented") or {}, ensure_ascii=False)))
     mf_c = {"mf_id": "MF-" + iid, "species": str(t1.get("species") or "КРС"), "fact_summary": f"{tn} ({ag}): доза {t1.get('dose', str())}, схема {t1.get('regimen', str())}, путь {t1.get('route', str())}. Каренция: молоко {t1.get('withdrawal_milk_days', 0)} дн., мясо {t1.get('withdrawal_meat_days', 0)} дн.", "pathogenesis_chain": str(t2.get("pathogenesis_or_mechanism") or str()), "exact_quote": tc[:450], "sources": [f"Официальная инструкция: {tn} ({file_name})"], "domains": ["Фармакология и иммунопрофилактика"]}
     c_ok, _ = evaluate_and_sanitize_card(mf_c)
     upsert_card_to_sqlite(cx, c_ok)
@@ -69,9 +141,9 @@ def guess_trade_name_from_text(raw_text: str, fallback_file: str) -> str:
     from kb_engine.text_sanitizer import sanitize_extracted_text
     clean = sanitize_extracted_text(raw_text or str())
     for ln in [x.strip() for x in clean.splitlines() if x.strip()][:28]:
-        m = re.search(r"(?:?????????|???????|???????)\s+«([^»]{3,70})»", ln, re.I)
+        m = re.search(r"(?:препарата|вакцины|добавки)\s+«([^»]{3,70})»", ln, re.I)
         if m: return m.group(1).strip()
-        if len(ln) <= 65 and sum(1 for c in ln if c.isupper()) >= max(4, len(ln)//2) and not any(w in ln.upper() for w in ["ИНСТРУКЦИЯ", "УТВЕРЖДАЮ", "СОСТАВ", "ОБЩИЕ", "РОССЕЛЬХОЗ"]):
+        if len(ln) <= 65 and sum(1 for c in ln if c.isupper()) >= max(4, len(ln)//2) and not any(w in ln.upper() for w in ["ИНСТРУКЦИЯ", "УТВЕРЖДАЮ", "СОСТАВ", "ОБЩИЕ", "РОССЕЛЬХОЗ", "СОГЛАСОВАНО", "МИНИСТЕРСТВО", "ДЕПАРТАМЕНТ", "ВЕТЕРИНАРН", "ПРИМЕНЕНИЮ", "УТВЕРЖДЕНА"]):
             return ln
     return fallback_file
 

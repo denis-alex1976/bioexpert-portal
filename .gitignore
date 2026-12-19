@@ -12,3 +12,11 @@ portal_audit.db
 .env
 rag_llm_cache.sqlite
 rag_token_ledger.jsonl
+backups/
+*.sqlite-wal
+*.sqlite-shm
+_diag_*.py
+_patch_*.py
+_export_*.json
+knowledge_core/kb.sqlite
+knowledge_core/_tmp_*.sqlite

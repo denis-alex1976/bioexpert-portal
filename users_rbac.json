@@ -88,11 +88,21 @@
       "cf_block_protocol_exec",
       "cf_block_fpt_refractometer",
       "cf_block_staff_kpi",
-      "cf_func_zcm_bridge"
+      "cf_func_zcm_bridge",
+      "vac_block_colostrum_mda",
+      "vac_opt_conservative",
+      "vac_block_economy",
+      "vac_block_lab_plan",
+      "vac_func_archive_export",
+      "inst_func_tier2",
+      "inst_func_hybrid_search",
+      "inst_block_inspector",
+      "ai_func_macro_signs",
+      "ai_block_sources_cite"
     ],
     "stealth_blocked": false,
-    "active_session_token": "7b66ab47efe5e61ae3625b69",
-    "active_session_ping": "2026-12-18T17:26:11"
+    "active_session_token": "fe6c706d8893c73764c63105",
+    "active_session_ping": "2026-12-19T03:26:31"
   },
   "Sarafanova_test": {
     "role": "user",
