@@ -1184,10 +1184,10 @@ def render_superadmin_cabinet() -> None:
 
         bm1, bm2, bm3, bm4, bm5, bm6 = st.columns([1.2, 1.2, 1.2, 1.2, 1.2, 0.8])
         bm1.metric("💳 Баланс DeepSeek", f"${bal['usd']:.2f}" if bal else ("🟢 Активен" if ds_key else "🔴 Нет ключа"), f"🟢 Активен ({bal['byn']:.2f} BYN)" if bal else "API ключ")
-        bm2.metric("📅 Расход за сегодня", f"${led['day_usd']:.4f}", f"{led['day_byn']:.4f} BYN")
-        bm3.metric("📆 За 7 дней", f"${led['week_usd']:.4f}", f"{led['week_byn']:.4f} BYN")
-        bm4.metric("🗓️ За 30 дней", f"${led['month_usd']:.4f}", f"{led['month_byn']:.4f} BYN")
-        bm5.metric("∑ За всё время", f"${led['all_usd']:.4f}", f"{led['all_tokens']:,} ток.".replace(",", " "))
+        bm2.metric("📅 Расход за сегодня", f"${led.get('day_usd', 0.0):.2f}", f"{led.get('day_byn', 0.0):.2f} BYN")
+        bm3.metric("📆 За 7 дней", f"${led.get('week_usd', 0.0):.2f}", f"{led.get('week_byn', 0.0):.2f} BYN")
+        bm4.metric("🗓️ За 30 дней", f"${led.get('month_usd', 0.0):.2f}", f"{led.get('month_byn', 0.0):.2f} BYN")
+        bm5.metric("∑ За всё время", f"${led.get('all_usd', 0.0):.2f}", f"{int(led.get('all_tokens', 0)):,} ток.".replace(",", " "))
         if bm6.button("🔄 Обновить", key="btn_refresh_ds_bal", help="Запросить актуальный остаток DeepSeek API"):
             try: fetch_deepseek_account_balance.clear()
             except Exception: pass
@@ -1588,7 +1588,7 @@ def render_instructions_registry_page():
     _ir = _kcx.execute("SELECT COUNT(*), COALESCE(SUM(cost_usd),0), COALESCE(SUM(cost_byn),0) FROM ingest_runs WHERE source_name LIKE ?", ("[Инструкция]%",)).fetchone()
     _tot_ds = _kcx.execute("SELECT COALESCE(SUM(cost_usd),0), COALESCE(SUM(cost_byn),0) FROM ingest_runs").fetchone()
     _kc1.metric("Ключ DeepSeek API", _key_st, _bal_txt)
-    _kc2.metric("Общий расход DeepSeek (Портал + Реестр)", f"{float(_tot_ds[0]):.4f} USD / {float(_tot_ds[1]):.2f} BYN", f"В т.ч. Реестр: {float(_ir[1]):.4f} USD")
+    _kc2.metric("Общий расход DeepSeek (Портал + Реестр)", f"{float(_tot_ds[0]):.2f} USD / {float(_tot_ds[1]):.2f} BYN", f"В т.ч. Реестр: {float(_ir[1]):.2f} USD")
     _uniq_cnt = _kcx.execute("SELECT COUNT(*) FROM product_instructions").fetchone()[0]
     _kc3.metric("Уникальных в реестре", f"{int(_uniq_cnt)} шт.", f"Всего прогонов: {int(_ir[0])}")
     if _kc4.button("🔄 Обновить", key="btn_ref_ikpi"): st.rerun()
