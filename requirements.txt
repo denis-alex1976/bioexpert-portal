@@ -8,3 +8,8 @@ python-docx
 pypdf
 gspread
 google-auth
+reportlab
+Pillow
+PyMuPDF
+matplotlib
+boto3

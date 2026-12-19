@@ -143,15 +143,23 @@ def _rebuild_search_indexes(cx: sqlite3.Connection) -> None:
     cx.commit()
 
 def restore_cloud_snapshot_if_needed(db_path: Path = LOCAL_DB) -> None:
-    if db_path != LOCAL_DB or db_path.exists():
+    if db_path != LOCAL_DB:
+        return
+    sha_marker = KC_DIR / ".cloud_applied_sha"
+    if db_path.exists() and not sha_marker.exists():
+        return
+    mf = get_cloud_sync_status()
+    target_sha = str(mf.get("sha256") or "").strip()
+    cur_sha = sha_marker.read_text(encoding="utf-8").strip() if sha_marker.exists() else ""
+    if db_path.exists() and target_sha and cur_sha == target_sha:
         return
     KC_DIR.mkdir(parents=True, exist_ok=True)
-    mf = get_cloud_sync_status()
-    if mf.get("mode") == "s3" and mf.get("s3_url") and not CLOUD_GZ.exists():
+    if mf.get("mode") == "s3" and mf.get("s3_url"):
         try:
             urllib.request.urlretrieve(mf["s3_url"], str(CLOUD_GZ))
         except Exception:
-            return
+            if not CLOUD_GZ.exists():
+                return
     if not CLOUD_GZ.exists():
         return
     tmp_out = KC_DIR / "_tmp_restore.sqlite"
@@ -161,6 +169,8 @@ def restore_cloud_snapshot_if_needed(db_path: Path = LOCAL_DB) -> None:
     cx = sqlite3.connect(str(db_path))
     _rebuild_search_indexes(cx)
     cx.close()
+    if target_sha:
+        sha_marker.write_text(target_sha, encoding="utf-8")
 
 if __name__ == "__main__":
     build_cloud_snapshot()
