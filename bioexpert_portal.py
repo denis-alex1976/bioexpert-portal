@@ -9,6 +9,9 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+import threading as _thr_ds
+from kb_engine.deepseek_pricing import sync_ds_pricing_from_web as _sync_ds_pr
+_thr_ds.Thread(target=_sync_ds_pr, daemon=True).start()
 
 from audit_logger import ensure_session_started, log_activity, save_client_report
 from client_cabinet_module import render_client_cabinet_module
@@ -469,6 +472,8 @@ ensure_session_started(
 )
 apply_user_branding(CURRENT_USER)
 render_user_badge_sidebar(CURRENT_USER)
+from kb_engine.i18n import apply_safe_ui_i18n as _apply_i18n
+_apply_i18n(st, CURRENT_USER.get("ui_lang") or st.session_state.get("ui_lang", "ru"))
 db, DRUG_DATABASE = init_core_data()
 
 nav_items = []
@@ -505,7 +510,10 @@ if not nav_items:
 
 if "force_nav_section" in st.session_state and st.session_state["force_nav_section"] in nav_items:
     st.session_state["nav_radio_idx"] = nav_items.index(st.session_state.pop("force_nav_section"))
-active_section = st.sidebar.radio("Выбор модуля системы:", nav_items, index=st.session_state.get("nav_radio_idx", 0))
+from kb_engine.i18n import t as _tr_nav
+_nav_lang = CURRENT_USER.get("ui_lang") or st.session_state.get("ui_lang", "ru")
+_nav_map_en = {"👤 Личный кабинет": "nav_cabinet", "🧊 Банк молозива": "nav_col_bank", "🍼 Выпойка новорождённых телят": "nav_col_feed", "🥛 ЗЦМ и кормление телят": "nav_zcm", "🌾 Кормовой бюджет стада": "nav_feed_bud", "💊 Антибиотики (EUCAST)": "nav_amr", "🩸 Биохимия крови КРС": "nav_biochem", "💉 Аудит схем вакцинаций": "nav_vac", "🐄 Рационы и аудит КРС": "nav_ration", "🧬 ПБФК и сроки ожидания": "nav_pbpk", "🤖 ИИ-Ассистент «Биоэксперт»": "nav_b2c", "📋 Реестр инструкций": "nav_inst"}
+active_section = st.sidebar.radio(_tr_nav("nav_title", _nav_lang), nav_items, index=st.session_state.get("nav_radio_idx", 0), format_func=lambda x: _tr_nav(_nav_map_en[x], _nav_lang) if x in _nav_map_en else x)
 log_activity(module_name=active_section)
 st.sidebar.markdown("---")
 

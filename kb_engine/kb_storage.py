@@ -13,7 +13,7 @@ def get_kb_conn(db_path: Path = KB_DB_PATH) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     cx = sqlite3.connect(str(db_path), check_same_thread=False)
     cx.row_factory = sqlite3.Row
-    cx.execute('PRAGMA journal_mode=WAL;')
+    cx.execute('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=60000;')
     cx.execute('PRAGMA synchronous=NORMAL;')
     init_kb_schema(cx)
     return cx

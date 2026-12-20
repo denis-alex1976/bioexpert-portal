@@ -23,7 +23,7 @@ ENV_LOCAL_FILE = Path(".env")
 
 DS_PRICING = {
     "deepseek-chat": {"hit": 0.028, "miss": 0.28, "out": 0.42},
-    "deepseek-reasoner": {"hit": 0.14, "miss": 0.55, "out": 2.19},
+    "deepseek-reasoner": {"hit": 0.028, "miss": 0.28, "out": 0.42},
 }
 USD_TO_BYN = 3.25
 
@@ -46,7 +46,7 @@ DEEPSEEK_STATIC_SYSTEM_PROMPT = """Ты — главный научный ред
    - "metrics_extracted": список точных цифр с единицами измерения из текста
    - "structured_metrics": список объектов [{"analyte": "Белок общий", "species": "КРС", "age_group": "взрослые", "condition": "норма", "min": 72.0, "max": 90.0, "exact": null, "unit": "г/л", "source_table": ""}] (для "до 39" -> min=0.0, max=39.0; для "не менее 13" -> min=13.0, max=null; если точное число -> exact=float). Для таблиц создавай отдельную карточку на вид животного/группу показателей, строго привязывая сноски (*) только к отмеченным строкам.
    - "brand_names": список коммерческих названий препаратов из текста (или [])
-   - "exact_quote": точная дословная цитата-подтверждение из переданного фрагмента (RU или EN, 15–180 символов)
+   - "exact_quote": точная дословная цитата-подтверждение из переданного фрагмента (RU или EN, 15–220 символов; для цифр из таблиц ОБЯЗАТЕЛЬНО включай название показателя, вид/группу животных, единицу измерения и значение — никогда не оставляй одинокую цифру без подписи)
    - "page_num": номер страницы из [PAGE X]
    - "confidence_type": одно из ["Стандарт / Мета-анализ", "Клинический / Экспериментальный факт", "Обзорное положение"]
    - "modern_standard_note": если приведён устаревший стандарт/протокол (до 2005 г.), укажи "⚠️ Устаревший стандарт: ... | ✅ Действующий стандарт (NASEM 2021 / актуальная ветеринария): ..."; иначе ""
@@ -214,6 +214,7 @@ def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str =
     }
     if model_name == "deepseek-chat":
         payload_dict["temperature"] = 0.0
+    payload_dict["max_tokens"] = 8192
     payload = json.dumps(payload_dict).encode("utf-8")
 
     last_err = ""
@@ -223,7 +224,10 @@ def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str =
             req = urllib.request.Request(ds_endpoint, data=payload, headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}", "User-Agent": "BioExpertPortal/1.0"}, method="POST")
             with urllib.request.urlopen(req, timeout=110) as resp:
                 raw_ans = json.loads(resp.read().decode("utf-8"))
-            parsed_json = json.loads(raw_ans["choices"][0]["message"]["content"])
+            _raw_c = str(raw_ans["choices"][0]["message"]["content"] or "").strip()
+            _raw_c = re.sub(r"^```(?:json)?\s*|\s*```$", "", _raw_c, flags=re.I)
+            try: parsed_json = json.loads(_raw_c)
+            except Exception: parsed_json = json.loads(re.sub(r"(?<!\\)\n", "\\n", _raw_c[ _raw_c.find("{") : _raw_c.rfind("}")+1 ]))
             usage = raw_ans.get("usage", {})
             in_hit = int(usage.get("prompt_cache_hit_tokens", 0))
             in_miss = int(usage.get("prompt_cache_miss_tokens", usage.get("prompt_tokens", 0) - in_hit))
@@ -966,7 +970,7 @@ def estimate_backlog_generation_cost() -> Dict[str, Any]:
     """Прогноз времени и стоимости генерации карточек по обязательным стандартам Реестра через Reasoner."""
     items = load_recommended_sources_backlog()
     active = [it for it in items if it.get("status") == "В поиске" and it.get("priority") == "mandatory_standard"]
-    n = min(12, len(active))
+    n = min(3, len(active))
     if n == 0:
         return {"count": 0, "est_sec": 0.0, "est_usd": 0.0, "est_byn": 0.0}
     pr = DS_PRICING["deepseek-reasoner"]
@@ -977,7 +981,7 @@ def estimate_backlog_generation_cost() -> Dict[str, Any]:
 def generate_cards_from_mandatory_backlog(api_key: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Генерирует через DeepSeek Reasoner карточки по обязательным нормативам Реестра в жёлтый светофор."""
     items = load_recommended_sources_backlog()
-    active = [it for it in items if it.get("status") == "В поиске" and it.get("priority") == "mandatory_standard"][:12]
+    active = [it for it in items if it.get("status") == "В поиске" and it.get("priority") == "mandatory_standard"][:3]
     if not active:
         return [], {"usd": 0.0, "byn": 0.0}
     sys_b = (
@@ -1124,19 +1128,18 @@ def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20, 
     done_v = ck.get("done_vols", [])
     done_set = set(done_v)
     rem_pages = sum((pe - ps + 1) for idx_v, (ps, pe) in enumerate(vols, 1) if idx_v not in done_set)
-    sec_pg = (1.65 * ocr_ratio) + (1.35 * dens_k) + (2.05 * (1.0 + 0.55 * tbl_ratio)) + (0.85 if ai_audit else 0.0)
+    sec_pg = (6.5 * ocr_ratio) + (18.0 * dens_k) + (14.0 * (1.0 + 0.5 * tbl_ratio)) + (16.0 if ai_audit else 0.0)
     try:
         from kb_engine.kb_storage import get_kb_conn
         _hrow = get_kb_conn().execute("SELECT SUM(elapsed_sec), SUM(pages) FROM ingest_runs WHERE pages > 0 AND elapsed_sec > 0").fetchone()
         if _hrow and _hrow[0] and _hrow[1] >= 40: sec_pg = 0.5 * sec_pg + 0.5 * (float(_hrow[0]) / float(_hrow[1]))
     except Exception: pass
-    usd_pg_day = (0.0085 * dens_k) + (0.0075 * (1.0 + 0.5 * tbl_ratio)) + (0.0035 if ai_audit else 0.0)
-    h_minsk = (datetime.utcnow().hour + 3) % 24
-    m_minsk = datetime.utcnow().minute
-    is_offpeak = (h_minsk > 19 or (h_minsk == 19 and m_minsk >= 30)) or (h_minsk < 3 or (h_minsk == 3 and m_minsk <= 30))
-    usd_pg_off = usd_pg_day * 0.42
-    est_usd = round(rem_pages * (usd_pg_off if is_offpeak else usd_pg_day), 3)
-    est_off_usd = round(rem_pages * usd_pg_off, 3)
+    from kb_engine.deepseek_pricing import estimate_batch_cache_economics
+    est_batches = max(1, (max(1, rem_pages) + 4) // 5)
+    ec = estimate_batch_cache_economics(est_batches, 950, int(2100 * dens_k), int(1200 * (1.0 + 0.4 * tbl_ratio)), USD_TO_BYN)
+    is_offpeak = False
+    est_usd = round(ec["with_cache_usd"], 3)
+    est_off_usd = round(ec["no_cache_usd"], 3)
     est_min = round((rem_pages * sec_pg) / 60.0, 1)
     auto_src = re.sub(r"\s+", " ", (doc[0].get_text("text")[:140] if tot > 0 else file_name)).strip() or file_name
     return {"file_hash": f_hash, "file_name": file_name, "total_pages": tot, "volumes": vols, "done_vols": done_v, "saved_cards": len(load_pilot_kb()), "is_scan": ocr_ratio >= 0.25, "ocr_pct": round(ocr_ratio*100), "est_total_usd": est_usd, "est_total_byn": round(est_usd*3.25, 2), "est_off_usd": est_off_usd, "est_off_byn": round(est_off_usd*3.25, 2), "is_offpeak": is_offpeak, "est_total_min": est_min, "inherited_source": ck.get("inherited_source") or auto_src}

@@ -103,6 +103,7 @@ def analyze_clinical_case(
     use_llm: bool = False,
     api_key: str = "",
     vision_provider_fn: Optional[Callable[[List[bytes], str], str]] = None,
+    lang: str = "ru",
 ) -> Dict[str, Any]:
     vlm_notes = ""
     if photos_bytes and callable(vision_provider_fn):
@@ -133,8 +134,7 @@ def analyze_clinical_case(
     if use_llm and api_key and hits:
         from pilot_kb_lab import _call_deepseek_json_or_text
         prompt = (
-            "Ты ветеринарный патоморфолог и клиницист платформы Биоэксперт. "
-            "Сформируй структурированный разбор строго по МНН/АДВ (без торговых марок) с привязкой к [MF-...]:"
+            ("You are a senior veterinary clinician and epizootologist on the Bioexpert platform. Communicate in a clear, supportive, practical colleague-to-colleague tone (no raw JSON keys, no robotic phrasing, never judge the user's emotional state). Structure your response in 4 clear blocks: 1) Differential prognosis with % probabilities (explicitly listing what was detected on uploaded photos for user confirmation); 2) Critical audit of the vaccination scheme & human-factor risks (vague vaccine names, missed boosters, cold chain, maternal antibody MDA window); 3) Immediate herd-saving actions today (before lab results arrive); 4) Targeted lab diagnostics (PCR/ELISA/biochemistry) with rationale to pinpoint serovariants and refine vaccines/feeding. Ground strictly in [MF-...]:" if lang == "en" else "Ты — опытный практикующий ветеринарный врач и эпизоотолог платформы «Биоэксперт». Пиши живым, лёгким, коллегиальным человеческим языком (без машинных ключей, скобок и канцелярита; не оценивай эмоциональное состояние собеседника). Если приложены фото (патвскрытие, схема вакцинаций, клиника), сначала кратко перечисли, что ты на них увидел, и попроси подтвердить точность. Структурируй разбор по 4 практическим блокам: 1) Комплексный дифференциальный прогноз с ориентировочной % вероятностью гипотез (клиника + динамика + фото + кормление/содержание + вакцинация); 2) Критический аудит схемы вакцинаций и «человеческого фактора» (общие формулировки вместо марки/штамма, сдвиг интервалов, окно колострального иммунитета MDA, холодовая цепь, пропуск голов); 3) Неотложные меры спасения поголовья уже сегодня (не ожидая результатов лаборатории — стартовая схема, коррекция рациона/микроклимата, разрыв путей передачи); 4) Прицельная лабораторная диагностика (ПЦР, ИФА, биохимия, бакпосев) с обоснованием, как она подтвердит первопричину/серовариант и позволит подобрать вакцину с перекрёстной защитой. Опирайся на карточки ядра [MF-...]:")
             + nl + "1. Дифференциальный диагностический ряд (3-5 патологий)."
             + nl + "2. План лабораторного / бактериологического / гистологического подтверждения."
             + nl + "3. Базовый протокол терапии / профилактики по МНН/АДВ (если применимо)."

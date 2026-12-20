@@ -252,8 +252,7 @@ def _render_instructions_registry_ui():
                     _fb = _uf.getvalue(); _pgs = extract_pages_from_uploaded_doc(_uf)
                     _rt = chr(10).join([p.get("text", "") for p in _pgs])
                     _gname = _md_i.guess_trade_name_from_text(_rt, _uf.name)
-                    _ch = hashlib.sha256(_rt[:12000].encode("utf-8")).hexdigest()[:20]
-                    _ex = _icx.execute("SELECT inst_id, trade_name FROM product_instructions WHERE content_hash=?", (_ch,)).fetchone()
+                    _ex = _md_i.find_existing_instruction(_icx, _rt, _uf.name)
                     if _ex:
                         _xt.append({"Файл": _uf.name, "Распознанный препарат": _ex[1], "Статус": f"✅ В базе ({_ex[0]})", "Стр.": len(_pgs), "OCR %": 0, "Мин": 0.0, "Днём USD/BYN": "0 / 0", "Льгота USD/BYN": "0 / 0"})
                     else:
@@ -269,7 +268,10 @@ def _render_instructions_registry_ui():
                 st.session_state.pop("_inst_xr_sig", None)
                 st.rerun()
             st.dataframe(_xt, use_container_width=True)
-            st.info(f"📊 Итого новых ({len(_nq)} из {len(_iups)}): ⏱️ ~{round(_tm, 1)} мин | 💰 Днём: ~{_tud:.3f} USD (~{_tud*3.25:.2f} BYN) | 🌙 Льгота (19:30–03:30 Минск): ~{_tuo:.3f} USD (~{_tuo*3.25:.2f} BYN).")
+            from kb_engine.deepseek_pricing import estimate_batch_cache_economics, render_pricing_memo_markdown
+            _iec = estimate_batch_cache_economics(max(1, len(_nq)) * (2 if _it2 else 1), 320, 1500, 900 if _it2 else 550)
+            st.info(f"📊 **Итого новых ({len(_nq)} из {len(_iups)}):** ⏱️ ~{round(_tm, 1)} мин | Батчей: **{_iec['batches']}** | Доля Cache Hit ($0.028/1M): **{_iec['hit_pct']}%** | К оплате с кэшем: **~{_iec['with_cache_usd']:.3f} USD (~{_iec['with_cache_byn']:.2f} BYN)** | Экономия на кэше: **~{_iec['saved_usd']:.3f} USD (~{_iec['saved_byn']:.2f} BYN, -{_iec['save_pct']}%)**")
+            st.markdown(render_pricing_memo_markdown())
             if _nq and st.button(f"🚀 Запустить в фоне ({len(_nq)} шт.)", type="primary", key="btn_inst_bg"):
                 _bid = "INST_BATCH_" + datetime.now().strftime("%y%m%d_%H%M%S")
                 _bd = Path("backups/_inst_queue") / _bid; _bd.mkdir(parents=True, exist_ok=True); _fl = []
@@ -281,6 +283,42 @@ def _render_instructions_registry_ui():
                 st.session_state["_inst_up_ver"] = st.session_state.get("_inst_up_ver", 0) + 1
                 subprocess.Popen([sys.executable, "-m", "kb_engine.inst_worker"], cwd=os.path.dirname(os.path.abspath(__file__)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
                 st.rerun()
+        _paused_t2 = _icx.execute("SELECT job_id, step_text FROM jobs WHERE job_id LIKE 'INST_BATCH_T2_%' AND status='paused' ORDER BY updated_at DESC LIMIT 1").fetchone()
+        if _paused_t2 and not st.session_state.get("_t2_snoozed"):
+            _pc1, _pc2, _pc3 = st.columns([3.5, 1.3, 1.0])
+            _pc1.warning(f"⏸️ **Незавершённая актуализация Tier 2 v2.0:** {_paused_t2[1]}")
+            if _pc2.button("▶️ Продолжить", type="primary", key="btn_t2_resume_top", use_container_width=True):
+                _icx.execute("UPDATE jobs SET status='queued', updated_at=?, heartbeat_at=? WHERE job_id=?", (datetime.now().isoformat(), time.time(), _paused_t2[0]))
+                _icx.commit()
+                subprocess.Popen([sys.executable, "-m", "kb_engine.inst_worker"], cwd=os.path.dirname(os.path.abspath(__file__)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
+                st.rerun()
+            if _pc3.button("⏭️ Позже", key="btn_t2_snooze", use_container_width=True):
+                st.session_state["_t2_snoozed"] = True; st.rerun()
+
+        with st.expander("🧬 Регламентный аудит и актуализация научной аналитики Tier 2 v2.0 (патогенез, сероварианты, окно вакцинации)", expanded=True):
+            _sp_t2 = importlib.util.spec_from_file_location("instruction_parser", os.path.join(os.path.dirname(os.path.abspath(__file__)), "kb_engine", "instruction_parser.py"))
+            _md_t2 = importlib.util.module_from_spec(_sp_t2); _sp_t2.loader.exec_module(_md_t2)
+            _t2_st = _md_t2.get_tier2_audit_counts(_icx)
+            _tc1, _tc2, _tc3, _tc4 = st.columns([1.6, 1.2, 1.2, 1.2])
+            _t2_mode = _tc1.selectbox("Режим актуализации:", ["upgrade_v2 — Дообогатить до Tier 2 v2.0", "monthly_refresh — Ежемесячная ревизия (> 30 дн.)"], key="t2_aud_mode").split(" ")[0]
+            _t2_lim_lbl = _tc2.selectbox("Объём пакета:", ["Вся очередь (все)", "25 шт. (тест)", "100 шт.", "250 шт."], key="t2_aud_lim")
+            _t2_lim = 0 if "Вся" in _t2_lim_lbl else int(re.search(r"\d+", _t2_lim_lbl).group(0))
+            _t2_win_lbl = _tc3.selectbox("Окно времени:", ["Без ограничений", "15 мин", "30 мин", "60 мин"], key="t2_aud_win")
+            _t2_win = 0 if "Без" in _t2_win_lbl else int(_t2_win_lbl.split(" ")[0])
+            _q_cnt = (_t2_st["need_v2"] + _t2_st["stale_30d"]) if _t2_mode == "monthly_refresh" else _t2_st["need_v2"]
+            _run_cnt = _q_cnt if (_t2_lim == 0 or _t2_lim > _q_cnt) else _t2_lim
+            from kb_engine.deepseek_pricing import estimate_batch_cache_economics
+            _ec_t2 = estimate_batch_cache_economics(max(1, _run_cnt), 1050, 650, 950)
+            _est_m = round(_run_cnt * 18.5 / 60.0, 1)
+            _fin_dt = datetime.now() + timedelta(minutes=_est_m)
+            st.caption(f"📊 Всего в реестре: **{_t2_st['total']}** | Ожидают Tier 2 v2.0: **{_t2_st['need_v2']}** | Старше 30 дней: **{_t2_st['stale_30d']}** | К запуску: **{_run_cnt} шт.** (~{_est_m} мин, финиш ~**{_fin_dt.strftime('%H:%M')} Минск**) | С горячим кэшем ($0.028/1M): **~{_ec_t2['with_cache_usd']:.3f} USD / {_ec_t2['with_cache_byn']:.2f} BYN** (экономия **-{_ec_t2['save_pct']}%**)")
+            if _tc4.button("🚀 Запустить в фоне", type="primary", disabled=(_busy or _run_cnt == 0), key="btn_run_t2_bg", use_container_width=True):
+                _t2_jid = "INST_BATCH_T2_" + datetime.now().strftime("%y%m%d_%H%M%S")
+                _icx.execute("INSERT INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (_t2_jid, "tier2_audit", f"Актуализация Tier 2 v2.0 ({_run_cnt} шт.)", _t2_jid, "tier2_audit", json.dumps({"task": "tier2_audit", "mode": _t2_mode, "limit": _t2_lim, "max_minutes": _t2_win}, ensure_ascii=False), "queued", 0, max(1, _run_cnt), "В очереди...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
+                _icx.commit()
+                subprocess.Popen([sys.executable, "-m", "kb_engine.inst_worker"], cwd=os.path.dirname(os.path.abspath(__file__)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
+                st.rerun()
+
         _sq = st.text_input("🔎 Гибридный поиск по Реестру инструкций (FTS5 + 384-dim: название, ДВ/штамм, доза, каренция, патогенез):", key="inst_hyb_q")
         if _sq:
             _sp_s = importlib.util.spec_from_file_location("instruction_parser", os.path.join(os.path.dirname(os.path.abspath(__file__)), "kb_engine", "instruction_parser.py"))
@@ -291,7 +329,24 @@ def _render_instructions_registry_ui():
             st.dataframe([dict(r) for r in _ri], use_container_width=True)
             _sid = st.selectbox("🔍 Инспектор карточки (Tier 1 + Tier 2):", [r[0] + " — " + r[2] for r in _ri], key="inst_insp_sel").split(" — ")[0]
             _det = _icx.execute("SELECT * FROM product_instructions WHERE inst_id=?", (_sid,)).fetchone()
-            if _det: st.json(dict(_det))
+            if _det:
+                _t2d = json.loads(_det["tier2_scientific_json"] or "{}") if _det["tier2_scientific_json"] else {}
+                if isinstance(_t2d, dict) and _t2d.get("tier2_version") == "2.0":
+                    with st.expander("🧬 Аналитическая матрица Tier 2 v2.0 (Патогенез, сероварианты, окно вакцинации)", expanded=True):
+                        from kb_engine.clinical_humanizer import humanize_tier2_sections as _hum_t2
+                        _ht2 = _hum_t2(_t2d, lang=st.session_state.get("ui_lang", "ru"))
+                        for _lbl, _k2 in [("Патогенез и тропизм", "pathogenesis_and_tropism"), ("Оптимальное окно вакцинации", "optimal_vaccination_window"), ("Сероварианты и перекрёстная защита", "serovariants_and_cross_protection"), ("Пути передачи и их разрыв", "transmission_and_interruption"), ("Ассоциативные инфекции", "associative_infections_logic"), ("Граница источников", "grounding_boundary")]:
+                            if _ht2.get(_k2):
+                                st.markdown(f"#### {_lbl}")
+                                st.markdown(_ht2[_k2])
+                with st.expander("📋 Официальная инструкция (Tier 1 — ключевые параметры)", expanded=True):
+                    st.markdown(f"- **Препарат:** {_det['trade_name']} | **Вид:** `{_det['species_shard']}` | **РУ:** `{_det['reg_number'] or 'не указан'}`")
+                    st.markdown(f"- **Состав / ДВ / Штаммы:** {_det['antigens_or_inn']}")
+                    st.markdown(f"- **Показания:** {_det['indications']}")
+                    st.markdown(f"- **Доза и схема:** {_det['dose']} | {_det['regimen']} (путь: {_det['route']})")
+                    st.markdown(f"- **Сроки ожидания (каренция):** молоко — **{_det['withdrawal_milk_days']} дн.**, мясо — **{_det['withdrawal_meat_days']} дн.**")
+                with st.expander("🛠️ Технический JSON карточки (для разработчика)", expanded=False):
+                    st.json(dict(_det))
 
 def _render_global_active_jobs():
     from kb_engine.kb_storage import ensure_jobs_schema, sweep_stale_jobs
@@ -482,9 +537,21 @@ def require_login() -> Dict[str, Any]:
 
 
 def render_user_badge_sidebar(current_user: Dict[str, Any]) -> None:
+    from kb_engine.i18n import SUPPORTED_LANGS, t as _tr
+    cur_l = current_user.get("ui_lang") or st.session_state.get("ui_lang", "ru")
+    if cur_l not in SUPPORTED_LANGS: cur_l = "ru"
+    st.session_state["ui_lang"] = cur_l
     role_names = {"superadmin": "Суперадмин", "admin": "Администратор", "user": "Пользователь"}
-    st.sidebar.markdown(f"**Пользователь:** `{current_user['username']}` ({role_names.get(current_user['role'], current_user['role'])})")
-    if st.sidebar.button("Выйти из системы", use_container_width=True):
+    st.sidebar.markdown(f"**{_tr('user_lbl', cur_l)}:** `{current_user['username']}` ({role_names.get(current_user['role'], current_user['role'])})")
+    sel_l = st.sidebar.selectbox(_tr("lang_lbl", cur_l), list(SUPPORTED_LANGS.keys()), index=list(SUPPORTED_LANGS.keys()).index(cur_l), format_func=lambda k: SUPPORTED_LANGS[k], key="sb_lang_sel")
+    if sel_l != cur_l:
+        udb_l = load_users_db(); un_l = current_user["username"]
+        if un_l in udb_l:
+            udb_l[un_l]["ui_lang"] = sel_l; save_users_db(udb_l)
+        st.session_state["ui_lang"] = sel_l
+        if "auth_user" in st.session_state: st.session_state["auth_user"]["ui_lang"] = sel_l
+        st.rerun()
+    if st.sidebar.button(_tr("logout_btn", cur_l), use_container_width=True):
         udb = load_users_db()
         un = current_user["username"]
         if un in udb:
@@ -555,6 +622,7 @@ def render_superadmin_cabinet() -> None:
                         "blocked": False,
                         "contract_paid_active": False,
                         "features": init_feats,
+                        "ui_lang": "ru",
                         "sidebar_logo": "ЛогоДП.png",
                         "watermark_logo": "ЛогоДП.png",
                     }
@@ -573,6 +641,9 @@ def render_superadmin_cabinet() -> None:
             st.subheader("Настройка прав, логотипов, блокировки и пароля")
             target_uname = st.selectbox("Выберите учётную запись", list(users_db.keys()))
             t_rec = users_db[target_uname]
+            from kb_engine.i18n import SUPPORTED_LANGS as _SL_ED
+            _cur_ul = t_rec.get("ui_lang", "ru") if t_rec.get("ui_lang") in _SL_ED else "ru"
+            new_ui_lang = st.selectbox("🌐 Язык интерфейса аккаунта (RU / EN):", list(_SL_ED.keys()), index=list(_SL_ED.keys()).index(_cur_ul), format_func=lambda k: _SL_ED[k], key=f"sa_ulang_{target_uname}")
 
             if t_rec["role"] != "superadmin":
                 cb1, cb2, cb3 = st.columns(3)
@@ -592,7 +663,7 @@ def render_superadmin_cabinet() -> None:
 
             with st.expander("🖼️ Индивидуальный логотип и фоновый рисунок для этого пользователя"):
                 from kb_engine.kb_storage import ensure_jobs_schema as _ejs_u
-                _has_active_job = bool(_ejs_u().execute("SELECT 1 FROM jobs WHERE status IN (?,?)", ("running", "queued")).fetchone())
+                _has_active_job = bool(_ejs_u().execute("SELECT 1 FROM jobs WHERE job_id NOT LIKE 'INST_BATCH_%' AND status IN (?,?)", ("running", "queued")).fetchone())
                 up_sb = None if _has_active_job else st.file_uploader("Загрузить логотип для левой панели (PNG/JPG)", key=f"up_sb_{target_uname}")
                 if up_sb is not None:
                     dest_sb = BRANDING_DIR / f"{target_uname}_sidebar_{up_sb.name}"
@@ -671,6 +742,7 @@ def render_superadmin_cabinet() -> None:
                 users_db[target_uname]["stealth_blocked"] = is_stealth_blocked
                 users_db[target_uname]["expires_at"] = exp_val_in
                 users_db[target_uname]["single_session_lock"] = single_sess_in
+                users_db[target_uname]["ui_lang"] = new_ui_lang
                 users_db[target_uname]["contract_paid_active"] = paid_act_in
                 users_db[target_uname]["features"] = updated_feats
                 try:
@@ -681,6 +753,14 @@ def render_superadmin_cabinet() -> None:
                 st.rerun()
 
     elif sa_sec == "📊 Журнал входов и аналитика":
+        st.subheader("🧭 Воронка ИИ-Консьержа (рекомендации модулей и запросы на подключение)")
+        try:
+            from kb_engine.concierge_engine import ensure_concierge_schema
+            _ccx = ensure_concierge_schema()
+            _cev = _ccx.execute("SELECT ts, user_login, rule_id, target_mod, event_type, lang, query_preview FROM concierge_funnel_events ORDER BY id DESC LIMIT 30").fetchall()
+            if _cev: st.dataframe([{"Дата": r[0][:16], "Пользователь": r[1], "Мост": r[2], "Модуль": r[3], "Событие": r[4], "Язык": r[5], "Запрос": r[6]} for r in _cev], use_container_width=True, hide_index=True)
+            else: st.caption("Событий ИИ-Консьержа пока нет — появятся автоматически при консультациях пользователей.")
+        except Exception: pass
         st.subheader("📊 Журнал входов и аналитика интереса пользователей (30 последних сессий)")
         from audit_logger import fetch_recent_sessions
         import pandas as pd
@@ -1189,6 +1269,9 @@ def render_superadmin_cabinet() -> None:
         bm4.metric("🗓️ За 30 дней", f"${led.get('month_usd', 0.0):.2f}", f"{led.get('month_byn', 0.0):.2f} BYN")
         bm5.metric("∑ За всё время", f"${led.get('all_usd', 0.0):.2f}", f"{int(led.get('all_tokens', 0)):,} ток.".replace(",", " "))
         if bm6.button("🔄 Обновить", key="btn_refresh_ds_bal", help="Запросить актуальный остаток DeepSeek API"):
+            try:
+                from kb_engine.deepseek_pricing import sync_ds_pricing_from_web; sync_ds_pricing_from_web(force=True)
+            except Exception: pass
             try: fetch_deepseek_account_balance.clear()
             except Exception: pass
             st.rerun()
@@ -1405,8 +1488,13 @@ def render_superadmin_cabinet() -> None:
                 f"• **Полезных страниц:** {len(scan['useful_pages'])} из {scan['total_pages']}{ocr_note}\n\n"
                 f"• **Индекс научной плотности и ценности:** {scan['value_score_pct']}% (обнаружено {scan['metrics_detected']} числовых показателей)\n\n"
                 f"• **Прогноз времени (авто: {eff_workers} потока):** ~{scan['est_sec']} сек\n\n"
-                f"• **Ожидаемая стоимость:** ~{scan['est_usd']:.5f} USD ({scan['est_byn']:.4f} BYN)"
+                f"• **Ожидаемая стоимость:** ~{scan['est_usd']:.3f} USD ({scan['est_byn']:.2f} BYN)"
             )
+            from kb_engine.deepseek_pricing import estimate_batch_cache_economics, render_pricing_memo_markdown
+            _sb_n = max(1, (len(scan['useful_pages']) + 4) // 5)
+            _sec_ec = estimate_batch_cache_economics(_sb_n, 950, 2100, 1200)
+            st.caption(f"⚡ Экономика кэша пакета: батчей **{_sec_ec['batches']}** | Cache Hit ($0.028/1M): **{_sec_ec['hit_pct']}%** | С кэшем: **~{_sec_ec['with_cache_usd']:.3f} USD (~{_sec_ec['with_cache_byn']:.2f} BYN)** vs без кэша ~{_sec_ec['no_cache_usd']:.3f} USD (экономия **~{_sec_ec['saved_usd']:.3f} USD / ~{_sec_ec['saved_byn']:.2f} BYN**)")
+            st.markdown(render_pricing_memo_markdown())
             save_brands_opt = st.checkbox("🏷️ Извлекать и сохранять торговые марки препаратов (brand_names) отдельно от МНН", value=True, key="rag_save_brands_chk")
             if st.button("🚀 Запустить многопоточное извлечение знаний", type="primary", key="rag_run_ds_btn"):
                 if not ds_key:
@@ -1535,7 +1623,14 @@ def render_superadmin_cabinet() -> None:
 
         kb_all = load_pilot_kb()
         kc_files = sorted(KC_DIR.glob("kb_*.jsonl"))
-        st.markdown(f"**📚 Поиск и инспектор Единой базы знаний `knowledge_core/` (файлов слоёв: {len(kc_files)} | карточек: {len(kb_all)}):**")
+        try:
+            from kb_engine.kb_storage import get_kb_conn as _gkc_i
+            _icx = _gkc_i()
+            _db_c = _icx.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
+            _db_m = _icx.execute("SELECT COUNT(*) FROM metrics").fetchone()[0]
+        except Exception:
+            _db_c, _db_m = len(kb_all), 0
+        st.markdown(f"**📚 Поиск и инспектор Единой базы знаний `knowledge_core/kb.sqlite` (карточек: {_db_c:,} | числовых норм: {_db_m:,}):**".replace(",", " "))
         ic1, ic2 = st.columns([2.2, 1.0])
         if kc_files:
             layer_opts = ["📚 Все слои сразу (единый просмотр)"] + [f.name for f in kc_files]

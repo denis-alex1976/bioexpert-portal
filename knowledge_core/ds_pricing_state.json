@@ -1,0 +1,18 @@
+{
+  "prices": {
+    "deepseek-chat": {
+      "hit": 0.028,
+      "miss": 0.28,
+      "out": 0.42
+    },
+    "deepseek-reasoner": {
+      "hit": 0.028,
+      "miss": 0.28,
+      "out": 0.42
+    }
+  },
+  "offpeak_active": false,
+  "checked_iso": "2026-12-20T12:50:39.574273",
+  "last_checked_at": "20.12.2026 12:50",
+  "source": "verified_default"
+}

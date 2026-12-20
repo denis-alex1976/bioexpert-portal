@@ -13,8 +13,10 @@ from kb_engine.kb_storage import (
 )
 
 def render_b2c_assistant_module(current_user: Optional[Dict[str, Any]] = None) -> None:
-    st.markdown("<div class='top-sticky-module-title'>🤖 ИИ-Ассистент «Биоэксперт»: клиника, патвскрытие и визуальная база</div>", unsafe_allow_html=True)
-    st.caption("Доказательные консультации строго по МНН/АДВ (без торговых марок) с привязкой к карточкам [MF-*] и накоплением фото-базы кейсов.")
+    from kb_engine.i18n import t as _tr
+    _ulang = (current_user or {}).get("ui_lang") or st.session_state.get("ui_lang", "ru")
+    st.markdown(f"<div class='top-sticky-module-title'>{_tr('conc_title', _ulang)}</div>", unsafe_allow_html=True)
+    st.caption(_tr("conc_sub", _ulang))
     uname = (current_user or {}).get("username", "specialist")
     ds_key = st.session_state.get("deepseek_api_key") or os.getenv("DEEPSEEK_API_KEY", "")
 
@@ -91,8 +93,38 @@ def render_b2c_assistant_module(current_user: Optional[Dict[str, Any]] = None) -
         if last_pack:
             r_out = last_pack["res"]
             st.markdown(r_out["answer"])
+            _sum_clean = str(r_out.get("summary_md") or r_out.get("answer_md") or r_out.get("report_md") or "")
+            if _sum_clean:
+                _ac1, _ac2, _ac3 = st.columns([1.2, 1.4, 1.4])
+                if _ac1.button("🔊 Озвучить сводку (аудио)", key="b2c_tts_btn", use_container_width=True):
+                    import streamlit.components.v1 as _stc
+                    _js_txt = json.dumps(_sum_clean[:900], ensure_ascii=False)
+                    _stc.html(f"<script>window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance({_js_txt}); u.lang = '{'en-US' if _ulang=='en' else 'ru-RU'}'; window.speechSynthesis.speak(u);</script>", height=0)
+                _ac2.download_button("📄 Скачать справку: Схема и меры", data=_sum_clean.encode("utf-8"), file_name="Bioexpert_Action_Plan.md", mime="text/markdown", use_container_width=True)
+                _ac3.download_button("🧪 Скачать направление: ПЦР / ИФА", data=("НАПРАВЛЕНИЕ НА ЛАБОРАТОРНЫЕ ИССЛЕДОВАНИЯ (БИОЭКСПЕРТ)\n\n" + _sum_clean).encode("utf-8"), file_name="Bioexpert_Lab_Referral.txt", mime="text/plain", use_container_width=True)
             if r_out.get("mf_ids"):
                 st.caption("🔗 Использованные карточки ядра знаний: " + ", ".join(r_out["mf_ids"]))
+            from kb_engine.concierge_engine import match_concierge_bridge, log_concierge_event
+            from auth_rbac import has_access as _ha_c
+            _q_comb = f"{last_pack.get('anamnesis', '')} {last_pack.get('macro_desc', '')} {last_pack.get('organ_sys', '')}"
+            _br = match_concierge_bridge(_q_comb, _ha_c, lang=_ulang)
+            if _br and st.session_state.get("_conc_shown_rule") in (None, _br["rule_id"]):
+                if st.session_state.get("_conc_shown_rule") != _br["rule_id"]:
+                    st.session_state["_conc_shown_rule"] = _br["rule_id"]
+                    log_concierge_event(uname, _br["rule_id"], _br["target_mod"], "shown", _ulang, _q_comb)
+                with st.container(border=True):
+                    st.markdown(f"**{_tr('conc_bridge_hdr', _ulang)}:** {_br['title']}")
+                    st.caption(_br["pitch"])
+                    _mod_nav_map = {"mod_colostrum_bank": "🧊 Банк молозива", "mod_colostrum_feeding": "🍼 Выпойка новорождённых телят", "mod_zcm": "🥛 ЗЦМ и кормление телят", "mod_feed_budget": "🌾 Кормовой бюджет стада", "mod_amr": "💊 Антибиотики (EUCAST)", "mod_biochem": "🩸 Биохимия крови КРС", "mod_vac_audit": "💉 Аудит схем вакцинаций", "mod_ration_builder": "🐄 Рационы и аудит КРС", "mod_pbpk": "🧬 ПБФК и сроки ожидания", "mod_inst_registry": "📋 Реестр инструкций"}
+                    if _br["has_access"] and _br["target_mod"] in _mod_nav_map:
+                        if st.button(_tr("conc_open_btn", _ulang), key=f"copen_{_br['rule_id']}"):
+                            log_concierge_event(uname, _br["rule_id"], _br["target_mod"], "clicked_open", _ulang, _q_comb)
+                            st.session_state["force_nav_section"] = _mod_nav_map[_br["target_mod"]]
+                            st.rerun()
+                    elif not _br["has_access"]:
+                        if st.button(_tr("conc_req_btn", _ulang), type="primary", key=f"creq_{_br['rule_id']}"):
+                            log_concierge_event(uname, _br["rule_id"], _br["target_mod"], "requested_access", _ulang, _q_comb)
+                            st.success(_tr("conc_req_ok", _ulang))
             with st.form("b2c_save_case_form"):
                 pre_dx = st.text_input("Предварительный диагноз для фиксации кейса в базе:", value="", placeholder="Например: катарально-гнойная бронхопневмония / гепатоз")
                 if st.form_submit_button("💾 Сохранить кейс и фото в визуальную базу", use_container_width=True):

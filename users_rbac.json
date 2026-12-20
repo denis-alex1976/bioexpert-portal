@@ -101,8 +101,9 @@
       "ai_block_sources_cite"
     ],
     "stealth_blocked": false,
-    "active_session_token": "fe6c706d8893c73764c63105",
-    "active_session_ping": "2026-12-19T03:26:31"
+    "active_session_token": "d07c8c2e277565a19dbd5f01",
+    "active_session_ping": "2026-12-20T22:53:49",
+    "ui_lang": "ru"
   },
   "Sarafanova_test": {
     "role": "user",
