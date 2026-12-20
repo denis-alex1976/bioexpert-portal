@@ -41,7 +41,7 @@ def _hb_loop(job_id: str, stop_ev: threading.Event):
 def run_worker_once() -> bool:
     cx = _open_cx()
     sweep_stale_jobs(180.0, cx)
-    row = cx.execute("SELECT * FROM jobs WHERE status=? ORDER BY started_at ASC LIMIT 1", ("queued",)).fetchone()
+    row = cx.execute("SELECT * FROM jobs WHERE job_id NOT LIKE 'INST_BATCH_%' AND status=? ORDER BY started_at ASC LIMIT 1", ("queued",)).fetchone()
     if not row:
         cx.close()
         return False
@@ -57,6 +57,20 @@ def run_worker_once() -> bool:
     try:
         t0 = time.time()
         snap_before = get_kb_storage_snapshot()
+        if jid.startswith("STD_BATCH_"):
+            from pilot_kb_lab import run_mandatory_standards_queue
+            _sm = json.loads(row["targets_json"] or "{}")
+            _ak = load_deepseek_api_key()
+            def _scb():
+                r_s = cx.execute("SELECT status FROM jobs WHERE job_id=?", (jid,)).fetchone()
+                return "manual_pause" if (not r_s or r_s["status"] == "paused") else ""
+            def _pcb(c_i, t_i, msg_i):
+                cx.execute("UPDATE jobs SET cur_vol=?, tot_vols=?, step_text=?, heartbeat_at=?, updated_at=? WHERE job_id=?", (c_i, max(1, t_i), msg_i, time.time(), datetime.now().isoformat(), jid)); cx.commit()
+            _qres = run_mandatory_standards_queue(_ak, limit=int(_sm.get("limit") or 0), max_minutes=float(_sm.get("max_minutes") or 0), progress_cb=_pcb, stop_check_cb=_scb)
+            _fst = "paused" if (_qres.get("stopped_reason") and _qres["remaining"] > 0) else "done"
+            _fmsg = f"Пауза (осталось {_qres['remaining']} стандартов)" if _fst == "paused" else f"Стандарты сформированы (+{_qres['saved_cards']} карт., расход ${_qres['usd']:.4f})"
+            cx.execute("UPDATE jobs SET status=?, step_text=?, updated_at=? WHERE job_id=?", (_fst, _fmsg, datetime.now().isoformat(), jid)); cx.commit()
+            return True
         fb = Path(row["file_path"]).read_bytes()
         plan = probe_large_pdf_plan(fb, row["file_name"], 20)
         tot_v = len(plan["volumes"])

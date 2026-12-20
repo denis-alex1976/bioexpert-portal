@@ -1507,7 +1507,7 @@ def render_superadmin_cabinet() -> None:
         res_ds = st.session_state.get("rag_ds_result")
         if res_ds:
             from pilot_kb_lab import compute_source_completeness_index
-            _ci = compute_source_completeness_index(scan, res_ds.get("cards") or [])
+            _ci = compute_source_completeness_index(scan if "scan" in locals() else {"useful_pages": list(), "total_pages": 1}, res_ds.get("cards") or [])
             st.info(f"📊 **Индекс полноты источника:** {_ci['badge']} ({_ci['pct']}%) — извлечено {_ci['cards']} карт. и {_ci['metrics']} метрик с {_ci['pages']} стр.")
             cards_cur = res_ds["cards"]
             green_c = [c for c in cards_cur if c.get("audit_status") == "green"]
@@ -1571,37 +1571,40 @@ def render_superadmin_cabinet() -> None:
         done_cnt = len(backlog_items) - in_search_cnt
         with st.expander(f"📚 Накопительный Реестр первоисточников (Всего: {len(backlog_items)} | В поиске: {in_search_cnt} | ✅ Выполнено: {done_cnt})", expanded=bool(mand_items)):
             st.caption(f"📊 **Статистика поиска литературы:** Обязательных стандартов — **{len(mand_items)}**, рекомендаций — **{len(rec_items)}**, в поиске — **{in_search_cnt}**, **✅ выполнено (автоматически закрыто при загрузке) — {done_cnt}**.")
+            if st.button("📥 Пополнить Реестр базовыми стандартами ЕАЭС / EUCAST / CLSI / WOAH (0 токенов)", key="btn_seed_core_stds"):
+                from pilot_kb_lab import seed_core_regulatory_standards_backlog
+                _add_s = seed_core_regulatory_standards_backlog()
+                st.success(f"✅ Добавлено базовых стандартов в очередь: {_add_s} шт." if _add_s else "ℹ️ Все базовые стандарты уже находятся в Реестре.")
+                st.rerun()
             if mand_items:
-                b_est = estimate_backlog_generation_cost()
-                bc_a, bc_b = st.columns(2)
-                if bc_a.button(f"🔄 Проверить актуальность нормативов (2026) через Reasoner (~{b_est['est_sec']} сек / ~{b_est['est_usd']:.4f} USD / ~{b_est['est_byn']:.3f} BYN)", key="btn_reval_stds_2026", use_container_width=True):
-                    if not ds_key:
-                        st.error("Укажите API-ключ DeepSeek для проверки актуальности.")
+                _act_m = [x for x in mand_items if x.get("status") == "В поиске"]
+                _sc1, _sc2, _sc3, _sc4 = st.columns([1.5, 1.2, 1.3, 1.2])
+                _lim_opt = _sc1.selectbox("Партия для кэш-потока:", ["Вся очередь (макс. кэш ~60%)", "60 шт. (оптимально, кэш ~55%)", "30 шт. (оптимально, кэш ~50%)", "15 шт.", "9 шт. (тест)"], key="std_q_lim")
+                _lim_n = 0 if "Вся" in _lim_opt else int(re.search(r"\d+", _lim_opt).group(0))
+                _win_opt = _sc2.selectbox("Окно времени:", ["Без ограничений", "15 мин", "30 мин", "60 мин"], key="std_q_win")
+                _win_m = 0 if "Без" in _win_opt else int(re.search(r"\d+", _win_opt).group(0))
+                _q_run = len(_act_m) if (_lim_n == 0 or _lim_n > len(_act_m)) else _lim_n
+                _batches_n = max(1, (_q_run + 2) // 3)
+                from kb_engine.deepseek_pricing import estimate_batch_cache_economics
+                _ec_s = estimate_batch_cache_economics(_batches_n, 480, 540, 1650)
+                _est_min_s = round(_batches_n * 39.0 / 60.0, 1)
+                _fin_s = datetime.now() + timedelta(minutes=_est_min_s)
+                st.caption(f"⚡ **Оптимизация Context Caching ($0.028/1M):** стандартов к обработке **{_q_run}** ({_batches_n} микро-батчей по 3 шт.) | Доля Cache Hit: **{_ec_s['hit_pct']}%** | Время: **~{_est_min_s} мин** (финиш ~**{_fin_s.strftime('%H:%M')} Минск**) | К оплате с кэшем: **~{_ec_s['with_cache_usd']:.3f} USD / {_ec_s['with_cache_byn']:.2f} BYN** (экономия **~{_ec_s['saved_usd']:.3f} USD / {_ec_s['saved_byn']:.2f} BYN, -{_ec_s['save_pct']}%**)")
+                if _sc3.button("🚀 Запустить очередь стандартов в фоне", type="primary", disabled=(_has_active_job or _q_run == 0), key="btn_run_std_q", use_container_width=True):
+                    if not ds_key: st.error("Укажите API-ключ DeepSeek.")
                     else:
-                        with st.spinner("DeepSeek Reasoner сверяет нормативы со стандартами 2026 года..."):
-                            cnt_upd, usd_spent = revalidate_backlog_standards(ds_key)
-                        st.success(f"Проверено и актуализировано позиций: {cnt_upd} (расход: ${usd_spent:.5f})")
+                        from kb_engine.kb_storage import ensure_jobs_schema
+                        _jcx = ensure_jobs_schema()
+                        _sjid = "STD_BATCH_" + datetime.now().strftime("%y%m%d_%H%M%S")
+                        _jcx.execute("INSERT INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (_sjid, "std_backlog", f"Генерация стандартов ({_q_run} шт.)", _sjid, "std_backlog", json.dumps({"limit": _lim_n, "max_minutes": _win_m}), "queued", 0, max(1, _q_run), "В очереди...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
+                        _jcx.commit()
+                        import os, subprocess, sys
+                        subprocess.Popen([sys.executable, "worker.py"], cwd=os.path.dirname(os.path.abspath(__file__)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
                         st.rerun()
-                if b_est["count"] > 0 and bc_b.button(
-                    f"⚡ Сформировать карточки по обязательным стандартам (Reasoner -> 🟡 | ~{b_est['est_sec']} сек / ~{b_est['est_usd']:.4f} USD / ~{b_est['est_byn']:.3f} BYN)",
-                    key="btn_gen_mand_cards",
-                    type="primary",
-                    use_container_width=True,
-                ):
-                    if not ds_key:
-                        st.error("Укажите API-ключ DeepSeek.")
-                    else:
-                        with st.spinner("DeepSeek Reasoner формирует карточки по действующим нормативам..."):
-                            gen_c, st_g = generate_cards_from_mandatory_backlog(ds_key)
-                        if gen_c:
-                            cur_r = st.session_state.get("rag_ds_result") or {"cards": [], "recall_pct": 100, "stats": {"chat_batches": 0, "reasoner_batches": 0, "cache_hits": 0, "usd": 0.0, "byn": 0.0}, "scan_meta": {"file_name": "Реестр стандартов 2026"}}
-                            cur_r["cards"] = list(cur_r.get("cards", [])) + gen_c
-                            cur_r["stats"]["reasoner_batches"] = cur_r["stats"].get("reasoner_batches", 0) + 1
-                            cur_r["stats"]["usd"] = round(cur_r["stats"].get("usd", 0.0) + float(st_g.get("usd", 0.0)), 5)
-                            cur_r["stats"]["byn"] = round(cur_r["stats"].get("byn", 0.0) + float(st_g.get("byn", 0.0)), 4)
-                            st.session_state["rag_ds_result"] = cur_r
-                            st.success(f"Сформировано карточек нормативов: {len(gen_c)} шт. Они добавлены в жёлтый светофор 🟡 выше для проверки!")
-                            st.rerun()
+                if _sc4.button("🔄 Сверка 2026 (3 шт.)", key="btn_reval_stds_2026", use_container_width=True):
+                    if ds_key:
+                        cnt_upd, usd_spent = revalidate_backlog_standards(ds_key)
+                        st.success(f"Проверено: {cnt_upd} (${usd_spent:.5f})"); st.rerun()
                 st.markdown("#### 🚨 1. Обязательно к извлечению (Актуальные стандарты на замену устаревшим):")
                 for m_idx, mi in enumerate(mand_items):
                     mc1, mc2 = st.columns([3.2, 0.8])
