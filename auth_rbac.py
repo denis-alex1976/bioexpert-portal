@@ -1609,7 +1609,7 @@ def render_superadmin_cabinet() -> None:
                 for m_idx, mi in enumerate(mand_items):
                     mc1, mc2 = st.columns([3.2, 0.8])
                     box_fn = mc1.success if "✅" in str(mi.get("status", "")) else mc1.error
-                    box_fn(f"**{mi['status']}** | **{mi['citation']}** — {mi['why_valuable']}  \n*Запрос:* `{mi['search_query']}`")
+                    box_fn(f"**{mi['status']}** | **{mi['citation']}** — {mi['why_valuable']}  \n*Запрос:* `{mi.get('search_query') or mi.get('citation', '')}`")
                     if mc2.button("✅ Закрыть" if mi["status"] == "В поиске" else "↩️ В поиск", key=f"tog_m_{mi['rec_hash']}_{m_idx}", use_container_width=True):
                         toggle_recommended_source_status(mi["rec_hash"])
                         st.rerun()
