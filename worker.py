@@ -49,39 +49,58 @@ def run_worker_once() -> bool:
         from kb_engine.multiformat_loader import load_document_pages
         from pilot_kb_lab import prescan_document_value_and_cost, run_deepseek_multithreaded_extraction, save_verified_cards_to_kb
         api_key = load_deepseek_api_key()
-        man = json.loads(Path(row["file_path"]).read_text(encoding="utf-8"))
+        man_path = Path(row["file_path"])
+        rep_path = man_path.parent / "report.json"
+        man = json.loads(man_path.read_text(encoding="utf-8"))
         flist = man.get("files") or []
-        tot_f = max(1, len(flist))
+        tot_f, tot_pgs = max(1, len(flist)), max(1, sum(int(x.get("useful_pages") or 10) for x in flist))
         stop_ev = threading.Event()
         threading.Thread(target=_hb_loop, args=(row["job_id"], stop_ev), daemon=True).start()
-        saved_tot, usd_tot = 0, 0.0
+        saved_tot, usd_tot, pgs_done, rep_rows = 0, 0.0, 0, []
         try:
             for idx_f, item in enumerate(flist, 1):
                 st_now = cx.execute("SELECT status FROM jobs WHERE job_id=?", (row["job_id"],)).fetchone()
-                if st_now and st_now[0] == "paused":
-                    return True
-                cx.execute("UPDATE jobs SET status=?, cur_vol=?, tot_vols=?, step_text=?, updated_at=?, heartbeat_at=? WHERE job_id=?", ("running", idx_f - 1, tot_f, f"Файл {idx_f}/{tot_f}: {item['name']}...", datetime.now().isoformat(), time.time(), row["job_id"]))
+                if st_now and st_now[0] == "paused": return True
+                f_pgs = max(1, int(item.get("useful_pages") or 10))
+                rep_path.write_text(json.dumps({"pgs_done": pgs_done, "tot_pgs": tot_pgs, "cur_file_pgs": f_pgs, "rows": rep_rows}, ensure_ascii=False), encoding="utf-8")
+                cx.execute("UPDATE jobs SET status=?, cur_vol=?, tot_vols=?, step_text=?, updated_at=?, heartbeat_at=? WHERE job_id=?", ("running", idx_f - 1, tot_f, f"Файл {idx_f}/{tot_f}: {item['name']} ({f_pgs} стр.)...", datetime.now().isoformat(), time.time(), row["job_id"]))
                 cx.commit()
-                fp = Path(item["path"])
-                fb = fp.read_bytes()
-                pgs = load_document_pages(item["name"], fb)
-                sc = prescan_document_value_and_cost(pgs, fb, item["name"], 0)
+                t_f0 = time.time()
+                fb = Path(item["path"]).read_bytes()
+                sc = prescan_document_value_and_cost(load_document_pages(item["name"], fb), fb, item["name"], 0)
+                act_pgs = len(sc.get("useful_pages") or []) or f_pgs
+                c_ext, c_sav, m_sav, f_usd = 0, 0, 0, 0.0
+                src_map = {}
+                exp_cards = max(1, int(round(act_pgs * 1.4)))
                 if sc.get("useful_pages"):
                     res = run_deepseek_multithreaded_extraction(sc, api_key, man.get("routing_mode", "auto"), int(man.get("workers", 4)), man.get("source_name") or item["name"], save_brands=bool(man.get("save_brands", True)))
                     cards = res.get("cards") or []
+                    c_ext = len(cards)
                     for c in cards:
                         c["audit_status"] = "green"
-                    na, _ = save_verified_cards_to_kb(cards, res.get("scan_meta"))
-                    saved_tot += na
-                    usd_tot += float((res.get("stats") or {}).get("usd", 0.0))
+                        cm_cnt = len(c.get("metrics") or [])
+                        m_sav += cm_cnt
+                        for s_nm in (c.get("sources") or [item["name"]]):
+                            s_k = str(s_nm).strip()[:140] or item["name"]
+                            if s_k not in src_map:
+                                src_map[s_k] = {"source": s_k, "file": item["name"], "cards": 0, "metrics": 0}
+                            src_map[s_k]["cards"] += 1
+                            src_map[s_k]["metrics"] += cm_cnt
+                    c_sav, _ = save_verified_cards_to_kb(cards, res.get("scan_meta"))
+                    saved_tot += c_sav
+                    f_usd = float((res.get("stats") or {}).get("usd", 0.0))
+                    usd_tot += f_usd
+                comp_pct = min(100, int(round((c_ext / exp_cards) * 100))) if c_ext > 0 else 0
+                pgs_done += act_pgs
+                rep_rows.append({"file": item["name"], "path": item["path"], "pages": act_pgs, "extracted": c_ext, "saved": c_sav, "metrics": m_sav, "completeness": comp_pct, "sources": list(src_map.values()), "min": round((time.time() - t_f0) / 60.0, 2), "usd": round(f_usd, 4), "weak": bool((act_pgs >= 5 and c_sav < 3) or comp_pct < 65)})
+                rep_path.write_text(json.dumps({"pgs_done": pgs_done, "tot_pgs": tot_pgs, "cur_file_pgs": 0, "rows": rep_rows}, ensure_ascii=False), encoding="utf-8")
             cx.execute("UPDATE jobs SET status=?, cur_vol=?, tot_vols=?, step_text=?, updated_at=?, heartbeat_at=? WHERE job_id=?", ("done", tot_f, tot_f, f"Пакет завершён (+{saved_tot} карт., расход ${usd_tot:.4f})", datetime.now().isoformat(), time.time(), row["job_id"]))
             cx.commit()
         except Exception as exc:
             cx.execute("UPDATE jobs SET status=?, step_text=?, updated_at=? WHERE job_id=?", ("failed", f"Ошибка пакета: {str(exc)[:140]}", datetime.now().isoformat(), row["job_id"]))
             cx.commit()
         finally:
-            stop_ev.set()
-            cx.close()
+            stop_ev.set(); cx.close()
         return True
     jid = row["job_id"]
     cx.execute(
@@ -170,10 +189,6 @@ def run_worker_once() -> bool:
         stop_ev.set()
         cx.close()
     return True
-
-if __name__ == "__main__":
-    if not _acquire_singleton_lock():
-        sys.exit(0)
     try:
         while True:
             if not run_worker_once():

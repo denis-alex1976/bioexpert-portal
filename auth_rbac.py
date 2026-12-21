@@ -354,6 +354,7 @@ def _render_global_active_jobs():
     rows = cx.execute("SELECT * FROM jobs WHERE status IN (?,?) ORDER BY started_at DESC", ("running", "queued")).fetchall()
     if not rows: return
     for r in rows:
+        if str(r['job_id']).startswith('BATCH_'): continue
         cv, tv = int(r["cur_vol"] or 0), max(1, int(r["tot_vols"] or 1))
         c1, c2 = st.columns([4, 1])
         c1.info("⚙️ **Активный фоновый процесс:** " + str(r["file_name"]) + " — " + str(r["step_text"] or "в очереди"))
@@ -1299,36 +1300,61 @@ def render_superadmin_cabinet() -> None:
 
         from kb_engine.kb_storage import ensure_jobs_schema as _ejs_top
         _tj_cx = _ejs_top()
-        _act_j = _tj_cx.execute("SELECT job_id, file_name, status, cur_vol, tot_vols, step_text, started_at, heartbeat_at FROM jobs WHERE status IN ('queued','running') ORDER BY updated_at DESC LIMIT 1").fetchone()
+        _act_j = _tj_cx.execute("SELECT job_id, file_path, status, cur_vol, tot_vols, step_text, started_at, heartbeat_at FROM jobs WHERE status IN ('queued','running') ORDER BY updated_at DESC LIMIT 1").fetchone()
         if not _act_j:
-            _act_j = _tj_cx.execute("SELECT job_id, file_name, status, cur_vol, tot_vols, step_text, started_at, heartbeat_at FROM jobs WHERE job_id LIKE 'BATCH_%' ORDER BY updated_at DESC LIMIT 1").fetchone()
+            _act_j = _tj_cx.execute("SELECT job_id, file_path, status, cur_vol, tot_vols, step_text, started_at, heartbeat_at FROM jobs WHERE job_id LIKE 'BATCH_%' AND job_id != ? ORDER BY updated_at DESC LIMIT 1", (str(st.session_state.get("_dismissed_batch_id", "")),)).fetchone()
         if _act_j:
-            _jid_t, _jfn_t, _jst_t, _jcur_t, _jtot_t, _jstep_t, _jstart_t, _jhb_t = _act_j
+            _jid_t, _jfp_t, _jst_t, _jcur_t, _jtot_t, _jstep_t, _jstart_t, _jhb_t = _act_j
+            _rep_f = Path(str(_jfp_t)).parent / "report.json"
+            _rep_d = json.loads(_rep_f.read_text(encoding="utf-8")) if _rep_f.exists() else {}
             if _jst_t in ("queued", "running"):
-                _frac = min(1.0, max(0.02, float(_jcur_t or 0) / max(1, int(_jtot_t or 1))))
-                _lag_s = time.time() - float(_jhb_t or time.time())
-                _st_lbl = "🟢 Воркер активно работает" if _lag_s < 35 else ("🟡 Идёт глубокий анализ документа..." if _lag_s < 150 else "🔴 Процесс приостановлен")
+                _pg_done = int(_rep_d.get("pgs_done") or 0)
+                _pg_tot = max(1, int(_rep_d.get("tot_pgs") or 1))
+                _cur_f_pgs = int(_rep_d.get("cur_file_pgs") or 0)
                 try:
                     _el_min = max(0.1, (datetime.now() - datetime.fromisoformat(str(_jstart_t))).total_seconds() / 60.0)
                 except Exception:
                     _el_min = 0.5
-                if int(_jcur_t or 0) > 0 and int(_jtot_t or 0) > int(_jcur_t or 0):
-                    _rem_min = round((int(_jtot_t) - int(_jcur_t)) * (_el_min / int(_jcur_t)), 1)
-                    _fin_hm = (datetime.now() + timedelta(minutes=_rem_min)).strftime("%H:%M")
-                    _eta_txt = f"Прошло: {round(_el_min, 1)} мин | Осталось: ~{_rem_min} мин (финиш ~{_fin_hm} Минск)"
-                else:
-                    _eta_txt = f"Прошло: {round(_el_min, 1)} мин | Идёт обработка первого файла (расчёт остатка появится после 1-го файла)"
+                _eff_pgs = min(float(_pg_tot), float(_pg_done) + min(float(_cur_f_pgs) * 0.9, _el_min / 0.45)) if _pg_done == 0 else float(_pg_done)
+                _frac = min(0.99, max(0.02, _eff_pgs / _pg_tot)) if _rep_d else min(1.0, max(0.02, float(_jcur_t or 0) / max(1, int(_jtot_t or 1))))
+                _lag_s = time.time() - float(_jhb_t or time.time())
+                _st_lbl = "🟢 Воркер активно работает" if _lag_s < 35 else ("🟡 Идёт глубокий анализ документа..." if _lag_s < 150 else "🔴 Процесс приостановлен")
+                _rem_min = max(0.5, round(max(0.0, _pg_tot - _eff_pgs) * (_el_min / max(1.0, _eff_pgs)), 1)) if _rep_d else round(max(1.0, (int(_jtot_t or 1) - int(_jcur_t or 0)) * 5.0), 1)
+                _fin_hm = (datetime.now() + timedelta(minutes=_rem_min)).strftime("%H:%M")
+                _eta_txt = f"Файлов: {_jcur_t}/{_jtot_t} (~{int(_eff_pgs)}/{_pg_tot} стр.) | Прошло: {round(_el_min, 1)} мин | Осталось: ~{_rem_min} мин (финиш ~{_fin_hm} Минск)"
                 st.info(f"⚙️ **Фоновый конвейер (`{_jid_t}`):** {_jstep_t} — {_st_lbl}")
-                _mc1, _mc2, _mc3 = st.columns([3.0, 1.0, 1.0])
-                _mc1.progress(_frac, text=f"Готово: {_jcur_t} из {_jtot_t} | {_eta_txt}")
-                if _mc2.button("🔄 Обновить статус", key="btn_top_job_ref", use_container_width=True):
-                    st.rerun()
+                _mc1, _mc2, _mc3 = st.columns([3.2, 1.0, 1.0])
+                _mc1.progress(_frac, text=_eta_txt)
+                if _mc2.button("🔄 Обновить статус", key="btn_top_job_ref", use_container_width=True): st.rerun()
                 if _mc3.button("⏹️ Остановить", key="btn_top_job_stop", use_container_width=True):
                     _tj_cx.execute("UPDATE jobs SET status='paused', updated_at=? WHERE job_id=?", (datetime.now().isoformat(), _jid_t))
-                    _tj_cx.commit()
-                    st.rerun()
+                    _tj_cx.commit(); st.rerun()
             elif _jst_t == "done":
-                st.success(f"✅ **Последний пакет завершён (`{_jid_t}`):** {_jstep_t}")
+                _dc1, _dc2 = st.columns([4.0, 1.0])
+                _dc1.success(f"✅ **Последний пакет завершён (`{_jid_t}`):** {_jstep_t}")
+                if _dc2.button("✖️ Скрыть отчёт", key="btn_dismiss_batch_rep", use_container_width=True):
+                    _tj_cx.execute("UPDATE jobs SET status='archived' WHERE job_id LIKE 'BATCH_%' AND status='done'")
+                    _tj_cx.commit(); st.rerun()
+                if _rep_d.get("rows"):
+                    with st.expander(f"📊 Подробный отчёт по пакету ({len(_rep_d['rows'])} файл. — разрез по файлам, источникам и полноте выгрузки)", expanded=False):
+                        import pandas as _pd_rep
+                        st.markdown("**1. Сводка по обработанным файлам и полноте извлечения:**")
+                        _df_r = _pd_rep.DataFrame([{"Файл": x["file"], "Полезн. стр.": x["pages"], "Извлечено карт.": x["extracted"], "Сохранено в БД": x["saved"], "Числовых норм": x["metrics"], "Полнота (%)": f"{x.get('completeness', 100)}%", "Время (мин)": x["min"], "Расход ($)": x["usd"], "Статус": ("⚠️ Низкая полнота" if x.get("weak") else "✅ Норма")} for x in _rep_d["rows"]])
+                        st.dataframe(_df_r, use_container_width=True, hide_index=True)
+                        _all_srcs = [s for x in _rep_d["rows"] for s in (x.get("sources") or [])]
+                        if _all_srcs:
+                            st.markdown("**2. Разрез по извлечённым первоисточникам (`sources`):**")
+                            _df_s = _pd_rep.DataFrame([{"Первоисточник": s["source"], "Файл пакета": s["file"], "Карточек": s["cards"], "Числовых норм": s["metrics"]} for s in _all_srcs])
+                            st.dataframe(_df_s, use_container_width=True, hide_index=True)
+                        _weak_files = [x for x in _rep_d["rows"] if x.get("weak") and Path(x.get("path", "")).exists()]
+                        if _weak_files and st.button(f"🔄 Допрогнать слабые файлы через OCR/Reasoner ({len(_weak_files)} шт.)", key="btn_retry_weak_batch"):
+                            _wb_dir = Path("backups/_job_queue") / ("BATCH_WEAK_" + datetime.now().strftime("%H%M%S"))
+                            _wb_dir.mkdir(parents=True, exist_ok=True)
+                            _wb_list = [{"path": x["path"], "name": x["file"], "useful_pages": x["pages"]} for x in _weak_files]
+                            (_wb_dir / "manifest.json").write_text(json.dumps({"files": _wb_list, "source_name": "Допрогон слабых файлов пакета", "save_brands": True, "routing_mode": "reasoner", "workers": 4}, ensure_ascii=False), encoding="utf-8")
+                            _wjid = "BATCH_WEAK_" + datetime.now().strftime("%H%M%S")
+                            _tj_cx.execute("INSERT OR REPLACE INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, save_brands, ai_audit, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (_wjid, str(_wb_dir / "manifest.json"), f"Допрогон ({len(_wb_list)} файл.)", _wjid, "Допрогон слабых файлов", "[]", 1, 1, "queued", 0, len(_wb_list), f"Допрогон {len(_wb_list)} слабых файлов...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
+                            _tj_cx.commit(); _ensure_bg_worker_started(); st.rerun()
 
         if st.session_state.get("rag_ds_result"):
             st.error(f"🔔 **Напоминание Суперадмину:** у вас есть **{len(st.session_state['rag_ds_result']['cards'])}** извлечённых карточек, которые **ещё не сохранены** в `knowledge_core/`!")
@@ -1463,7 +1489,7 @@ def render_superadmin_cabinet() -> None:
 
                             st.session_state["vol_pipe_stop"] = True
                             st.warning("⏹️ Запрошена остановка: конвейер остановится сразу после завершения текущего тома.")
-                        _render_bg_job_monitor(_plan["file_hash"])
+                        pass
 
                         if _low_vols and len(_done_set) == _tot_v:
                             if _c_fix.button(f"🎯 Допрогнать слабые тома ({len(_low_vols)} шт.) через Tesseract 5", disabled=_is_busy, key="vol_fix_low_btn"):
@@ -1551,7 +1577,8 @@ def render_superadmin_cabinet() -> None:
                     for _fi, (_fn, _fb) in enumerate(file_items):
                         _fp = _bdir / f"{_fi:03d}_{_fn}"
                         _fp.write_bytes(_fb)
-                        _man_list.append({"path": str(_fp), "name": _fn})
+                        _pg_est = max(1, len(load_document_pages(_fn, _fb)))
+                        _man_list.append({"path": str(_fp), "name": _fn, "useful_pages": _pg_est})
                     (_bdir / "manifest.json").write_text(json.dumps({"files": _man_list, "source_name": rag_src_man.strip() or doc_label, "save_brands": bool(save_brands_opt), "routing_mode": routing_mode, "workers": eff_workers}, ensure_ascii=False), encoding="utf-8")
                     from kb_engine.kb_storage import ensure_jobs_schema
                     _jcx = ensure_jobs_schema()
