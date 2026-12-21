@@ -32,16 +32,23 @@ def init_kb_schema(cx: sqlite3.Connection) -> None:
     )
     cx.commit()
 
-def detect_species_shard(sp: str) -> str:
-    s = (sp or str()).lower()
-    if chr(44) in s or 'все' in s or 'межвид' in s or not s.strip(): return 'general'
-    if any(k in s for k in ('крс', 'крупный рогатый', 'коров', 'тел', 'бык', 'нетел')): return 'cattle'
-    if any(k in s for k in ('свин', 'порос', 'хряк', 'свиномат')): return 'swine'
-    if any(k in s for k in ('птиц', 'кур', 'цыпл', 'бройл', 'индей', 'утк', 'гус')): return 'poultry'
-    if any(k in s for k in ('мрс', 'овц', 'овец', 'ягн', 'коз', 'баран')): return 'small_ruminants'
-    if any(k in s for k in ('лошад', 'жереб', 'кобыл', 'конь')): return 'equine'
-    if any(k in s for k in ('собак', 'щен', 'кошк', 'кот', 'мелк')): return 'pets'
-    return 'general'
+def detect_species_shard(text: str) -> str:
+    t = (text or "").lower()
+    if any(w in t for w in ("лосос", "форел", "акварус", "осетр", "карп", "рыб")):
+        return "aquaculture"
+    if any(w in t for w in ("крупного рогатого", "крупного и мелкого рогатого", "жвачных", "коров", "нетел", "телят", "бычк", "нодулярного дерматита", "узелкового дерматита", "эмфизематозного карбункула", "мастит")):
+        return "cattle"
+    if any(w in t for w in ("птиц", "кур", "цыплят", "бройлер", "индеек", "индюшат", "утят", "уток", "гусят", "гусей", "цесарок", "голуб", "ньюкасл", "марека", "гамборо", "бурсальной", "бронхита кур", "ларинготрахеит")):
+        return "poultry"
+    if any(w in t for w in ("свиней", "свинь", "поросят", "свиноматок", "хряк")):
+        return "swine"
+    if any(w in t for w in ("овец", "коз", "ягнят", "баранов", "мелких жвачных", "мелкого рогатого")):
+        return "small_ruminants"
+    if any(w in t for w in ("лошад", "жеребят", "кобыл", "верблюд", "мулов", "ослов", "сапа")):
+        return "equine"
+    if any(w in t for w in ("кролик", "миксоматоз", "вгбк", "геморрагической болезни кроликов", "пушн", "норок", "песц", "лисиц", "енотовидн", "собак", "кошек", "хорьк", "плотоядн")):
+        return "pets"
+    return "general"
 
 def upsert_card_to_sqlite(cx: sqlite3.Connection, c: Dict[str, Any]) -> None:
     mid = str(c.get('mf_id') or '')

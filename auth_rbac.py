@@ -339,7 +339,7 @@ def _render_instructions_registry_ui():
                             if _ht2.get(_k2):
                                 st.markdown(f"#### {_lbl}")
                                 st.markdown(_ht2[_k2])
-                with st.expander("📋 Официальная инструкция (Tier 1 — ключевые параметры)", expanded=True):
+                with st.expander("📋 Официальная инструкция (Tier 1 — ключевые параметры)", expanded=False):
                     st.markdown(f"- **Препарат:** {_det['trade_name']} | **Вид:** `{_det['species_shard']}` | **РУ:** `{_det['reg_number'] or 'не указан'}`")
                     st.markdown(f"- **Состав / ДВ / Штаммы:** {_det['antigens_or_inn']}")
                     st.markdown(f"- **Показания:** {_det['indications']}")
@@ -1277,6 +1277,9 @@ def render_superadmin_cabinet() -> None:
             st.rerun()
 
         key_badge = "🟢 Ключ активен (контакт с DeepSeek API установлен)" if ds_key else "🔴 Требуется API-ключ"
+        from kb_engine.deepseek_pricing import render_pricing_memo_markdown as _rpm_vis
+        with st.expander("💡 Памятка по актуальным тарифам DeepSeek API (24/7) и экономии до 90% на Context Caching", expanded=False):
+            st.markdown(_rpm_vis())
         with st.expander(f"⚙️ Настройки ключа DeepSeek (.env), модели и потоков | {key_badge}", expanded=not bool(ds_key)):
             k1, k2 = st.columns([1.4, 1.2])
             up_env = k1.file_uploader("Загрузить .env с флешки:", type=["env", "txt"], key="rag_env_up")
@@ -1574,8 +1577,10 @@ def render_superadmin_cabinet() -> None:
             if st.button("📥 Пополнить Реестр базовыми стандартами ЕАЭС / EUCAST / CLSI / WOAH (0 токенов)", key="btn_seed_core_stds"):
                 from pilot_kb_lab import seed_core_regulatory_standards_backlog
                 _add_s = seed_core_regulatory_standards_backlog()
-                st.success(f"✅ Добавлено базовых стандартов в очередь: {_add_s} шт." if _add_s else "ℹ️ Все базовые стандарты уже находятся в Реестре.")
+                st.session_state["_backlog_flash"] = (f"✅ Добавлено базовых стандартов в очередь: {_add_s} шт." if _add_s else "ℹ️ Все 50 базовых стандартов уже загружены в Реестр.")
                 st.rerun()
+            if st.session_state.get("_backlog_flash"):
+                st.success(st.session_state.pop("_backlog_flash"))
             if mand_items:
                 _act_m = [x for x in mand_items if x.get("status") == "В поиске"]
                 _sc1, _sc2, _sc3, _sc4 = st.columns([1.5, 1.2, 1.3, 1.2])
@@ -1676,6 +1681,9 @@ def render_instructions_registry_page():
         try:
             _rq = urllib.request.Request("https://api.deepseek.com/user/balance", headers={"Authorization": f"Bearer {_ak}", "User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(_rq, timeout=8) as _rs: _bd = json.loads(_rs.read().decode("utf-8"))
+            from kb_engine.deepseek_pricing import render_pricing_memo_markdown as _rpm_reg
+            with st.expander("💡 Памятка по актуальным тарифам DeepSeek API (24/7) и экономии до 90% на Context Caching", expanded=False):
+                st.markdown(_rpm_reg())
             _bis = _bd.get("balance_infos") or []
             _cny = sum(float(x.get("total_balance") or 0) for x in _bis if x.get("currency") == "CNY")
             _usd = sum(float(x.get("total_balance") or 0) for x in _bis if x.get("currency") == "USD")
