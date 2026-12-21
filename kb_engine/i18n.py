@@ -30,6 +30,28 @@ UI_DICT: Dict[str, Dict[str, str]] = {
         "conc_req_btn": "✨ Запросить подключение модуля",
         "conc_req_ok": "✅ Запрос на подключение модуля отправлен администратору! Мы свяжемся с вами.",
     },
+    
+    "kz": {
+        "lang_label": "Интерфейс тілі / Язык",
+        "user_badge": "Пайдаланушы",
+        "logout": "Шығу",
+        "select_mod": "Платформа модулін таңдаңыз:",
+        "conc_title": "БИОЭКСПЕРТ: AI-КӨМЕКШІ ЖӘНЕ КЛИНИКАЛЫҚ КОНСЬЕРЖ",
+        "conc_sub": "Дәлелді ветеринариялық талдау, патоморфология (фото) және ЕАЭО/МНН хаттамалары",
+        "mod_cabinet": "Жеке кабинет",
+        "mod_colostrum": "Уыз банкі",
+        "mod_calves": "Жаңа туған бұзауларды қоректендіру",
+        "mod_mr": "Сүт алмастырғыш (ЗЦМ) және бұзау",
+        "mod_budget": "Табынның азық бюджеті",
+        "mod_abx": "Антибиотиктер (EUCAST)",
+        "mod_biochem": "ІҚМ қан биохимиясы",
+        "mod_vac": "Вакцинация сызбаларының аудиті",
+        "mod_rations": "ІҚМ рациондары және аудиті",
+        "mod_pbpk": "PBPK және күту мерзімдері (MRL)",
+        "mod_b2c": "AI-Көмекші «Биоэксперт»",
+        "mod_reg": "Нұсқаулықтар тізілімі",
+        "mod_admin": "Суперадмин кабинеті",
+    },
     "en": {
         "user_lbl": "User",
         "lang_lbl": "Interface language",
@@ -107,31 +129,34 @@ PHRASE_RU_EN: Dict[str, str] = {
     "Блок 3. 📊 Сводный баланс питания, графики и физиологическая безопасность смеси": "Block 3. 📊 Nutrient Balance, Charts & Physiological Safety",
 }
 
+PHRASE_RU_KZ: Dict[str, str] = {"БИОЭКСПЕРТ:": "БИОЭКСПЕРТ:", "Прогноз с/с* привеса": "Тәуліктік өсім болжамы", "Риск диареи и энтерита": "Диарея және энтерит қаупі", "Себестоимость 1 кг привеса": "1 кг өсімнің өзіндік құны", "Эффект группы": "Топтық экономикалық тиімділік"}
+
 def tr_phrase(text: str, lang: str = "ru") -> str:
-    if lang != "en" or not isinstance(text, str) or not text:
+    if lang not in ("en", "kz") or not isinstance(text, str) or not text:
         return text
     out = text
-    for ru_s, en_s in PHRASE_RU_EN.items():
+    src_map = PHRASE_RU_KZ if lang == "kz" else PHRASE_RU_EN
+    for ru_s, en_s in src_map.items():
         if ru_s in out:
             out = out.replace(ru_s, en_s)
     return out
 
 def apply_safe_ui_i18n(st_mod, lang: str = "ru") -> None:
-    if lang != "en" or getattr(st_mod, "_bio_i18n_wrapped", False):
+    if lang not in ("en", "kz") or getattr(st_mod, "_bio_i18n_wrapped", False):
         return
     st_mod._bio_i18n_wrapped = True
     for fn_name in ("markdown", "subheader", "header", "caption"):
         orig = getattr(st_mod, fn_name)
         def _mk_wrap(f):
             def _w(body, *a, **kw):
-                return f(tr_phrase(body, "en") if isinstance(body, str) else body, *a, **kw)
+                return f(tr_phrase(body, lang) if isinstance(body, str) else body, *a, **kw)
             return _w
         setattr(st_mod, fn_name, _mk_wrap(orig))
     orig_metric = st_mod.metric
     def _w_metric(label, value, delta=None, *a, **kw):
-        return orig_metric(tr_phrase(label, "en"), tr_phrase(value, "en") if isinstance(value, str) else value, tr_phrase(delta, "en") if isinstance(delta, str) else delta, *a, **kw)
+        return orig_metric(tr_phrase(label, lang), tr_phrase(value, lang) if isinstance(value, str) else value, tr_phrase(delta, lang) if isinstance(delta, str) else delta, *a, **kw)
     st_mod.metric = _w_metric
     orig_tabs = st_mod.tabs
     def _w_tabs(tabs_list, *a, **kw):
-        return orig_tabs([tr_phrase(x, "en") for x in tabs_list], *a, **kw)
+        return orig_tabs([tr_phrase(x, lang) for x in tabs_list], *a, **kw)
     st_mod.tabs = _w_tabs

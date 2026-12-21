@@ -45,6 +45,44 @@ def run_worker_once() -> bool:
     if not row:
         cx.close()
         return False
+    if str(row["job_id"]).startswith("BATCH_"):
+        from kb_engine.multiformat_loader import load_document_pages
+        from pilot_kb_lab import prescan_document_value_and_cost, run_deepseek_multithreaded_extraction, save_verified_cards_to_kb
+        api_key = load_deepseek_api_key()
+        man = json.loads(Path(row["file_path"]).read_text(encoding="utf-8"))
+        flist = man.get("files") or []
+        tot_f = max(1, len(flist))
+        stop_ev = threading.Event()
+        threading.Thread(target=_hb_loop, args=(row["job_id"], stop_ev), daemon=True).start()
+        saved_tot, usd_tot = 0, 0.0
+        try:
+            for idx_f, item in enumerate(flist, 1):
+                st_now = cx.execute("SELECT status FROM jobs WHERE job_id=?", (row["job_id"],)).fetchone()
+                if st_now and st_now[0] == "paused":
+                    return True
+                cx.execute("UPDATE jobs SET status=?, cur_vol=?, tot_vols=?, step_text=?, updated_at=?, heartbeat_at=? WHERE job_id=?", ("running", idx_f - 1, tot_f, f"Файл {idx_f}/{tot_f}: {item['name']}...", datetime.now().isoformat(), time.time(), row["job_id"]))
+                cx.commit()
+                fp = Path(item["path"])
+                fb = fp.read_bytes()
+                pgs = load_document_pages(item["name"], fb)
+                sc = prescan_document_value_and_cost(pgs, fb, item["name"], 0)
+                if sc.get("useful_pages"):
+                    res = run_deepseek_multithreaded_extraction(sc, api_key, man.get("routing_mode", "auto"), int(man.get("workers", 4)), man.get("source_name") or item["name"], save_brands=bool(man.get("save_brands", True)))
+                    cards = res.get("cards") or []
+                    for c in cards:
+                        c["audit_status"] = "green"
+                    na, _ = save_verified_cards_to_kb(cards, res.get("scan_meta"))
+                    saved_tot += na
+                    usd_tot += float((res.get("stats") or {}).get("usd", 0.0))
+            cx.execute("UPDATE jobs SET status=?, cur_vol=?, tot_vols=?, step_text=?, updated_at=?, heartbeat_at=? WHERE job_id=?", ("done", tot_f, tot_f, f"Пакет завершён (+{saved_tot} карт., расход ${usd_tot:.4f})", datetime.now().isoformat(), time.time(), row["job_id"]))
+            cx.commit()
+        except Exception as exc:
+            cx.execute("UPDATE jobs SET status=?, step_text=?, updated_at=? WHERE job_id=?", ("failed", f"Ошибка пакета: {str(exc)[:140]}", datetime.now().isoformat(), row["job_id"]))
+            cx.commit()
+        finally:
+            stop_ev.set()
+            cx.close()
+        return True
     jid = row["job_id"]
     cx.execute(
         "UPDATE jobs SET status=?, heartbeat_at=?, updated_at=? WHERE job_id=?",

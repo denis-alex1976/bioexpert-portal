@@ -18,7 +18,8 @@ def render_b2c_assistant_module(current_user: Optional[Dict[str, Any]] = None) -
     st.markdown(f"<div class='top-sticky-module-title'>{_tr('conc_title', _ulang)}</div>", unsafe_allow_html=True)
     st.caption(_tr("conc_sub", _ulang))
     uname = (current_user or {}).get("username", "specialist")
-    ds_key = st.session_state.get("deepseek_api_key") or os.getenv("DEEPSEEK_API_KEY", "")
+    from pilot_kb_lab import load_deepseek_api_key as _ld_k
+    ds_key = st.session_state.get("deepseek_api_key") or os.getenv("DEEPSEEK_API_KEY", "") or _ld_k()
 
     tab_consult, tab_archive = st.tabs(["🩺 Клинический и фото-разбор", "🗂️ Архив кейсов и фото-банк"])
 
@@ -57,11 +58,34 @@ def render_b2c_assistant_module(current_user: Optional[Dict[str, Any]] = None) -
                         st.warning(f"⚠️ {', '.join(qc['issues'])}")
 
         sel_tags = st.multiselect("Быстрые теги макроскопических и клинических признаков:", MACRO_QUICK_TAGS, key="b2c_mod_tags")
+        with st.expander("🎙️ Голосовой ввод анамнеза / патвскрытия (микрофон, без затрат токенов)", expanded=False):
+            _vc1, _vc2 = st.columns([1.3, 1.2])
+            _aud_note = _vc1.audio_input("Записать голосовую заметку врача:", key="b2c_mod_audio")
+            if _aud_note is not None:
+                _vc1.caption(f"🟢 Аудиозапись прикреплена ({len(_aud_note.getvalue())//1024} КБ)")
+            with _vc2:
+                import streamlit.components.v1 as _stc_v
+                _s_lang = "en-US" if _ulang == "en" else "ru-RU"
+                _stc_v.html(f"""<div style="font-family:sans-serif;font-size:13px;">
+                <button id="recBtn" onclick="startDict()" style="padding:7px 14px;border-radius:8px;border:1px solid #166534;background:#dcfce7;color:#14532d;font-weight:600;cursor:pointer;">🎤 Надиктовать текст (RU/EN)</button>
+                <div id="vOut" style="margin-top:6px;padding:6px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;min-height:36px;color:#0f172a;">Нажмите кнопку и говорите...</div>
+                <script>
+                function startDict(){{
+                  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                  if(!SR){{ document.getElementById('vOut').innerText='Браузер не поддерживает SpeechRecognition (используйте Edge/Chrome)'; return; }}
+                  const r = new SR(); r.lang='{_s_lang}'; r.interimResults=true; r.continuous=true;
+                  document.getElementById('recBtn').innerText='🔴 Идёт запись... (говорите)';
+                  r.onresult=(e)=>{{ let t=''; for(let i=0;i<e.results.length;i++) t+=e.results[i][0].transcript+' '; document.getElementById('vOut').innerText=t; }};
+                  r.onerror=(e)=>{{ document.getElementById('recBtn').innerText='🎤 Повторить запись'; }};
+                  r.start();
+                }}
+                </script></div>""", height=95)
         anamnesis = st.text_area("Анамнез и клинические признаки (температура, падёж, динамика, кормление):", height=85, key="b2c_mod_anam")
+        vac_scheme_in = st.text_input("Текущая схема вакцинаций и последние обработки (препараты, серии, сроки ввода):", key="b2c_mod_vac_sch")
         macro_desc = st.text_area("Описание патологических изменений (локализация, цвет, консистенция, размеры очагов, экссудат):", height=85, key="b2c_mod_macro")
 
         b1, b2 = st.columns([1.4, 1.0])
-        use_llm = b1.checkbox("Подключить ИИ-синтез ответа (DeepSeek, строго по МНН/АДВ)", value=bool(ds_key), disabled=not bool(ds_key), key="b2c_mod_llm")
+        use_llm = b1.checkbox("Подключить клинический ИИ-синтез ответа (строго по МНН/АДВ)", value=bool(ds_key), disabled=not bool(ds_key), key="b2c_mod_llm")
         if b2.button("🔍 Провести доказательный разбор", type="primary", use_container_width=True, key="b2c_mod_run"):
             if not (anamnesis.strip() or macro_desc.strip() or sel_tags):
                 st.warning("Введите анамнез, описание признаков или выберите хотя бы один тег.")
@@ -71,7 +95,7 @@ def render_b2c_assistant_module(current_user: Optional[Dict[str, Any]] = None) -
                         species="" if sel_shard == "general" else sp_label,
                         age_group=age_group,
                         organ_system=organ_sys,
-                        anamnesis=anamnesis,
+                        anamnesis=(anamnesis + (f"\nТекущая схема вакцинаций по данным хозяйства: {vac_scheme_in}" if vac_scheme_in.strip() else "")),
                         macro_description=macro_desc,
                         selected_tags=sel_tags,
                         photos_bytes=[p["bytes"] for p in prepared_photos],

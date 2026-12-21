@@ -271,7 +271,6 @@ def _render_instructions_registry_ui():
             from kb_engine.deepseek_pricing import estimate_batch_cache_economics, render_pricing_memo_markdown
             _iec = estimate_batch_cache_economics(max(1, len(_nq)) * (2 if _it2 else 1), 320, 1500, 900 if _it2 else 550)
             st.info(f"📊 **Итого новых ({len(_nq)} из {len(_iups)}):** ⏱️ ~{round(_tm, 1)} мин | Батчей: **{_iec['batches']}** | Доля Cache Hit ($0.028/1M): **{_iec['hit_pct']}%** | К оплате с кэшем: **~{_iec['with_cache_usd']:.3f} USD (~{_iec['with_cache_byn']:.2f} BYN)** | Экономия на кэше: **~{_iec['saved_usd']:.3f} USD (~{_iec['saved_byn']:.2f} BYN, -{_iec['save_pct']}%)**")
-            st.markdown(render_pricing_memo_markdown())
             if _nq and st.button(f"🚀 Запустить в фоне ({len(_nq)} шт.)", type="primary", key="btn_inst_bg"):
                 _bid = "INST_BATCH_" + datetime.now().strftime("%y%m%d_%H%M%S")
                 _bd = Path("backups/_inst_queue") / _bid; _bd.mkdir(parents=True, exist_ok=True); _fl = []
@@ -1298,6 +1297,39 @@ def render_superadmin_cabinet() -> None:
             ds_workers = st.session_state.get("rag_ds_wrk", 4)
             rag_src_man = st.session_state.get("rag_src_man", "")
 
+        from kb_engine.kb_storage import ensure_jobs_schema as _ejs_top
+        _tj_cx = _ejs_top()
+        _act_j = _tj_cx.execute("SELECT job_id, file_name, status, cur_vol, tot_vols, step_text, started_at, heartbeat_at FROM jobs WHERE status IN ('queued','running') ORDER BY updated_at DESC LIMIT 1").fetchone()
+        if not _act_j:
+            _act_j = _tj_cx.execute("SELECT job_id, file_name, status, cur_vol, tot_vols, step_text, started_at, heartbeat_at FROM jobs WHERE job_id LIKE 'BATCH_%' ORDER BY updated_at DESC LIMIT 1").fetchone()
+        if _act_j:
+            _jid_t, _jfn_t, _jst_t, _jcur_t, _jtot_t, _jstep_t, _jstart_t, _jhb_t = _act_j
+            if _jst_t in ("queued", "running"):
+                _frac = min(1.0, max(0.02, float(_jcur_t or 0) / max(1, int(_jtot_t or 1))))
+                _lag_s = time.time() - float(_jhb_t or time.time())
+                _st_lbl = "🟢 Воркер активно работает" if _lag_s < 35 else ("🟡 Идёт глубокий анализ документа..." if _lag_s < 150 else "🔴 Процесс приостановлен")
+                try:
+                    _el_min = max(0.1, (datetime.now() - datetime.fromisoformat(str(_jstart_t))).total_seconds() / 60.0)
+                except Exception:
+                    _el_min = 0.5
+                if int(_jcur_t or 0) > 0 and int(_jtot_t or 0) > int(_jcur_t or 0):
+                    _rem_min = round((int(_jtot_t) - int(_jcur_t)) * (_el_min / int(_jcur_t)), 1)
+                    _fin_hm = (datetime.now() + timedelta(minutes=_rem_min)).strftime("%H:%M")
+                    _eta_txt = f"Прошло: {round(_el_min, 1)} мин | Осталось: ~{_rem_min} мин (финиш ~{_fin_hm} Минск)"
+                else:
+                    _eta_txt = f"Прошло: {round(_el_min, 1)} мин | Идёт обработка первого файла (расчёт остатка появится после 1-го файла)"
+                st.info(f"⚙️ **Фоновый конвейер (`{_jid_t}`):** {_jstep_t} — {_st_lbl}")
+                _mc1, _mc2, _mc3 = st.columns([3.0, 1.0, 1.0])
+                _mc1.progress(_frac, text=f"Готово: {_jcur_t} из {_jtot_t} | {_eta_txt}")
+                if _mc2.button("🔄 Обновить статус", key="btn_top_job_ref", use_container_width=True):
+                    st.rerun()
+                if _mc3.button("⏹️ Остановить", key="btn_top_job_stop", use_container_width=True):
+                    _tj_cx.execute("UPDATE jobs SET status='paused', updated_at=? WHERE job_id=?", (datetime.now().isoformat(), _jid_t))
+                    _tj_cx.commit()
+                    st.rerun()
+            elif _jst_t == "done":
+                st.success(f"✅ **Последний пакет завершён (`{_jid_t}`):** {_jstep_t}")
+
         if st.session_state.get("rag_ds_result"):
             st.error(f"🔔 **Напоминание Суперадмину:** у вас есть **{len(st.session_state['rag_ds_result']['cards'])}** извлечённых карточек, которые **ещё не сохранены** в `knowledge_core/`!")
 
@@ -1362,7 +1394,15 @@ def render_superadmin_cabinet() -> None:
         _render_global_active_jobs()
         from kb_engine.kb_storage import ensure_jobs_schema as _ejs_u
         _has_active_job = bool(_ejs_u().execute("SELECT 1 FROM jobs WHERE status IN (?,?)", ("running", "queued")).fetchone())
-        up_files = None if _has_active_job else st.file_uploader("Загрузить научный источник или пачку сканов (PDF, DOCX, XLSX/CSV, HTML, TXT, фото/сканы JPG/PNG/TIFF/GIF):", accept_multiple_files=True, key="rag_up_file")
+        _ug_gen = int(st.session_state.get("rag_up_gen", 0))
+        _upc1, _upc2 = st.columns([3.2, 1.0])
+        up_files = None if _has_active_job else _upc1.file_uploader("Загрузить научный источник или пачку сканов (PDF, DOCX, XLSX/CSV, HTML, TXT, фото/сканы JPG/PNG/TIFF/GIF):", accept_multiple_files=True, key=f"rag_up_file_{_ug_gen}")
+        if not _has_active_job:
+            _upc2.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+            if _upc2.button("🗑️ Очистить файлы", key="btn_clr_rag_files", use_container_width=True):
+                st.session_state["rag_up_gen"] = _ug_gen + 1
+                st.session_state.pop("rag_ds_result", None)
+                st.rerun()
         if up_files:
             up_files = sorted(up_files, key=lambda f: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", f.name)])
             up_rag_doc = up_files[0]
@@ -1383,7 +1423,7 @@ def render_superadmin_cabinet() -> None:
                     else:
                         _plan = probe_large_pdf_plan(file_items[0][1], file_items[0][0], 20)
                         st.session_state["rag_pdf_plan_cache"] = {"sig": batch_sig, "plan": _plan}
-                    if _plan["total_pages"] > 25:
+                    if _plan["total_pages"] >= 20:
                         _tot_v = len(_plan["volumes"])
                         _done_set = set(_plan["done_vols"])
                         from kb_engine.kb_storage import ensure_jobs_schema as _ejs
@@ -1400,7 +1440,7 @@ def render_superadmin_cabinet() -> None:
                         _v_aud = _vc2.checkbox("🎯 ИИ-аудит полноты с автодобором пропусков", value=True, disabled=_is_busy, key="vol_aud_chk")
                         _cov = get_volume_coverage_report(_plan["file_hash"], _plan["total_pages"], 20)
                         _low_vols = [x["vol"] for x in _cov if x["low"]]
-                        with st.expander(f"📊 Аудитор полноты монографии (слабых томов: {len(_low_vols)} из {_tot_v})", expanded=bool(_low_vols and len(_done_set) == _tot_v)):
+                        with st.expander(f"📊 Аудитор полноты монографии (слабых томов: {len(_low_vols)} из {_tot_v})", expanded=False):
                             st.caption(" | ".join([f"Т.{x['vol']:02d}: {x['cards']}к/{x['metrics']}м{'⚠️' if x['low'] else ''}" for x in _cov]))
                         _rem_v = [i + 1 for i in range(_tot_v) if (i + 1) not in _done_set]
                         _c_go, _c_stop, _c_fix = st.columns([2, 1, 2])
@@ -1490,16 +1530,38 @@ def render_superadmin_cabinet() -> None:
                 f"• **Язык документа:** {scan['language']}\n\n"
                 f"• **Полезных страниц:** {len(scan['useful_pages'])} из {scan['total_pages']}{ocr_note}\n\n"
                 f"• **Индекс научной плотности и ценности:** {scan['value_score_pct']}% (обнаружено {scan['metrics_detected']} числовых показателей)\n\n"
-                f"• **Прогноз времени (авто: {eff_workers} потока):** ~{scan['est_sec']} сек\n\n"
+                f"• **Прогноз времени (полный конвейер с аудитом и БД):** ~{max(1.0, round(len(scan['useful_pages']) * 0.45, 1))} мин\n\n"
                 f"• **Ожидаемая стоимость:** ~{scan['est_usd']:.3f} USD ({scan['est_byn']:.2f} BYN)"
             )
             from kb_engine.deepseek_pricing import estimate_batch_cache_economics, render_pricing_memo_markdown
             _sb_n = max(1, (len(scan['useful_pages']) + 4) // 5)
             _sec_ec = estimate_batch_cache_economics(_sb_n, 950, 2100, 1200)
             st.caption(f"⚡ Экономика кэша пакета: батчей **{_sec_ec['batches']}** | Cache Hit ($0.028/1M): **{_sec_ec['hit_pct']}%** | С кэшем: **~{_sec_ec['with_cache_usd']:.3f} USD (~{_sec_ec['with_cache_byn']:.2f} BYN)** vs без кэша ~{_sec_ec['no_cache_usd']:.3f} USD (экономия **~{_sec_ec['saved_usd']:.3f} USD / ~{_sec_ec['saved_byn']:.2f} BYN**)")
-            st.markdown(render_pricing_memo_markdown())
             save_brands_opt = st.checkbox("🏷️ Извлекать и сохранять торговые марки препаратов (brand_names) отдельно от МНН", value=True, key="rag_save_brands_chk")
-            if st.button("🚀 Запустить многопоточное извлечение знаний", type="primary", key="rag_run_ds_btn"):
+            file_items = [(f.name, f.getvalue()) for f in up_files]
+            _use_bg_batch = (len(scan["useful_pages"]) >= 20 or len(file_items) >= 2)
+            _bc_l, _bc_r = st.columns([1.3, 1.0]) if _use_bg_batch else (st.container(), None)
+            if _use_bg_batch and _bc_l.button(f"⚙️ Запустить пакетную обработку в фоне ({len(file_items)} файл. / {len(scan['useful_pages'])} стр. — автономно)", type="primary", disabled=bool(st.session_state.get("rag_ds_result") or _has_active_job), key="rag_run_bg_batch_btn", use_container_width=True):
+                if not ds_key:
+                    st.error("⚠️ Сначала подключите DEEPSEEK_API_KEY!")
+                else:
+                    _bdir = Path("backups/_job_queue") / ("BATCH_" + batch_sig[:12])
+                    _bdir.mkdir(parents=True, exist_ok=True)
+                    _man_list = []
+                    for _fi, (_fn, _fb) in enumerate(file_items):
+                        _fp = _bdir / f"{_fi:03d}_{_fn}"
+                        _fp.write_bytes(_fb)
+                        _man_list.append({"path": str(_fp), "name": _fn})
+                    (_bdir / "manifest.json").write_text(json.dumps({"files": _man_list, "source_name": rag_src_man.strip() or doc_label, "save_brands": bool(save_brands_opt), "routing_mode": routing_mode, "workers": eff_workers}, ensure_ascii=False), encoding="utf-8")
+                    from kb_engine.kb_storage import ensure_jobs_schema
+                    _jcx = ensure_jobs_schema()
+                    _jid = "BATCH_" + batch_sig[:12] + "_" + datetime.now().strftime("%H%M%S")
+                    _jcx.execute("INSERT OR REPLACE INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, save_brands, ai_audit, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (_jid, str(_bdir / "manifest.json"), doc_label, batch_sig[:12], rag_src_man.strip() or doc_label, "[]", int(save_brands_opt), 1, "queued", 0, len(_man_list), f"Пакет из {len(_man_list)} файлов поставлен в очередь...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
+                    _jcx.commit(); _ensure_bg_worker_started()
+                    st.session_state["rag_up_gen"] = int(st.session_state.get("rag_up_gen", 0)) + 1
+                    st.rerun()
+            _fast_col = _bc_r if _bc_r is not None else _bc_l
+            if _fast_col.button("⚡ Быстрый разбор в браузере (для малых файлов)", type=("secondary" if _use_bg_batch else "primary"), disabled=bool(st.session_state.get("rag_ds_result") or _has_active_job), key="rag_run_ds_btn", use_container_width=True):
                 if not ds_key:
                     st.error("⚠️ Сначала подключите DEEPSEEK_API_KEY!")
                 elif scan["useful_pages"]:
@@ -1519,38 +1581,66 @@ def render_superadmin_cabinet() -> None:
                 f"✅ **Готово!** Всего карточек: **{len(cards_cur)}** (🟢 Авто-верифицировано: **{len(green_c)}**, 🟡 Требуют внимания: **{len(yellow_c)}**) | "
                 f"Полнота цифр: **{res_ds['recall_pct']}%** | Потоки: chat={res_ds['stats']['chat_batches']}, reasoner={res_ds['stats']['reasoner_batches']}, кэш={res_ds['stats']['cache_hits']} | Расход: **${res_ds['stats']['usd']:.5f} ({res_ds['stats']['byn']:.4f} BYN)**"
             )
-            act_c1, act_c2 = st.columns(2)
-            if green_c and act_c1.button(f"⚡ Авто-утвердить все проверенные (🟢 {len(green_c)} шт.) в 1 клик", type="primary", key="rag_commit_green", use_container_width=True):
+            act_c1, act_c2, act_c3 = st.columns(3)
+            if act_c1.button(f"⚡ Утвердить и сохранить ВСЕ ({len(cards_cur)} шт.) в БД", type="primary", key="rag_commit_all_now", use_container_width=True):
+                _pb_s = st.progress(0, text="Сохранение карточек в knowledge_core/...")
+                _t0_s = time.time()
+                _tot_s = max(1, len(cards_cur))
+                _n_add_t, _n_mrg_t = 0, 0
+                for _bi in range(0, _tot_s, 20):
+                    _chunk = cards_cur[_bi:_bi+20]
+                    for _cc in _chunk:
+                        _cc["audit_status"] = "green"
+                    _na, _nm = save_verified_cards_to_kb(_chunk, res_ds.get("scan_meta"))
+                    _n_add_t += _na; _n_mrg_t += _nm
+                    _done_s = min(_tot_s, _bi + len(_chunk))
+                    _el_s = max(0.1, time.time() - _t0_s)
+                    _rem_s = round((_tot_s - _done_s) * (_el_s / _done_s), 1)
+                    _pb_s.progress(_done_s / _tot_s, text=f"Сохранено {_done_s} из {_tot_s} карт. | Прошло: {round(_el_s,1)} с | Осталось: ~{_rem_s} с")
+                st.session_state.pop("rag_ds_result", None)
+                st.session_state["rag_up_gen"] = int(st.session_state.get("rag_up_gen", 0)) + 1
+                st.session_state["rag_dedup_notice"] = f"✅ В `knowledge_core/` записано новых: **{_n_add_t}**, объединено дублей: **{_n_mrg_t}**! Очередь файлов очищена."
+                st.rerun()
+            if green_c and act_c2.button(f"🟢 Сохранить зелёные ({len(green_c)} шт.)", key="rag_commit_green", use_container_width=True):
                 n_add, n_mrg = save_verified_cards_to_kb(green_c, res_ds.get("scan_meta"))
                 res_ds["cards"] = yellow_c
                 if not yellow_c:
                     st.session_state.pop("rag_ds_result", None)
-                st.success(f"✅ В `knowledge_core/` записано новых: **{n_add}**, объединено дублей: **{n_mrg}**!")
+                    st.session_state["rag_up_gen"] = int(st.session_state.get("rag_up_gen", 0)) + 1
+                st.session_state["rag_dedup_notice"] = f"✅ В `knowledge_core/` записано новых: **{n_add}**, объединено дублей: **{n_mrg}**!"
                 st.rerun()
             if yellow_c:
                 est_y_sec = round(max(4.0, (len(yellow_c) / max(1, ds_workers)) * 12.0), 1)
-                est_y_usd = round(len(yellow_c) * 0.0012, 4)
-                if act_c2.button(f"🧠 Уточнить ВСЕ жёлтые (🟡 {len(yellow_c)} шт.) через Reasoner (~{est_y_sec} сек / ~{est_y_usd} USD)", key="rag_batch_yellow_rsn", use_container_width=True):
-                    with st.spinner(f"DeepSeek Reasoner проверяет все {len(yellow_c)} спорных карточек..."):
-                        fixed_all = verify_all_yellow_cards_batch(yellow_c, ds_key, ds_workers)
-                        res_ds["cards"] = green_c + fixed_all
-                        st.rerun()
+                if act_c3.button(f"🧠 Проверить жёлтые ({len(yellow_c)} шт. | ~{est_y_sec} с)", key="rag_batch_yellow_rsn", use_container_width=True):
+                    _pb_y = st.progress(0, text=f"Проверка {len(yellow_c)} карточек через Reasoner...")
+                    _t0_y = time.time()
+                    _fixed_all = []
+                    _tot_y = len(yellow_c)
+                    for _yi in range(0, _tot_y, max(1, ds_workers)):
+                        _ych = yellow_c[_yi:_yi+max(1, ds_workers)]
+                        _fixed_all.extend(verify_all_yellow_cards_batch(_ych, ds_key, len(_ych)))
+                        _dy = min(_tot_y, _yi + len(_ych))
+                        _ely = max(0.5, time.time() - _t0_y)
+                        _remy = round((_tot_y - _dy) * (_ely / _dy), 1)
+                        _finy = (datetime.now() + timedelta(seconds=_remy)).strftime("%H:%M:%S")
+                        _pb_y.progress(_dy / _tot_y, text=f"Проверено {_dy} из {_tot_y} карт. | Прошло: {round(_ely,1)} с | Осталось: ~{_remy} с (финиш ~{_finy} Минск)")
+                    res_ds["cards"] = green_c + _fixed_all
+                    st.rerun()
 
-            if yellow_c:
-                st.markdown("#### 🟡 Карточки, требующие индивидуального согласования или проверки через DeepSeek Reasoner:")
+            with st.expander(f"📋 Просмотр извлечённых карточек ({len(cards_cur)} шт. | 🟢 {len(green_c)} / 🟡 {len(yellow_c)})", expanded=False):
                 for idx_y, yc in enumerate(list(yellow_c)):
-                    with st.expander(f"🟡 {yc['mf_id']} | {yc['species']} — {yc.get('audit_reason', '')}", expanded=True):
+                    with st.expander(f"🟡 {yc['mf_id']} | {yc['species']} — {yc.get('audit_reason', '')}", expanded=False):
                         st.markdown(format_text_with_abbr_tooltips(yc["fact_summary"]), unsafe_allow_html=True)
                         if yc.get("modern_standard_note"):
                             st.warning(yc["modern_standard_note"])
                         st.caption(f"Цитата: *{yc.get('exact_quote', '')}* | Источник: {', '.join(yc['sources'])}")
                         yb1, yb2, yb3 = st.columns(3)
-                        if yb1.button("✅ Утвердить эту карточку", key=f"y_ok_{yc['mf_id']}_{idx_y}", use_container_width=True):
+                        if yb1.button("✅ Утвердить", key=f"y_ok_{yc['mf_id']}_{idx_y}", use_container_width=True):
                             save_verified_cards_to_kb([yc], res_ds.get("scan_meta"))
                             res_ds["cards"] = [x for x in res_ds["cards"] if x["mf_id"] != yc["mf_id"]]
                             st.rerun()
-                        if yb2.button("🧠 Уточнить через Reasoner", key=f"y_rsn_{yc['mf_id']}_{idx_y}", use_container_width=True):
-                            with st.spinner("DeepSeek Reasoner проверяет по фактам..."):
+                        if yb2.button("🧠 Проверить Reasoner", key=f"y_rsn_{yc['mf_id']}_{idx_y}", use_container_width=True):
+                            with st.spinner("Проверка по фактам..."):
                                 fixed_yc = verify_yellow_card_with_reasoner(yc, ds_key)
                                 res_ds["cards"] = [fixed_yc if x["mf_id"] == yc["mf_id"] else x for x in res_ds["cards"]]
                                 st.rerun()
@@ -1572,15 +1662,8 @@ def render_superadmin_cabinet() -> None:
         rec_items = [x for x in backlog_items if x.get("priority") != "mandatory_standard"]
         in_search_cnt = sum(1 for x in backlog_items if x.get("status") == "В поиске")
         done_cnt = len(backlog_items) - in_search_cnt
-        with st.expander(f"📚 Накопительный Реестр первоисточников (Всего: {len(backlog_items)} | В поиске: {in_search_cnt} | ✅ Выполнено: {done_cnt})", expanded=bool(mand_items)):
+        with st.expander(f"📚 Накопительный Реестр первоисточников (Всего: {len(backlog_items)} | В поиске: {in_search_cnt} | ✅ Выполнено: {done_cnt})", expanded=False):
             st.caption(f"📊 **Статистика поиска литературы:** Обязательных стандартов — **{len(mand_items)}**, рекомендаций — **{len(rec_items)}**, в поиске — **{in_search_cnt}**, **✅ выполнено (автоматически закрыто при загрузке) — {done_cnt}**.")
-            if st.button("📥 Пополнить Реестр базовыми стандартами ЕАЭС / EUCAST / CLSI / WOAH (0 токенов)", key="btn_seed_core_stds"):
-                from pilot_kb_lab import seed_core_regulatory_standards_backlog
-                _add_s = seed_core_regulatory_standards_backlog()
-                st.session_state["_backlog_flash"] = (f"✅ Добавлено базовых стандартов в очередь: {_add_s} шт." if _add_s else "ℹ️ Все 50 базовых стандартов уже загружены в Реестр.")
-                st.rerun()
-            if st.session_state.get("_backlog_flash"):
-                st.success(st.session_state.pop("_backlog_flash"))
             if mand_items:
                 _act_m = [x for x in mand_items if x.get("status") == "В поиске"]
                 _sc1, _sc2, _sc3, _sc4 = st.columns([1.5, 1.2, 1.3, 1.2])
@@ -1638,36 +1721,37 @@ def render_superadmin_cabinet() -> None:
             _db_m = _icx.execute("SELECT COUNT(*) FROM metrics").fetchone()[0]
         except Exception:
             _db_c, _db_m = len(kb_all), 0
-        st.markdown(f"**📚 Поиск и инспектор Единой базы знаний `knowledge_core/kb.sqlite` (карточек: {_db_c:,} | числовых норм: {_db_m:,}):**".replace(",", " "))
-        ic1, ic2 = st.columns([2.2, 1.0])
-        if kc_files:
-            layer_opts = ["📚 Все слои сразу (единый просмотр)"] + [f.name for f in kc_files]
-            sel_layer = ic1.selectbox("Просмотреть структуру слоя (.jsonl):", layer_opts, key="rag_layer_insp")
-            if ic2.button("🧹 Склеить семантические дубли", key="rag_dedup_btn", use_container_width=True):
-                left_n, rem_n = deduplicate_semantic_kb(ds_key)
-                st.session_state["rag_dedup_notice"] = f"✅ Дедупликация по всей базе выполнена: склеено похожих карточек — **{rem_n} шт.**, уникальных карточек осталось — **{left_n} шт.**"
-                st.rerun()
-            ms_st = get_kb_maintenance_state()
-            ic2.markdown(f"*Последняя проверка: {ms_st.get('last_dedup_at', '—')} ({ms_st.get('last_dedup_mode', '—')}) | новых карт.: {ms_st.get('cards_since', 0)}/50, источн.: {ms_st.get('sources_since', 0)}/5*")
-            with st.expander(f"🔍 Инспектор JSON-структуры: `{sel_layer}`", expanded=False):
-                if sel_layer.startswith("📚 Все слои"):
-                    st.caption(f"Всего записей во всех слоях `knowledge_core/`: {len(kb_all)} шт.")
-                    if kb_all:
-                        idx_rec = st.number_input("Номер карточки:", 1, len(kb_all), 1, 1, key="rag_all_json_idx")
-                        st.json(kb_all[int(idx_rec) - 1])
-                else:
-                    layer_lines = (KC_DIR / sel_layer).read_text(encoding="utf-8", errors="ignore").splitlines()
-                    st.caption(f"Записей в файле `{sel_layer}`: {len(layer_lines)} шт.")
-                    if layer_lines:
-                        idx_l = st.number_input("Номер записи в слое:", 1, len(layer_lines), 1, 1, key="rag_layer_json_idx")
-                        st.json(json.loads(layer_lines[int(idx_l) - 1]))
+        with st.expander("🗂️ Поиск, инспектор структуры и просмотр карточек Единой базы знаний", expanded=False):
+            st.markdown(f"**📚 Поиск и инспектор Единой базы знаний `knowledge_core/kb.sqlite` (карточек: {_db_c:,} | числовых норм: {_db_m:,}):**".replace(",", " "))
+            ic1, ic2 = st.columns([2.2, 1.0])
+            if kc_files:
+                layer_opts = ["📚 Все слои сразу (единый просмотр)"] + [f.name for f in kc_files]
+                sel_layer = ic1.selectbox("Просмотреть структуру слоя (.jsonl):", layer_opts, key="rag_layer_insp")
+                if ic2.button("🧹 Склеить семантические дубли", key="rag_dedup_btn", use_container_width=True):
+                    left_n, rem_n = deduplicate_semantic_kb(ds_key)
+                    st.session_state["rag_dedup_notice"] = f"✅ Дедупликация по всей базе выполнена: склеено похожих карточек — **{rem_n} шт.**, уникальных карточек осталось — **{left_n} шт.**"
+                    st.rerun()
+                ms_st = get_kb_maintenance_state()
+                ic2.markdown(f"*Последняя проверка: {ms_st.get('last_dedup_at', '—')} ({ms_st.get('last_dedup_mode', '—')}) | новых карт.: {ms_st.get('cards_since', 0)}/50, источн.: {ms_st.get('sources_since', 0)}/5*")
+                with st.expander(f"🔍 Инспектор JSON-структуры: `{sel_layer}`", expanded=False):
+                    if sel_layer.startswith("📚 Все слои"):
+                        st.caption(f"Всего записей во всех слоях `knowledge_core/`: {len(kb_all)} шт.")
+                        if kb_all:
+                            idx_rec = st.number_input("Номер карточки:", 1, len(kb_all), 1, 1, key="rag_all_json_idx")
+                            st.json(kb_all[int(idx_rec) - 1])
+                    else:
+                        layer_lines = (KC_DIR / sel_layer).read_text(encoding="utf-8", errors="ignore").splitlines()
+                        st.caption(f"Записей в файле `{sel_layer}`: {len(layer_lines)} шт.")
+                        if layer_lines:
+                            idx_l = st.number_input("Номер записи в слое:", 1, len(layer_lines), 1, 1, key="rag_layer_json_idx")
+                            st.json(json.loads(layer_lines[int(idx_l) - 1]))
 
-        sq1, sq2, sq3 = st.columns([2.0, 1.0, 1.0])
-        q_str = sq1.text_input("Поисковый запрос (RU / EN):", placeholder="жировая дистрофия, NEFA, BHB, IgG, вакцинация...", key="rag_q_str")
-        f_sp = sq2.selectbox("Вид:", ["Все", "КРС", "Телята", "Свиньи", "Птица", "МРС", "Мелкие домашние", "Общая"], key="rag_f_sp")
-        f_lvl = sq3.selectbox("Уровень:", ["Все", "Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный", "Технологический"], key="rag_f_lvl")
-        for h in search_pilot_kb(q_str, f_sp, f_lvl)[:15]:
-            st.markdown(f"- **`{h.get('mf_id', str())}`** ({h.get('species', 'Все виды')} | *{', '.join(h.get('bio_levels', []))}* | **{h.get('chain_role', 'Общее')}**): {format_text_with_abbr_tooltips(h.get('fact_summary', str()))} *(Источники: {', '.join(h.get('sources', []))})*", unsafe_allow_html=True)
+            sq1, sq2, sq3 = st.columns([2.0, 1.0, 1.0])
+            q_str = sq1.text_input("Поисковый запрос (RU / EN):", placeholder="жировая дистрофия, NEFA, BHB, IgG, вакцинация...", key="rag_q_str")
+            f_sp = sq2.selectbox("Вид:", ["Все", "КРС", "Телята", "Свиньи", "Птица", "МРС", "Мелкие домашние", "Общая"], key="rag_f_sp")
+            f_lvl = sq3.selectbox("Уровень:", ["Все", "Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный", "Технологический"], key="rag_f_lvl")
+            for h in search_pilot_kb(q_str, f_sp, f_lvl)[:15]:
+                st.markdown(f"- **`{h.get('mf_id', str())}`** ({h.get('species', 'Все виды')} | *{', '.join(h.get('bio_levels', []))}* | **{h.get('chain_role', 'Общее')}**): {format_text_with_abbr_tooltips(h.get('fact_summary', str()))} *(Источники: {', '.join(h.get('sources', []))})*", unsafe_allow_html=True)
 
 def render_instructions_registry_page():
     st.markdown("## 💊 Реестр официальных инструкций (Вакцины / Ветпрепараты / Кормовые добавки)")
