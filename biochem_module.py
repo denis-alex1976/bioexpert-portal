@@ -108,7 +108,7 @@ TECH_GROUP_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "Волна абортов, мертворождения или рождение слабых нежизнеспособных телят": {
                 "analytes": ["GLU", "BHB", "UREA", "AST", "GGT", "BIL_T", "CA", "P", "SE", "CAROTENE", "VIT_E"],
                 "why": "Исключение глубокой гипогликемии плода, аммиачного/нитратного токсикоза (мочевина), микотоксикоза печени (АСТ, ГГТ, билирубин) и дефицита Se/каротина.",
-                "non_feed": "При норме всех биохимических и микроэлементных показателей алиментарная причина абортов исключена — немедленно проведите ПЦР/ИФА на ИРТ (BHV-1), ВД-БС (BVDV), лептоспироз, хламидиоз, неоспороз и бруцеллёз.",
+                "non_feed": "При норме всех биохимических и микроэлементных показателей алиментарная причина абортов исключена — в приоритетном порядке проведите ПЦР/ИФА на ИРТ (BHV-1), ВД-БС (BVDV), лептоспироз, хламидиоз, неоспороз и бруцеллёз.",
             },
             "Выраженный предродовой отёк вымени и брюшной стенки": {
                 "analytes": ["TP", "ALB", "NA", "K", "CA", "MG", "VIT_E", "SE"],
@@ -789,73 +789,62 @@ def render_biochem_module() -> None:
     # --- БОКОВАЯ ПАНЕЛЬ (САЙДБАР): ТЕХНОЛОГИЧЕСКАЯ ГРУППА, КЛИНИЧЕСКАЯ ПРОБЛЕМА И ФИЛЬТРЫ ---
     with st.sidebar:
         st.header("1. Технологическая группа и запрос")
-        tech_grp_label = st.selectbox("Этап технологического цикла КРС", list(TECH_GROUP_SCENARIOS.keys()))
-        grp_meta = TECH_GROUP_SCENARIOS[tech_grp_label]
+        from kb_engine.lifecycle_stages import get_stage_by_title_or_legacy, format_lifecycle_legend_md
+        from kb_engine.biochem_task_builder import build_structured_lab_task, render_sample_size_calculator, render_exclusion_rules_panel
+        _EMPTY_GRP = "— Выберите этап технологического цикла КРС —"
+        _grp_choices = [_EMPTY_GRP] + list(TECH_GROUP_SCENARIOS.keys())
+        tech_grp_label = st.selectbox("Этап технологического цикла КРС", _grp_choices, index=0)
+        grp_meta = TECH_GROUP_SCENARIOS.get(tech_grp_label) or {"core_group": "Новотельные (раздой)", "problems": {}}
         core_default_group = grp_meta["core_group"]
+        stage_obj = get_stage_by_title_or_legacy(tech_grp_label)
 
         prob_dict = grp_meta["problems"]
         selected_problems = st.multiselect(
             "Клинические / производственные проблемы (можно выбрать несколько):",
             list(prob_dict.keys()),
-            default=[next(iter(prob_dict.keys()))],
+            default=[],
         )
-        if not selected_problems:
-            selected_problems = [next(iter(prob_dict.keys()))]
 
         st.header("2. Источник протокола крови")
-        in_mode = st.radio(
-            "Режим ввода данных:",
-            [
-                "Загрузить Excel / CSV-протокол (поддержка нескольких групп)",
-                "Ввести средние показатели по группе вручную",
-                "Контрольный протокол 393-Б (20 голов)",
-            ],
-        )
-
-        st.header("3. Фильтрация результатов")
-        status_filter = st.selectbox("Показать паттерны со статусом:", ["Все выявленные (CONFIRMED + SUSPECTED + HIGH_RISK)", "Только подтверждённые (CONFIRMED)", "Подтверждённые и каскадные (CONFIRMED + HIGH_RISK)"])
+        in_mode = st.radio("Режим ввода данных:", ["Загрузить протокол (Excel / CSV / PDF / фото)", "Обезличенная форма ручного ввода / шаблон API"])
+        _last_p = st.session_state.get("biochem_last_proto") or {}
+        if len(_last_p.get("animals") or []) > 1:
+            st.header("3. Фильтрация результатов (групповой анализ)")
+            st.caption("При исследовании группы животных фильтр оставляет только отклонения или критические риски, чтобы не пролистывать десятки показателей в норме.")
+            status_filter = st.selectbox("Показать паттерны со статусом:", ["Все выявленные (CONFIRMED + SUSPECTED + HIGH_RISK)", "Только подтверждённые (CONFIRMED)", "Подтверждённые и каскадные (CONFIRMED + HIGH_RISK)"])
+        else:
+            status_filter = "Все выявленные (CONFIRMED + SUSPECTED + HIGH_RISK)"
 
     # --- ШАГ 1: ОБОСНОВАННОЕ ЗАДАНИЕ В ЛАБОРАТОРИЮ ПОД ВЫБРАННУЮ ГРУППУ И ПРОБЛЕМЫ ---
     with st.container(border=True):
-        st.markdown(f"<div class='block-banner-blue'>1️⃣ Обоснованное задание на биохимию крови ({tech_grp_label})</div>", unsafe_allow_html=True)
+        if stage_obj:
+            st.markdown(f"<div class='block-banner-blue'>Обоснованное задание на биохимию крови — {stage_obj['title']} [{stage_obj['abbr']}]</div>", unsafe_allow_html=True)
+        else:
+            st.markdown("<div class='block-banner-blue'>Обоснованное задание на биохимию крови</div>", unsafe_allow_html=True)
 
-        merged_analytes: List[str] = []
-        why_notes: List[str] = []
-        diff_notes: List[str] = []
-        for p_title in selected_problems:
-            p_info = prob_dict[p_title]
-            for a_code in p_info["analytes"]:
-                if a_code not in merged_analytes:
-                    merged_analytes.append(a_code)
-            why_notes.append(f"• <b>{p_title}:</b> {p_info['why']}")
-            diff_notes.append(f"• <b>При проблеме «{p_title}»:</b> {p_info['non_feed']}")
-
-        if "full_opt_res" in st.session_state and "Телята" in core_default_group:
-            cur_ev = st.session_state["full_opt_res"].get("cur_eval", {})
-            if cur_ev.get("diarrhea_risk_pct", 0) > 20.0:
-                for extra_c in ["TP", "ALB", "UREA", "CREA", "NA", "K", "CL", "FE"]:
-                    if extra_c not in merged_analytes:
-                        merged_analytes.append(extra_c)
-                st.warning(f"🔗 Из модуля ЗЦМ подтянут высокий риск диареи ({cur_ev['diarrhea_risk_pct']}%) — перечень показателей дополнен белково-электролитным профилем.")
-
-        c_t1, c_t2 = st.columns([1.15, 1])
-        with c_t1:
-            task_rows = [
-                {
-                    "№": idx_a + 1,
-                    "Полное наименование биохимического показателя": ANALYTE_FULL_NAMES.get(ac, ac),
-                    "Код ядра": ac,
-                }
-                for idx_a, ac in enumerate(merged_analytes)
-            ]
-            _render_bio_table(pd.DataFrame(task_rows))
-        with c_t2:
-            st.markdown("**Патогенетическое обоснование перечня:**")
-            st.markdown("<div style='font-size:0.88rem; line-height:1.45;'>" + "<br>".join(why_notes) + "</div>", unsafe_allow_html=True)
-            st.markdown(
-                f"<div class='rec-callout' style='margin-top:10px;'><b>🩺 Правило исключения кормового фактора (если показатели в норме):</b><br>{'<br>'.join(diff_notes)}</div>",
-                unsafe_allow_html=True,
-            )
+        if not stage_obj or not selected_problems:
+            st.info("Выберите **этап технологического цикла КРС** и одну или несколько **клинических / производственных проблем** в левой панели, чтобы сформировать перечень основных показателей, ранних предикторов и правило исключения кормового фактора.")
+            render_sample_size_calculator(stage_obj)
+        else:
+            all_extra_opts = [c for c in ANALYTE_FULL_NAMES.keys()]
+            manual_extra = st.multiselect("Дополнить задание показателями вручную (не ограничивает выбор врача):", all_extra_opts, format_func=lambda c: f"{ANALYTE_FULL_NAMES.get(c, c)} ({c})", key="bio_manual_extra")
+            task_data = build_structured_lab_task(stage_obj, selected_problems, prob_dict, manual_extra, ANALYTE_FULL_NAMES)
+            c_t1, c_t2 = st.columns([1.2, 1.0])
+            with c_t1:
+                rows_tbl = [{"Категория": "1. Основной", "Показатель": x["name"], "Код": x["code"], "Назначение": "Прямая диагностика выбранной проблемы"} for x in task_data["primary"]]
+                rows_tbl += [{"Категория": "2. Ранний предиктор", "Показатель": x["name"], "Код": x["code"], "Назначение": x["why"]} for x in task_data["early"]]
+                rows_tbl += [{"Категория": "3. Добавлено вручную", "Показатель": x["name"], "Код": x["code"], "Назначение": x["why"]} for x in task_data["manual"]]
+                _render_bio_table(pd.DataFrame(rows_tbl))
+            with c_t2:
+                st.markdown("**Обоснование перечня по выбранным проблемам:**")
+                for wb in task_data["why_blocks"]:
+                    st.markdown(wb)
+                if task_data["missing_hints_ref"]:
+                    with st.expander("📌 Что понадобится дополнительно при подтверждении конкретной гипотезы", expanded=False):
+                        for m_line in task_data["missing_hints_ref"][:8]:
+                            st.markdown(f"- {m_line}")
+            render_sample_size_calculator(stage_obj)
+        st.caption(format_lifecycle_legend_md())
 
     # --- ШАГ 2: ЗАГРУЗКА МНОГОГРУППОВОГО ПРОТОКОЛА И ЗАПУСК ЯДРА BIO-EXPERT_CORE ---
     st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
@@ -863,56 +852,31 @@ def render_biochem_module() -> None:
         st.markdown("<div class='block-banner-green'>2️⃣ Загрузка протокола лаборатории и расчёт на ядре bio-expert_core</div>", unsafe_allow_html=True)
 
         protocol_obj: Optional[Dict[str, Any]] = None
-        if in_mode.startswith("Загрузить Excel"):
-            st.caption("Файл может содержать любое количество животных из разных технологических групп (колонка «Группа» определяется автоматически для каждой строки).")
-            up_bio = st.file_uploader("Загрузите Excel / CSV-протокол биохимии крови", type=["xlsx", "xls", "csv"], key="bio_up_file")
+        from kb_engine.biochem_protocol_loader import audit_protocol_with_confidence, parse_pdf_or_image_protocol, render_protocol_verification_ui, render_anonymized_manual_or_api_form, _log_c3_audit
+        u_login = str((st.session_state.get("current_user") or {}).get("login", "vet_specialist"))
+        if in_mode.startswith("Загрузить"):
+            up_bio = st.file_uploader("Загрузите лабораторный протокол (Excel, CSV, PDF или фото/скан)", type=["xlsx", "xls", "csv", "pdf", "png", "jpg", "jpeg"], key="bio_multi_up")
             if up_bio is not None:
-                protocol_obj = parse_uploaded_biochem_excel(up_bio, core_default_group)
-                grp_counts: Dict[str, int] = {}
-                for an in protocol_obj["animals"]:
-                    g_lbl = an["group"]
-                    grp_counts[g_lbl] = grp_counts.get(g_lbl, 0) + 1
-                grp_summary_str = ", ".join(f"**{k}**: {v} гол." for k, v in grp_counts.items())
-                st.success(f"Распознано **{len(protocol_obj['animals'])} животных** по группам: {grp_summary_str}")
-
-        elif in_mode.startswith("Ввести средние"):
-            st.caption(f"Введите средние значения по группе «{core_default_group}» (оставьте 0, если показатель не определялся):")
-            m1, m2, m3, m4 = st.columns(4)
-            v_glu = m1.number_input("Глюкоза (ммоль/л)", 0.0, 15.0, 2.8, 0.1)
-            v_bhb = m2.number_input("БГМК / BHB (ммоль/л)", 0.0, 10.0, 0.9, 0.1)
-            v_urea = m3.number_input("Мочевина (ммоль/л)", 0.0, 25.0, 5.2, 0.2)
-            v_tp = m4.number_input("Общий белок (г/л)", 0.0, 120.0, 72.0, 1.0)
-
-            m5, m6, m7, m8 = st.columns(4)
-            v_ast = m5.number_input("АСТ (Ед/л)", 0.0, 500.0, 85.0, 5.0)
-            v_ca = m6.number_input("Кальций общий (ммоль/л)", 0.0, 5.0, 2.35, 0.05)
-            v_p = m7.number_input("Фосфор неорг. (ммоль/л)", 0.0, 5.0, 1.75, 0.05)
-            v_car = m8.number_input("Каротин (мг%)", 0.0, 2.0, 0.45, 0.05)
-
-            man_vals = {
-                k: v for k, v in {
-                    "GLU": v_glu, "BHB": v_bhb, "UREA": v_urea, "TP": v_tp,
-                    "AST": v_ast, "CA": v_ca, "P": v_p, "CAROTENE": v_car,
-                }.items() if v > 0
-            }
-            protocol_obj = {
-                "metadata": {"protocol_id": "MANUAL_GROUP_INPUT", "group": core_default_group},
-                "animals": [{"animal_id": f"Среднее ({core_default_group})", "group": core_default_group, "values": man_vals}],
-            }
+                fkey = f"{up_bio.name}_{up_bio.size}"
+                if st.session_state.get("bio_parsed_fkey") != fkey:
+                    ext = up_bio.name.rsplit(".", 1)[-1].lower()
+                    raw_p = parse_uploaded_biochem_excel(up_bio, core_default_group if stage_obj else "") if ext in ("xlsx", "xls", "csv") else parse_pdf_or_image_protocol(up_bio.name, up_bio.getvalue(), stage_obj["title"] if stage_obj else "")
+                    st.session_state["bio_parsed_obj"] = audit_protocol_with_confidence(raw_p, "excel") if ext in ("xlsx", "xls", "csv") else raw_p
+                    st.session_state["bio_parsed_fkey"] = fkey
+                protocol_obj = st.session_state.get("bio_parsed_obj")
+                if protocol_obj and protocol_obj.get("animals"): st.success(f"Распознано проб / животных: **{len(protocol_obj['animals'])}**.")
+                elif protocol_obj is not None: st.warning("Не удалось извлечь показатели — проверьте скан или используйте обезличенную форму.")
         else:
-            p_demo = BIO_CORE_DIR / "tests" / "parsed_393b_full.json"
-            if not p_demo.exists():
-                p_demo = Path(cfg.get("archive_path", "")) / "parsed_393b_full.json"
-            if p_demo.exists():
-                protocol_obj = json.loads(p_demo.read_text(encoding="utf-8"))
-                st.info(f"Загружен контрольный протокол **{protocol_obj.get('metadata', {}).get('protocol_id', '393-Б')}** ({len(protocol_obj.get('animals', []))} животных).")
-            else:
-                st.warning("Контрольный файл `parsed_393b_full.json` не найден — выберите загрузку Excel или ручной ввод.")
+            st.caption("ℹ️ *Прежний контрольный протокол с реквизитами хозяйства заменён на обезличенную форму ручного ввода; пример и JSON Schema находятся в блоке API-спецификации.*")
+            protocol_obj = render_anonymized_manual_or_api_form(stage_obj, ANALYTE_FULL_NAMES)
 
         if protocol_obj and protocol_obj.get("animals"):
-            if st.button("🔬 ВЫПОЛНИТЬ КОМПЛЕКСНЫЙ БИОХИМИЧЕСКИЙ И КОРМОВОЙ АНАЛИЗ", type="primary", use_container_width=True):
+            grp_ok, unconf_cnt, resolved_stg = render_protocol_verification_ui(protocol_obj, u_login)
+            if resolved_stg and not stage_obj: stage_obj, tech_grp_label = resolved_stg, resolved_stg["legacy_biochem_key"]
+            if st.button("🔬 ВЫПОЛНИТЬ КОМПЛЕКСНЫЙ БИОХИМИЧЕСКИЙ И КОРМОВОЙ АНАЛИЗ", type="primary", disabled=(not grp_ok), use_container_width=True):
+                if unconf_cnt > 0: _log_c3_audit("calc_with_unconfirmed", {"user": u_login, "unconfirmed_count": unconf_cnt, "protocol_id": (protocol_obj.get("metadata") or {}).get("protocol_id")})
                 st.session_state["biochem_last_res"] = execute_core_engine_safe(cfg, run_engine_fn, protocol_obj)
-                st.session_state["biochem_last_proto"] = protocol_obj
+                st.session_state["biochem_last_proto"], st.session_state["biochem_last_unconf"] = protocol_obj, unconf_cnt
 
     # --- ШАГ 3: РЕЗУЛЬТАТЫ, РАЗБИВКА ПО ТЕХНОЛОГИЧЕСКИМ ГРУППАМ И ДИФФЕРЕНЦИАЛЬНЫЙ ВЕРДИКТ ---
     if "biochem_last_res" in st.session_state:
@@ -922,8 +886,10 @@ def render_biochem_module() -> None:
 
         st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
         st.subheader("3️⃣ Экспертное заключение, дифференциальный вердикт и коррекция рациона")
-
-        grp_filter_sel = st.multiselect("Фильтр по распознанным группам животных в протоколе:", avail_groups, default=avail_groups)
+        _u_cnt = int(st.session_state.get("biochem_last_unconf") or 0)
+        if _u_cnt > 0:
+            st.warning(f"⚠️ **Внимание:** расчёт выполнен с **{_u_cnt}** неподтверждёнными ячейками; интерпретация может быть неточной.")
+        grp_filter_sel = st.multiselect("Фильтр по распознанным группам животных в протоколе:", avail_groups, default=avail_groups) if len(avail_groups) > 1 else avail_groups
         filt_animals = [a for a in animals_res if a.get("group_code") in grp_filter_sel]
         tot_an = max(1, len(filt_animals))
 
@@ -1036,6 +1002,8 @@ def render_biochem_module() -> None:
         det_titles = [PATTERN_TITLES_RU.get(k[0], {}).get("title", k[0]) for k in filtered_pats]
         from kb_engine.doubt_matrix_engine import render_doubt_matrix_panel
         render_doubt_matrix_panel(protocol_obj, tech_grp_label, det_titles, str((st.session_state.get("current_user") or {}).get("login", "vet_specialist")))
+        render_exclusion_rules_panel(protocol_obj, tech_grp_label, stage_obj["abbr"] if stage_obj else "")
+        st.caption("🔗 *Связанные модули платформы (по выявленным сигналам): Рационы и аудит КРС / ИФА и ПЦР-диагностика.*")
         sim_cases = find_similar_kb_cases(det_titles, top_k=3)
         if sim_cases:
             with st.expander(f"📚 Аналогичные клинические случаи из базы прецедентов РБ ({len(sim_cases)} совпадений)", expanded=False):

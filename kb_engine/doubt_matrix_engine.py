@@ -9,11 +9,25 @@ DICT_PATH = Path("knowledge_core/clinical_dictionaries.json")
 CORE_CFG = Path("bio-expert_core/config/system_config.json")
 
 # Главный источник истины (Вариант B — 100% воспроизводимость локально и в Streamlit Cloud)
-BUILTIN_V64_REFS: Dict[str, Tuple[float, float]] = {
-    "BHB": (0.25, 1.20), "NEFA": (0.10, 0.60), "AST": (45.0, 110.0),
-    "GGT": (6.0, 29.0), "BIL_T": (1.5, 9.0), "CA": (2.15, 2.85),
-    "P": (1.15, 2.20), "MG": (0.85, 1.25), "TP": (68.0, 82.0),
+BUILTIN_V64_META = {
+    "CA": {"lo": 2.10, "hi": 2.80, "unit": "ммоль/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "P": {"lo": 1.45, "hi": 2.10, "unit": "ммоль/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "MG": {"lo": 0.85, "hi": 1.25, "unit": "ммоль/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "TP": {"lo": 68.0, "hi": 82.0, "unit": "г/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "ALB": {"lo": 30.0, "hi": 42.0, "unit": "г/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "GLU": {"lo": 3.30, "hi": 4.00, "unit": "ммоль/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "UREA": {"lo": 3.30, "hi": 6.70, "unit": "ммоль/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "AST": {"lo": 45.0, "hi": 110.0, "unit": "Ед/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "GGT": {"lo": 6.0, "hi": 29.0, "unit": "Ед/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "BIL_T": {"lo": 1.0, "hi": 8.5, "unit": "мкмоль/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "BHB": {"lo": 0.20, "hi": 1.00, "unit": "ммоль/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "NEFA": {"lo": 0.10, "hi": 0.60, "unit": "ммоль/л", "matrix": "serum", "source_ref": "biochem_module_v64"},
+    "NA": {"lo": 132.0, "hi": 152.0, "unit": "ммоль/л", "matrix": "serum", "source_ref": "biochem_core_v64"},
+    "K": {"lo": 3.90, "hi": 5.80, "unit": "ммоль/л", "matrix": "serum", "source_ref": "biochem_core_v64"},
+    "SE": {"lo": 70.0, "hi": 150.0, "unit": "мкг/л", "matrix": "serum", "source_ref": "biochem_core_v64"},
+    "IGG": {"lo": 10.0, "hi": 45.0, "unit": "г/л", "matrix": "serum", "source_ref": "MF-261214-018_fpt_calf"},
 }
+BUILTIN_V64_REFS = {k: (v["lo"], v["hi"]) for k, v in BUILTIN_V64_META.items()}
 
 def wilson_ci_95(k: int, n: int) -> Tuple[float, float]:
     if n <= 0: return 0.0, 0.0

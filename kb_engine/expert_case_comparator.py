@@ -1,0 +1,169 @@
+﻿import hashlib, json, re, sqlite3, py_compile
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+from kb_engine.doubt_matrix_engine import evaluate_active_hypotheses
+
+CASES_JSONL = Path("knowledge_core/expert_biochem_cases.jsonl")
+SYNDROMES = {
+    "Кетоз / ОЭБ": ["кетоз", "бгмк", "bhb", "нэжк", "nefa", "дефицит энерг", "оэб"],
+    "Гепатодистрофия / холестаз": ["гепато", "печен", "печень", "липидоз", "аст", "ггт", "билирубин", "холестаз"],
+    "Гипокальциемия / парез": ["гипокальц", "парез", "молочн", "кальц"],
+    "Гипофосфатемия": ["гипофосф", "фосфор", "остеодистроф"],
+    "Гипомагниемия": ["гипомагн", "магн", "тетани"],
+    "Ацидоз рубца": ["ацидоз", "рубец", "рубцов", "лактат"],
+    "Дефицит IgG (FPT)": ["колострал", "igg", "иммуноглобулин", "молозив"],
+    "Белковый обмен / нефропатия": ["гипопротеин", "гипоальбумин", "мочевин", "креатинин", "нефро"],
+}
+
+def compute_triple_hashes(proto: Optional[Dict[str, Any]], exp_txt: str) -> Dict[str, str]:
+    pb = json.dumps((proto or {}).get("animals") or [], sort_keys=True, ensure_ascii=False)
+    ph = hashlib.sha256(pb.encode("utf-8")).hexdigest()[:24]
+    eh = hashlib.sha256(str(exp_txt or "").strip().encode("utf-8")).hexdigest()[:24]
+    return {"protocol_sha256": ph, "expert_text_sha256": eh, "pair_sha256": hashlib.sha256(f"{ph}:{eh}".encode()).hexdigest()[:24]}
+
+def _ensure_conclusion_counts_table(cx: sqlite3.Connection) -> None:
+    cx.execute("CREATE TABLE IF NOT EXISTS expert_conclusion_counts (conclusion_hash TEXT PRIMARY KEY, confirmation_count INTEGER NOT NULL DEFAULT 1, version_of TEXT, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, last_case_id TEXT)")
+    cols = {r[1] for r in cx.execute("PRAGMA table_info(expert_conclusion_counts)").fetchall()}
+    if "version_of" not in cols: cx.execute("ALTER TABLE expert_conclusion_counts ADD COLUMN version_of TEXT")
+
+def get_chain_confirmation_total(cx: sqlite3.Connection, conclusion_hash: str) -> int:
+    tot, cur, seen = 0, conclusion_hash, set()
+    while cur and cur not in seen:
+        seen.add(cur)
+        r = cx.execute("SELECT confirmation_count, version_of FROM expert_conclusion_counts WHERE conclusion_hash=?", (cur,)).fetchone()
+        if not r: break
+        tot += int(r[0]); cur = r[1]
+    return max(1, tot)
+
+def classify_case_version_status(hashes: Dict[str, str]) -> Dict[str, Any]:
+    e_hash, cur_cnt = hashes["expert_text_sha256"], 1
+    if DB_PATH.exists():
+        cx = sqlite3.connect(DB_PATH, timeout=10)
+        try:
+            _ensure_conclusion_counts_table(cx)
+            rc = cx.execute("SELECT confirmation_count FROM expert_conclusion_counts WHERE conclusion_hash=?", (e_hash,)).fetchone()
+            if rc: cur_cnt = int(rc[0])
+        finally: cx.close()
+    if not CASES_JSONL.exists(): return {"version_status": "new_pair", "changed": "both", "version_of": None, "prev_conclusion_hash": None, "confirmed_conclusion_of": None, "confirmation_count": 1}
+    rows = [json.loads(l) for l in CASES_JSONL.read_text(encoding="utf-8").splitlines() if l.strip()]
+    for c in reversed(rows):
+        if (c.get("hashes") or {}).get("pair_sha256") == hashes["pair_sha256"]: return {"version_status": "exact_duplicate", "changed": "none", "version_of": None, "prev_conclusion_hash": None, "confirmed_conclusion_of": c.get("case_id"), "confirmation_count": cur_cnt}
+    for c in reversed(rows):
+        ch = c.get("hashes") or {}
+        if ch.get("protocol_sha256") == hashes["protocol_sha256"]: return {"version_status": "new_expert_version", "changed": "expert_text", "version_of": c.get("case_id"), "prev_conclusion_hash": ch.get("expert_text_sha256"), "confirmed_conclusion_of": None, "confirmation_count": 1}
+    same_txt = [c for c in rows if (c.get("hashes") or {}).get("expert_text_sha256") == e_hash]
+    if same_txt: return {"version_status": "same_expert_conclusion", "changed": "protocol", "version_of": None, "prev_conclusion_hash": None, "confirmed_conclusion_of": same_txt[-1].get("case_id"), "confirmation_count": cur_cnt + 1}
+    return {"version_status": "new_pair", "changed": "both", "version_of": None, "prev_conclusion_hash": None, "confirmed_conclusion_of": None, "confirmation_count": 1}
+
+import uuid, requests
+from datetime import datetime
+from pilot_kb_lab import load_deepseek_api_key
+DB_PATH = Path("knowledge_core/kb.sqlite")
+
+def log_c1_audit(op: str, details: Dict[str, Any]) -> None:
+    if not DB_PATH.exists(): return
+    cx = sqlite3.connect(DB_PATH, timeout=10)
+    try:
+        cx.execute("INSERT INTO audit_log (ts, operation, ruleset_version, details_json) VALUES (?,?,?,?)", (datetime.now().isoformat(), op, "v2.0", json.dumps(details, ensure_ascii=False)))
+        cx.commit()
+    finally: cx.close()
+
+def extract_expert_entities_deterministic(expert_text: str) -> Dict[str, Any]:
+    txt = str(expert_text or "").strip(); low = txt.lower()
+    sents = [x.strip() for x in re.split(r'[.\n;]+', txt) if x.strip()]
+    has_m = any(m in low for m in ("нарушен", "причин", "следств", "связ", "паттерн", "->", "→"))
+    viols = [s for s, kws in SYNDROMES.items() if any(k in low for k in kws)]
+    causes, links, pats, cov_sents = [], [], [], set()
+    for idx_s, ln in enumerate(sents):
+        ll = ln.lower()
+        if any(any(k in ll for k in kws) for kws in SYNDROMES.values()): cov_sents.add(idx_s)
+        if any(w in ll for w in ("причин", "вследствие", "на фоне", "из-за", "обусловлен", "дефицит", "избыток")): causes.append(ln); cov_sents.add(idx_s)
+        if "->" in ln or "→" in ln or any(w in ll for w in ("приводит к", "вызывает", "следствием", "переход")): links.append(ln); cov_sents.add(idx_s)
+        if any(w in ll for w in ("паттерн", "сочетани", "синдром", "профиль")): pats.append(ln); cov_sents.add(idx_s)
+    sent_cov = round((len(cov_sents) / max(1, len(sents))) * 100)
+    dict_m = re.findall(r'\b(bhb|бгмк|nefa|нэжк|ast|аст|ggt|ггт|билирубин|кальц\w*|фосфор\w*|магн\w*|глюкоз\w*|мочевин\w*|белок\w*|альбумин\w*|igg|лактат\w*|кетоз\w*|липидоз\w*|парез\w*|ацидоз\w*)\b', low)
+    matched_d = sum(1 for m in dict_m if any(any(k in m for k in kws) for kws in SYNDROMES.values()))
+    dict_cov = round((matched_d / max(1, len(dict_m))) * 100) if dict_m else (100 if viols else 0)
+    sug = "deterministic_structured" if (has_m and min(sent_cov, dict_cov) >= 70) else "llm_suggested"
+    ood_terms = sorted(set(re.findall(r'\b(гаптоглобин\w*|фибриноген\w*|параоксоназ\w*|церулоплазмин\w*|амилоид\w*|селен\w*|кобальт\w*|цинк\w*|медь|меди|йод\w*|витамин\s*[a-eа-е0-9]+|sdh|gldh|ck|кфк|ldh|лдг)\b', low)))
+    if ood_terms: sug = "llm_suggested"
+    return {"extraction_mode": "deterministic", "mode_auto_suggested": sug, "sentences_covered": len(cov_sents), "sentences_total": len(sents), "sentence_coverage_pct": sent_cov, "dict_matched": matched_d, "dict_total": len(dict_m), "entity_coverage_pct": dict_cov, "out_of_dictionary_mentions": ood_terms, "violations": viols, "causes": causes, "causal_links": links, "patterns": pats, "raw_text_low": low}
+
+def extract_expert_entities_llm(expert_text: str, user_login: str = "vet_specialist") -> Tuple[Dict[str, Any], float]:
+    api_key = load_deepseek_api_key()
+    url = "https://" + ".".join(("api", "deepseek", "com")) + "/chat/completions"
+    sys_p = 'Извлеки из текста эксперта JSON: {"items": [{"type": "violation|cause|causal_link|pattern", "text": "...", "source_quote": "точная цитата из текста"}]}. Верни ТОЛЬКО JSON.'
+    resp = requests.post(url, json={"model": "deepseek-chat", "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": expert_text[:6000]}], "response_format": {"type": "json_object"}, "temperature": 0.1}, headers={"Authorization": f"Bearer {api_key}"}, timeout=45)
+    resp.raise_for_status()
+    data = resp.json(); u = data.get("usage", {})
+    usd = round((u.get("prompt_tokens", 0) * 0.28 + u.get("completion_tokens", 0) * 0.42) / 1e6, 6)
+    items = json.loads(data["choices"][0]["message"]["content"]).get("items") or []
+    low_src = expert_text.lower()
+    viols, causes, links, pats, no_quote = [], [], [], [], 0
+    for it in items:
+        q = str(it.get("source_quote") or "").strip()
+        if not q or q.lower() not in low_src: no_quote += 1; continue
+        tp, tx = it.get("type"), str(it.get("text") or "").strip()
+        if tp == "violation": viols.append(tx)
+        elif tp == "cause": causes.append(tx)
+        elif tp == "causal_link": links.append(tx)
+        elif tp == "pattern": pats.append(tx)
+    res = {"extraction_mode": "llm_verified_quotes", "mode_auto_suggested": "llm_suggested", "violations": viols, "causes": causes, "causal_links": links, "patterns": pats, "entities_found": len(items) - no_quote, "entities_without_quote": no_quote, "cost_usd": usd, "raw_text_low": low_src}
+    log_c1_audit("expert_text_extracted", {"llm_mode": True, "user": user_login, "cost_usd": usd, "entities_found": res["entities_found"], "entities_without_quote": no_quote})
+    return res, usd
+
+def compare_expert_vs_bioexpert(protocol_obj: Optional[Dict[str, Any]], expert_entities: Dict[str, Any], stage_obj: Optional[Dict[str, Any]], engine_titles: Optional[List[str]] = None) -> Dict[str, Any]:
+    has_nums = bool(protocol_obj and (protocol_obj.get("animals") or []))
+    exp_v = set(expert_entities.get("violations") or [])
+    has_cl = bool((expert_entities.get("causes") or []) or (expert_entities.get("causal_links") or []))
+    comp = (30 if has_nums else 0) + (25 if stage_obj else 0) + (25 if exp_v else 0) + (20 if has_cl else 0)
+    plat_tagged: Dict[str, str] = {}
+    for et in (engine_titles or []):
+        for s, kws in SYNDROMES.items():
+            if any(k in et.lower() for k in kws): plat_tagged[s] = "risk"
+    if has_nums and stage_obj:
+        for m in evaluate_active_hypotheses(protocol_obj, stage_obj["legacy_biochem_key"], list(engine_titles or [])):
+            if m["eval_state"] in ("core_matched", "core_partial_support"):
+                tag = "early_predictor" if m["eval_state"] == "core_partial_support" else "risk"
+                for s, kws in SYNDROMES.items():
+                    if any(k in m["title_ru"].split("(")[0].lower() for k in kws): plat_tagged.setdefault(s, tag)
+    plat_s = set(plat_tagged.keys())
+    both, only_e, only_p_keys = sorted(exp_v & plat_s), sorted(exp_v - plat_s), sorted(plat_s - exp_v)
+    review_items = [f"Эксперт утверждает: «{v}»; платформа не подтверждает по текущим правилам/данным; требуется проверка источника или гипотезы эксперта." for v in only_e]
+    plat_extra = [{"title": k, "tag": plat_tagged[k], "label": f"{k} (`{'ранний предиктор' if plat_tagged[k]=='early_predictor' else 'метаболический / каскадный риск'}`)"} for k in only_p_keys]
+    low_t = str(expert_entities.get("raw_text_low") or "")
+    direct_contra = bool(any(w in low_t for w in ("в пределах нормы", "отклонений не выявлено", "клинически здорово", "патологии нет")) and len(plat_s) > 0)
+    rel = 50 if not has_nums else (90 if (not exp_v and not plat_s) else round((len(both) / max(1, len(exp_v | plat_s))) * 100))
+    if not only_e or direct_contra or rel < 30: draft_ok, extra_rev = False, False
+    elif rel < 70: draft_ok, extra_rev = True, True
+    else: draft_ok, extra_rev = True, False
+    return {"completeness_pct": comp, "reliability_pct": rel, "direct_contradiction": direct_contra, "draft_allowed": draft_ok, "needs_extra_review": extra_rev, "matched_both": both, "only_expert_review": review_items, "only_expert_raw": only_e, "only_platform_tagged": plat_extra}
+
+def save_compared_expert_case(protocol_obj: Optional[Dict[str, Any]], expert_text: str, entities: Dict[str, Any], cmp_res: Dict[str, Any], stage_abbr: str, user_login: str) -> Dict[str, Any]:
+    hashes = compute_triple_hashes(protocol_obj, expert_text)
+    ver_info = classify_case_version_status(hashes)
+    if ver_info["version_status"] == "exact_duplicate":
+        log_c1_audit("expert_case_compared", {"action": "skipped_exact_duplicate", "user": user_login, **ver_info})
+        return {"saved": False, **ver_info}
+    cid = f"case_{uuid.uuid4().hex[:10]}"; now_i = datetime.now().isoformat()
+    if DB_PATH.exists():
+        cx = sqlite3.connect(DB_PATH, timeout=10)
+        try:
+            _ensure_conclusion_counts_table(cx)
+            eh = hashes["expert_text_sha256"]
+            if ver_info["version_status"] == "same_expert_conclusion":
+                cx.execute("UPDATE expert_conclusion_counts SET confirmation_count = confirmation_count + 1, last_seen = ?, last_case_id = ? WHERE conclusion_hash = ?", (now_i, cid, eh))
+                rc = cx.execute("SELECT confirmation_count FROM expert_conclusion_counts WHERE conclusion_hash=?", (eh,)).fetchone()
+                ver_info["confirmation_count"] = int(rc[0]) if rc else 1
+            else:
+                v_of = ver_info.get("prev_conclusion_hash") if ver_info["version_status"] == "new_expert_version" else None
+                cx.execute("INSERT OR REPLACE INTO expert_conclusion_counts (conclusion_hash, confirmation_count, version_of, first_seen, last_seen, last_case_id) VALUES (?,1,?,?,?,?)", (eh, v_of, now_i, now_i, cid))
+                ver_info["confirmation_count"] = 1
+            ver_info["chain_confirmation_total"] = get_chain_confirmation_total(cx, eh)
+            cx.commit()
+        finally: cx.close()
+    rec = {"case_id": cid, "ts": now_i, "user": user_login, "stage_abbr": stage_abbr, "status": "draft_review", "hashes": hashes, "version_info": ver_info, "entities": {k: v for k, v in entities.items() if k != "raw_text_low"}, "comparison": cmp_res, "protocol_animals": (protocol_obj or {}).get("animals") or [], "expert_text": expert_text[:8000]}
+    CASES_JSONL.parent.mkdir(parents=True, exist_ok=True)
+    with open(CASES_JSONL, "a", encoding="utf-8") as f: f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    log_c1_audit("expert_case_compared", {"action": "saved", "case_id": cid, "user": user_login, "mode_auto_suggested": entities.get("mode_auto_suggested"), "mode_chosen": entities.get("extraction_mode"), "completeness_pct": cmp_res.get("completeness_pct"), "reliability_pct": cmp_res.get("reliability_pct"), "needs_extra_review": cmp_res.get("needs_extra_review"), **ver_info})
+    return {"saved": True, "case_id": cid, **ver_info}

@@ -1,5 +1,5 @@
 {
-  "version": "1.0.3",
+  "version": "1.0.4",
   "updated_at": "2026-12-22",
   "valid_modules": [
     "biochemistry_cattle",
@@ -490,6 +490,208 @@
         2.0
       ],
       "unit": "ммоль/л"
+    },
+    "glucose": {
+      "biochem_code": "GLU",
+      "unit": "ммоль/л",
+      "matrix": "serum",
+      "reference_source": "biochem_module_v64"
+    },
+    "albumin": {
+      "biochem_code": "ALB",
+      "unit": "г/л",
+      "matrix": "serum",
+      "reference_source": "biochem_module_v64"
+    },
+    "urea": {
+      "biochem_code": "UREA",
+      "unit": "ммоль/л",
+      "matrix": "serum",
+      "reference_source": "biochem_module_v64"
+    },
+    "sodium": {
+      "biochem_code": "NA",
+      "unit": "ммоль/л",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
+    },
+    "potassium": {
+      "biochem_code": "K",
+      "unit": "ммоль/л",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
+    },
+    "selenium": {
+      "biochem_code": "SE",
+      "unit": "мкг/л",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
+    },
+    "igg": {
+      "biochem_code": "IGG",
+      "unit": "г/л",
+      "matrix": "serum",
+      "reference_source": "MF-261214-018_fpt_calf"
     }
+  },
+  "exclusion_rules": [
+    {
+      "rule_id": "excl_abortions_stillbirth",
+      "title": "Аборты, мертворождения и рождение слабых нежизнеспособных телят",
+      "stage_abbrs": [
+        "НЕТ-СТЕЛ",
+        "СУХ-1",
+        "СУХ-2"
+      ],
+      "required_normal_metrics": [
+        "GLU",
+        "UREA",
+        "AST",
+        "GGT",
+        "BIL_T",
+        "CA",
+        "P",
+        "SE"
+      ],
+      "conclusion_ru": "При нахождении перечисленных биохимических показателей в пределах референсных границ алиментарно-метаболическая и токсико-алиментарная причина абортов маловероятна; рекомендуется дифференциальная инфекционная и инвазионная диагностика.",
+      "recommended_tests": [
+        {
+          "pathogen": "BHV-1 (инфекционный ринотрахеит)",
+          "method": "ПЦР / ИФА"
+        },
+        {
+          "pathogen": "BVDV (вирусная диарея — болезнь слизистых)",
+          "method": "ПЦР / ИФА"
+        },
+        {
+          "pathogen": "Leptospira spp. (лептоспироз)",
+          "method": "РМА / ПЦР"
+        },
+        {
+          "pathogen": "Chlamydia abortus (хламидиоз)",
+          "method": "ПЦР / ИФА"
+        },
+        {
+          "pathogen": "Neospora caninum (неоспороз)",
+          "method": "ИФА"
+        },
+        {
+          "pathogen": "Brucella abortus (бруцеллёз)",
+          "method": "РА / РСК / ИФА"
+        }
+      ]
+    },
+    {
+      "rule_id": "excl_fresh_ketosis_lipidosis",
+      "title": "Снижение удоя, аппетита и потеря упитанности в транзите и раздое",
+      "stage_abbrs": [
+        "СУХ-2",
+        "НОВ-ТР",
+        "ДОЙ-ЛАК"
+      ],
+      "required_normal_metrics": [
+        "BHB",
+        "NEFA",
+        "AST",
+        "GGT",
+        "BIL_T",
+        "GLU",
+        "CA"
+      ],
+      "conclusion_ru": "При нахождении маркеров энергетического и печёночного обмена в пределах референсных границ первичный алиментарный кетоз и липидоз печени маловероятны; рекомендуется исключение скрытых воспалительных и инфекционных процессов.",
+      "recommended_tests": [
+        {
+          "pathogen": "BVDV (вирусная диарея)",
+          "method": "ПЦР / ИФА"
+        },
+        {
+          "pathogen": "Coxiella burnetii (ку-лихорадка)",
+          "method": "ПЦР / ИФА"
+        },
+        {
+          "pathogen": "Fasciola hepatica / Dicrocoelium (трематодозы печени)",
+          "method": "Копроовоскопия / ИФА"
+        },
+        {
+          "pathogen": "Субклинический эндометрит / мастит",
+          "method": "Клинико-гинекологический осмотр + бакпосев"
+        }
+      ]
+    },
+    {
+      "rule_id": "excl_calf_diarrhea_weakness",
+      "title": "Диарея, слабость и падёж телят молочного периода",
+      "stage_abbrs": [
+        "ТЛ-МОЛ"
+      ],
+      "required_normal_metrics": [
+        "IGG",
+        "TP",
+        "ALB",
+        "GLU",
+        "UREA",
+        "NA",
+        "K"
+      ],
+      "conclusion_ru": "При адекватном уровне колострального иммунитета (IgG, общий белок) и отсутствии алиментарной гипогликемии ведущей причиной диареи является инфекционно-паразитарный фактор.",
+      "recommended_tests": [
+        {
+          "pathogen": "Rotavirus / Coronavirus КРС",
+          "method": "ИФА / ПЦР фекалий"
+        },
+        {
+          "pathogen": "Cryptosporidium parvum",
+          "method": "Микроскопия по Цилю–Нильсену / ИФА"
+        },
+        {
+          "pathogen": "Escherichia coli (K99/F5)",
+          "method": "Бакпосев / ПЦР"
+        },
+        {
+          "pathogen": "Salmonella spp.",
+          "method": "Бакпосев / ПЦР"
+        }
+      ]
+    }
+  ],
+  "early_transition_rules": {
+    "BHB": [
+      {
+        "code": "NEFA",
+        "why": "Ранний предиктор мобилизации депо жира до подъёма кетоновых тел (BHB)"
+      },
+      {
+        "code": "AST",
+        "why": "Контроль ранней гепатоцеллюлярной нагрузки при переходе ОЭБ в липидоз печени"
+      },
+      {
+        "code": "GGT",
+        "why": "Оценка риска холестаза при жировой инфильтрации печени"
+      }
+    ],
+    "CA": [
+      {
+        "code": "P",
+        "why": "Сопряжённый фосфорно-кальциевый обмен и риск послеродовой гипофосфатемии"
+      },
+      {
+        "code": "MG",
+        "why": "Оценка обеспеченности магнием, необходимой для мобилизации паратгормона и Ca из кости"
+      },
+      {
+        "code": "ALB",
+        "why": "Коррекция общего кальция с учётом уровня транспортного альбумина"
+      }
+    ],
+    "IGG": [
+      {
+        "code": "TP",
+        "why": "Экспресс-оценка общего белка сыворотки как скрининг пассивного переноса иммунитета"
+      },
+      {
+        "code": "GLU",
+        "why": "Ранний контроль энергетического истощения новорождённого телёнка"
+      }
+    ]
   }
 }

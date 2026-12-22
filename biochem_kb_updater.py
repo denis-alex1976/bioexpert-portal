@@ -73,37 +73,74 @@ def find_similar_kb_cases(detected_titles: List[str], top_k: int = 3) -> List[Di
     return [x[1] for x in scored[:top_k]]
 
 def render_kb_lb_updater_ui(parse_excel_fn=None) -> None:
-    """Панель загрузки пар «Протокол Excel (.xlsx) + Интерпретация Word (.docx)» в базу прецедентов."""
-    cases = load_biochem_cases_kb()
-    with st.expander(f"🗄️ Пополнение Экспертной базы прецедентов (Пара: Протокол Excel + Заключение Word) | В базе: {len(cases)} кейсов", expanded=False):
-        st.caption("Загрузите пару файлов по одному исследованию: лабораторный протокол (.xlsx) и интерпретацию эксперта (.docx). Система свяжет показатели крови с выводами и сохранит прецедент в базу знаний.")
-        u1, u2 = st.columns(2)
-        up_xl = u1.file_uploader("1. Протокол испытаний лаборатории (.xlsx / .csv) *:", type=["xlsx", "xls", "csv"], key="kb_pair_xl")
-        up_wd = u2.file_uploader("2. Интерпретация эксперта (.docx) *:", type=["docx"], key="kb_pair_wd")
+    import streamlit as st
+    from kb_engine.multiformat_loader import load_document_pages
+    from kb_engine.biochem_protocol_loader import audit_protocol_with_confidence, parse_pdf_or_image_protocol
+    from kb_engine.lifecycle_stages import resolve_customer_group_label, load_cattle_stages
+    from kb_engine.expert_case_comparator import extract_expert_entities_deterministic, extract_expert_entities_llm, compare_expert_vs_bioexpert, save_compared_expert_case, log_c1_audit
 
-        if up_xl is not None and up_wd is not None:
-            wd_parsed = parse_expert_word_conclusion(up_wd)
-            xl_parsed = parse_excel_fn(up_xl, "Дойные (лактация)") if callable(parse_excel_fn) else {"animals": []}
-            n_an = len(xl_parsed.get("animals", []))
-            st.info(
-                f"**Предпросмотр пары:** Хозяйство: **{wd_parsed['farm']}** | Животных в протоколе: **{n_an} гол.**  \n"
-                f"**Распознанные синдромы эксперта:** {', '.join(wd_parsed['patterns'])}"
-            )
-            if st.button("✅ Верифицировать и встроить пару в базу знаний (JSONL)", type="primary", key="btn_save_kb_pair"):
-                rec = {
-                    "case_id": f"KB-{datetime.now().strftime('%Y%m%d-%H%M%S')}",
-                    "date": datetime.now().strftime("%Y-%m-%d"),
-                    "farm": wd_parsed["farm"],
-                    "source_excel": up_xl.name,
-                    "source_word": up_wd.name,
-                    "animals_count": n_an,
-                    "animals": xl_parsed.get("animals", []),
-                    "expert_patterns": wd_parsed["patterns"],
-                    "expert_recommendations": wd_parsed["recommendations"],
-                    "expert_summary": wd_parsed["raw_text"][:2500],
-                    "verification_status": "confirmed_expert",
-                }
-                with KB_CASES_FILE.open("a", encoding="utf-8") as f_out:
-                    f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                st.success(f"✅ Прецедент `{rec['case_id']}` ({wd_parsed['farm']}, {n_an} гол.) успешно встроен в базу прецедентов!")
-                st.rerun()
+    st.caption("Загрузите пару файлов: протокол с результатами и заключение эксперта. Система извлечёт нарушения, причины, связи и паттерны и выполнит сравнительный аудит «Эксперт vs Биоэксперт».")
+    u1, u2 = st.columns(2)
+    up_pr = u1.file_uploader("1. Протокол с результатами (Excel / CSV / PDF / фото):", type=["xlsx", "xls", "csv", "pdf", "png", "jpg", "jpeg"], key="kb_pair_pr")
+    up_ex = u2.file_uploader("2. Интерпретация эксперта (DOCX / PDF / TXT / фото):", type=["docx", "pdf", "txt", "png", "jpg", "jpeg"], key="kb_pair_ex")
+    exp_manual_txt = st.text_area("Или вставьте текст заключения эксперта вручную:", height=90, key="kb_exp_manual_txt")
+
+    proto_obj = None
+    if up_pr is not None:
+        ext_p = up_pr.name.rsplit(".", 1)[-1].lower()
+        proto_obj = audit_protocol_with_confidence(parse_excel_fn(up_pr, ""), "excel") if (ext_p in ("xlsx", "xls", "csv") and parse_excel_fn) else parse_pdf_or_image_protocol(up_pr.name, up_pr.getvalue(), "")
+
+    exp_text = exp_manual_txt.strip()
+    if up_ex is not None and not exp_text:
+        ext_e = up_ex.name.rsplit(".", 1)[-1].lower()
+        exp_text = parse_expert_word_conclusion(up_ex).get("full_text", "") if ext_e == "docx" else "\n".join(str(p.get("text") or "") for p in load_document_pages(up_ex.name, up_ex.getvalue()))
+    if not exp_text: return
+
+    u_login = str((st.session_state.get("current_user") or {}).get("login", "vet_specialist"))
+    if st.session_state.get("c1_last_txt") != exp_text:
+        st.session_state["c1_entities"] = extract_expert_entities_deterministic(exp_text)
+        st.session_state["c1_last_txt"] = exp_text
+        e0 = st.session_state["c1_entities"]
+        log_c1_audit("expert_text_extracted", {"mode_auto_suggested": e0["mode_auto_suggested"], "mode_chosen": "deterministic", "sentence_coverage_pct": e0["sentence_coverage_pct"], "entity_coverage_pct": e0["entity_coverage_pct"], "out_of_dictionary_mentions": e0.get("out_of_dictionary_mentions", []), "user": u_login, "cost_usd": 0.0})
+
+    ent = st.session_state["c1_entities"]
+    if ent.get("extraction_mode") == "deterministic":
+        ood_str = f" · Вне словаря: `{', '.join(ent['out_of_dictionary_mentions'])}`" if ent.get("out_of_dictionary_mentions") else ""
+        st.caption(f"📝 Детерминированный разбор: покрытие предложений **{ent.get('sentence_coverage_pct', 0)}%** ({ent.get('sentences_covered', 0)}/{ent.get('sentences_total', 0)}) · покрытие по словарю **{ent.get('entity_coverage_pct', 0)}%** ({ent.get('dict_matched', 0)}/{ent.get('dict_total', 0)}){ood_str}.")
+        if ent.get("mode_auto_suggested") == "llm_suggested":
+            st.info("ℹ️ Покрытие ниже 70%, обнаружены термины вне словаря или текст без явных маркеров — рекомендуется разбор через DeepSeek с проверкой цитат (~$0.0005 / ~0.0016 BYN).")
+            if st.button("🤖 Разобрать через DeepSeek с проверкой цитат (~$0.0005 / ~0.0016 BYN)", key="c1_btn_llm"):
+                ent_llm, _ = extract_expert_entities_llm(exp_text, u_login)
+                st.session_state["c1_entities"] = ent_llm; ent = ent_llm
+
+    stages = load_cattle_stages()
+    gres = resolve_customer_group_label((proto_obj or {}).get("metadata", {}).get("customer_group", ""))
+    stg_obj = gres.get("matched_stage")
+    s_opts = ["— Уточните стадию цикла КРС —"] + [f"{s['title']} [{s['abbr']}]" for s in stages]
+    def_idx = next((i + 1 for i, s in enumerate(stages) if stg_obj and s["abbr"] == stg_obj["abbr"]), 0)
+    pick_s = st.selectbox("Стадия технологического цикла КРС:", s_opts, index=def_idx, key="c1_stage_sel")
+    if pick_s != s_opts[0]: stg_obj = next(s for s in stages if f"{s['title']} [{s['abbr']}]" == pick_s)
+
+    cmp_res = compare_expert_vs_bioexpert(proto_obj, ent, stg_obj)
+    m1, m2 = st.columns(2)
+    m1.metric("1. Полнота структуры (completeness)", f"{cmp_res['completeness_pct']}%")
+    m2.metric("2. Согласованность с цифрами (reliability)", f"{cmp_res['reliability_pct']}%")
+
+    c1, c2, c3 = st.columns(3)
+    c1.markdown("**1. Совпало (оба выявили):**\n" + ("\n".join(f"- {x}" for x in cmp_res["matched_both"]) or "- Совпадений не выявлено"))
+    c2.markdown("**2. Расхождения, требующие ревью:**\n" + ("\n".join(f"- {x}" for x in cmp_res["only_expert_review"]) or "- Новых расхождений нет"))
+    c3.markdown("**3. Дополнительно выявила платформа (предикторы / риски):**\n" + ("\n".join(f"- {x['label']}" for x in cmp_res["only_platform_tagged"]) or "- Дополнительных сигналов нет"))
+
+    if cmp_res["direct_contradiction"]:
+        st.error("⛔ Прямое противоречие между выводом эксперта («норма») и отклонениями в протоколе: создание draft-гипотезы заблокировано.")
+    elif cmp_res["only_expert_raw"] and not cmp_res["draft_allowed"]:
+        st.warning(f"⚠️ Согласованность ({cmp_res['reliability_pct']}%) < 30%: создание draft-гипотезы заблокировано.")
+    elif cmp_res["needs_extra_review"]:
+        st.warning("🟡 Серая зона согласованности (30–70%): создание draft разрешено с пометкой усиленной проверки (`needs_extra_review`).")
+
+    if st.button("💾 Сохранить прецедент и аудит сравнения (тройной SHA-256)", type="primary", key="c1_btn_save"):
+        sv = save_compared_expert_case(proto_obj, exp_text, ent, cmp_res, stg_obj["abbr"] if stg_obj else "UNSET", u_login)
+        if not sv["saved"]:
+            st.warning(f"Точный дубль пары уже сохранён ранее (`{sv['confirmed_conclusion_of']}`).")
+        else:
+            st.success(f"Прецедент сохранён (`{sv['case_id']}`, статус: `{sv['version_status']}`, по текущей версии: `{sv['confirmation_count']}` раз, по всей цепочке версий `version_of` включая предыдущие: `{sv.get('chain_confirmation_total', 1)}` раз).")
