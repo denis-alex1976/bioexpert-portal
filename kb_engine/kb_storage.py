@@ -431,3 +431,16 @@ def convert_case_to_mf_card(case_id: str) -> Dict[str, Any]:
     cx.commit()
     cx.close()
     return {"mf_id": mf_id, "status": checked.get("status", "partially_confirmed")}
+
+REQUIRED_SCHEMA_TABLES = ["cards", "metrics", "conflicts", "ingest_runs", "necropsy_cases", "case_images", "hypotheses", "hypothesis_alternatives", "signal_bus", "clinician_feedback", "expert_conclusion_counts"]
+RUNTIME_LOG_TABLES = ["audit_log", "jobs"]
+
+def ensure_runtime_tables(db_path: str | pathlib.Path = "knowledge_core/kb.sqlite") -> None:
+    cx = sqlite3.connect(str(db_path), timeout=15)
+    try:
+        cx.execute("CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, operation TEXT, ruleset_version TEXT, details_json TEXT)")
+        cx.execute("CREATE TABLE IF NOT EXISTS jobs (job_id TEXT PRIMARY KEY, status TEXT, created_at TEXT, updated_at TEXT, payload_json TEXT)")
+        cx.execute("CREATE TABLE IF NOT EXISTS expert_conclusion_counts (conclusion_hash TEXT PRIMARY KEY, confirmation_count INTEGER NOT NULL DEFAULT 1, version_of TEXT, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, last_case_id TEXT)")
+        cx.commit()
+    finally:
+        cx.close()

@@ -1,3 +1,4 @@
+from kb_engine.kb_storage import ensure_runtime_tables
 import os, json, gzip, time, shutil, hashlib, sqlite3, subprocess, urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -171,6 +172,8 @@ def restore_cloud_snapshot_if_needed(db_path: Path = LOCAL_DB) -> None:
     cx.close()
     if target_sha:
         sha_marker.write_text(target_sha, encoding="utf-8")
+    ensure_runtime_tables(db_path)
+
 
 if __name__ == "__main__":
     build_cloud_snapshot()

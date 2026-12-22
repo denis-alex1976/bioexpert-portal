@@ -77,7 +77,28 @@ def render_kb_lb_updater_ui(parse_excel_fn=None) -> None:
     from kb_engine.multiformat_loader import load_document_pages
     from kb_engine.biochem_protocol_loader import audit_protocol_with_confidence, parse_pdf_or_image_protocol
     from kb_engine.lifecycle_stages import resolve_customer_group_label, load_cattle_stages
-    from kb_engine.expert_case_comparator import extract_expert_entities_deterministic, extract_expert_entities_llm, compare_expert_vs_bioexpert, save_compared_expert_case, log_c1_audit
+    from kb_engine.expert_case_comparator import extract_expert_entities_deterministic, extract_expert_entities_llm, compare_expert_vs_bioexpert, save_compared_expert_case, log_c1_audit, export_cases_bundle_json, merge_cloud_cases_bundle
+
+
+    if st.session_state.get("c1_unexported_pending"):
+        b_json, b_cnt = export_cases_bundle_json(only_new=True, mark_exported=False)
+        st.error(f"🚨 **Внимание:** у вас есть невыгруженные прецеденты (**{b_cnt}** шт.). В облачном режиме (Streamlit Cloud) они будут потеряны при перезапуске контейнера — скачайте пакет прямо сейчас:")
+        if st.download_button("📥 Скачать сформированный пакет прецедентов (.json)", data=b_json, file_name="bioexpert_cases_bundle.json", mime="application/json", type="primary", key="c1_urgent_dl"):
+            export_cases_bundle_json(only_new=True, mark_exported=True)
+            st.session_state["c1_unexported_pending"] = False
+            st.rerun()
+    with st.expander("🔄 Обмен прецедентами: Облако ↔ Локальный мастер-узел (экспорт / импорт .json)", expanded=False):
+        st.caption("Локальный мастер-узел (`D:\\BIOEXPERT_PORTABLE\\PBPK\\PBPK-база`) является источником истины для сборки облачного снапшота `kb_cloud.sqlite.gz`. При работе с двух машин перед сборкой выполняется `git pull` и бесконфликтное слияние пакетов.")
+        only_n = st.checkbox("Выгружать только новые прецеденты (с момента последнего экспорта)", value=True, key="c1_only_new_chk")
+        b_data, b_num = export_cases_bundle_json(only_new=only_n, mark_exported=False)
+        sc1, sc2 = st.columns(2)
+        if sc1.download_button(f"📥 Скачать пакет (.json, кейсов: {b_num})", data=b_data, file_name="bioexpert_cases_bundle.json", mime="application/json", key="c1_dl_bundle"):
+            export_cases_bundle_json(only_new=only_n, mark_exported=True)
+            st.session_state["c1_unexported_pending"] = False
+        imp_f = sc2.file_uploader("📤 Импортировать пакет из облака в мастер-узел (.json):", type=["json"], key="c1_ul_bundle")
+        if imp_f is not None and st.button("🔀 Выполнить бесконфликтное слияние в мастер-базу", key="c1_merge_btn"):
+            mr = merge_cloud_cases_bundle(imp_f.getvalue().decode("utf-8"), u_login)
+            st.success(f"Слияние завершено: новых **{mr['added_new']}**, новых версий эксперта **{mr['added_versions']}**, пропущено дублей **{mr['skipped']}**.")
 
     st.caption("Загрузите пару файлов: протокол с результатами и заключение эксперта. Система извлечёт нарушения, причины, связи и паттерны и выполнит сравнительный аудит «Эксперт vs Биоэксперт».")
     u1, u2 = st.columns(2)
@@ -143,4 +164,5 @@ def render_kb_lb_updater_ui(parse_excel_fn=None) -> None:
         if not sv["saved"]:
             st.warning(f"Точный дубль пары уже сохранён ранее (`{sv['confirmed_conclusion_of']}`).")
         else:
+            st.session_state["c1_unexported_pending"] = True
             st.success(f"Прецедент сохранён (`{sv['case_id']}`, статус: `{sv['version_status']}`, по текущей версии: `{sv['confirmation_count']}` раз, по всей цепочке версий `version_of` включая предыдущие: `{sv.get('chain_confirmation_total', 1)}` раз).")

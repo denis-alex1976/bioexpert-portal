@@ -167,3 +167,67 @@ def save_compared_expert_case(protocol_obj: Optional[Dict[str, Any]], expert_tex
     with open(CASES_JSONL, "a", encoding="utf-8") as f: f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     log_c1_audit("expert_case_compared", {"action": "saved", "case_id": cid, "user": user_login, "mode_auto_suggested": entities.get("mode_auto_suggested"), "mode_chosen": entities.get("extraction_mode"), "completeness_pct": cmp_res.get("completeness_pct"), "reliability_pct": cmp_res.get("reliability_pct"), "needs_extra_review": cmp_res.get("needs_extra_review"), **ver_info})
     return {"saved": True, "case_id": cid, **ver_info}
+
+EXPORT_STATE_PATH = Path("knowledge_core/last_cases_export.json")
+
+def export_cases_bundle_json(only_new: bool = True, mark_exported: bool = False) -> Tuple[str, int]:
+    st_obj = json.loads(EXPORT_STATE_PATH.read_text(encoding="utf-8")) if EXPORT_STATE_PATH.exists() else {}
+    since_ts = str(st_obj.get("last_exported_ts") or "") if only_new else ""
+    all_c = [json.loads(l) for l in CASES_JSONL.read_text(encoding="utf-8").splitlines() if l.strip()] if CASES_JSONL.exists() else []
+    sel_c = [c for c in all_c if not since_ts or str(c.get("ts") or "") > since_ts]
+    counts = []
+    if DB_PATH.exists():
+        cx = sqlite3.connect(DB_PATH, timeout=10)
+        try:
+            _ensure_conclusion_counts_table(cx)
+            counts = [dict(zip(["conclusion_hash", "confirmation_count", "version_of", "first_seen", "last_seen", "last_case_id"], r)) for r in cx.execute("SELECT * FROM expert_conclusion_counts").fetchall()]
+        finally: cx.close()
+    now_iso = datetime.now().isoformat()
+    if mark_exported and sel_c:
+        EXPORT_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        EXPORT_STATE_PATH.write_text(json.dumps({"last_exported_ts": now_iso, "last_count": len(sel_c)}, ensure_ascii=False, indent=2), encoding="utf-8")
+    payload = {"bundle_type": "bioexpert_cases_sync_v2", "export_id": f"exp_{uuid.uuid4().hex[:10]}", "exported_at": now_iso, "export_since": since_ts or None, "cases": sel_c, "counters": counts}
+    return json.dumps(payload, ensure_ascii=False, indent=2), len(sel_c)
+
+def merge_cloud_cases_bundle(bundle_raw: str, user_login: str = "master_admin") -> Dict[str, int]:
+    data = json.loads(bundle_raw)
+    incoming = data.get("cases") or []
+    existing = [json.loads(l) for l in CASES_JSONL.read_text(encoding="utf-8").splitlines() if l.strip()] if CASES_JSONL.exists() else []
+    by_pair = {((c.get("hashes") or {}).get("pair_sha256"), (c.get("hashes") or {}).get("expert_text_sha256")): c for c in existing}
+    by_proto = {(c.get("hashes") or {}).get("protocol_sha256"): c for c in existing}
+    added_new, added_ver, skipped = 0, 0, 0
+    CASES_JSONL.parent.mkdir(parents=True, exist_ok=True)
+    with open(CASES_JSONL, "a", encoding="utf-8") as f:
+        for c in incoming:
+            ch = c.get("hashes") or {}
+            ph, eh, prh = ch.get("pair_sha256"), ch.get("expert_text_sha256"), ch.get("protocol_sha256")
+            if (ph, eh) in by_pair:
+                skipped += 1; continue
+            if prh and prh in by_proto:
+                prev = by_proto[prh]
+                vi = c.setdefault("version_info", {})
+                vi["version_status"] = "new_expert_version"
+                vi["version_of"] = prev.get("case_id")
+                vi["prev_conclusion_hash"] = (prev.get("hashes") or {}).get("expert_text_sha256")
+                added_ver += 1
+            else:
+                added_new += 1
+            by_pair[(ph, eh)] = c
+            if prh: by_proto[prh] = c
+            f.write(json.dumps(c, ensure_ascii=False) + "\n")
+    if DB_PATH.exists() and (data.get("counters") or data.get("conclusion_counts")):
+        cx = sqlite3.connect(DB_PATH, timeout=10)
+        try:
+            _ensure_conclusion_counts_table(cx)
+            for cc in (data.get("counters") or data.get("conclusion_counts") or []):
+                eh = cc.get("conclusion_hash")
+                if not eh: continue
+                row = cx.execute("SELECT confirmation_count FROM expert_conclusion_counts WHERE conclusion_hash=?", (eh,)).fetchone()
+                if row:
+                    cx.execute("UPDATE expert_conclusion_counts SET confirmation_count = MAX(confirmation_count, ?), last_seen = ? WHERE conclusion_hash = ?", (int(cc.get("confirmation_count", 1)), cc.get("last_seen", datetime.now().isoformat()), eh))
+                else:
+                    cx.execute("INSERT INTO expert_conclusion_counts (conclusion_hash, confirmation_count, version_of, first_seen, last_seen, last_case_id) VALUES (?,?,?,?,?,?)", (eh, int(cc.get("confirmation_count", 1)), cc.get("version_of"), cc.get("first_seen", datetime.now().isoformat()), cc.get("last_seen", datetime.now().isoformat()), cc.get("last_case_id")))
+            cx.commit()
+        finally: cx.close()
+    log_c1_audit("cloud_cases_bundle_merged", {"user": user_login, "added_new": added_new, "added_versions": added_ver, "skipped_duplicates": skipped})
+    return {"added_new": added_new, "added_versions": added_ver, "skipped": skipped}

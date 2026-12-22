@@ -9,7 +9,9 @@
   "s3_url": "",
   "green_max_mb": 70.0,
   "yellow_max_mb": 85.0,
-  "updated_at": "2026-12-22T16:06:49.987608",
+  "updated_at": "2026-12-22T16:16:27.664636",
+  "cards_count": 10020,
+  "metrics_count": 9114,
   "hypotheses_active": 11,
   "hypothesis_alternatives_count": 12,
   "dictionaries_version": "1.0.4",
@@ -20,8 +22,6 @@
     1
   ],
   "end_to_end_verified": true,
-  "schema_migrated_tables": [
-    "expert_conclusion_counts"
-  ],
+  "cloud_storage_mode": "ephemeral_cloud_with_bundle_export_and_local_master",
   "ruleset_version": "v2.0"
 }
