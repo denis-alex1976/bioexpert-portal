@@ -30,6 +30,7 @@ def init_kb_schema(cx: sqlite3.Connection) -> None:
         'CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, operation TEXT, ruleset_version TEXT, details_json TEXT);'
         'CREATE VIRTUAL TABLE IF NOT EXISTS cards_fts USING fts5(mf_id UNINDEXED, species, fact_summary, exact_quote, pathogenesis_chain, clinical_signs, macroscopic_findings);'
     )
+    cx.execute("CREATE TABLE IF NOT EXISTS expert_conclusion_counts (conclusion_hash TEXT PRIMARY KEY, confirmation_count INTEGER NOT NULL DEFAULT 1, version_of TEXT, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, last_case_id TEXT)")
     cx.commit()
 
 def detect_species_shard(text: str) -> str:
