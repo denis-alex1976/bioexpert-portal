@@ -1,0 +1,218 @@
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+DICT_PATH = Path("knowledge_core/clinical_dictionaries.json")
+DB_PATH = Path("knowledge_core/kb.sqlite")
+
+def load_clinical_dictionaries() -> Dict[str, Any]:
+    if DICT_PATH.exists():
+        return json.loads(DICT_PATH.read_text(encoding="utf-8"))
+    return {"version": "1.0.0", "valid_modules": [], "condition_context": {}, "context_adjust": {}, "mandatory_group": {}, "signal_code": {}}
+
+def _as_list(val: Any) -> List[Any]:
+    if isinstance(val, list):
+        return val
+    if isinstance(val, str) and val.strip():
+        try:
+            res = json.loads(val)
+            return res if isinstance(res, list) else []
+        except Exception:
+            return []
+    return []
+
+def validate_hypothesis_payload(
+    hyp: Dict[str, Any],
+    mode: str = "strict",
+    db_path: Path = DB_PATH,
+    dicts: Optional[Dict[str, Any]] = None,
+) -> Tuple[bool, List[str]]:
+    """
+    Двухрежимный валидатор гипотезы:
+      - mode='strict': для фабрики знаний (ошибка блокирует запись)
+      - mode='advisory': для ревью эксперта (возвращает замечания, разрешая черновик draft)
+    """
+    dicts = dicts or load_clinical_dictionaries()
+    errs: List[str] = []
+
+    for req in ("hypothesis_id", "title_json", "species_shard", "age_group", "condition_context", "core_signs_json", "refuting_json", "missing_hints_json", "source_mf_ids_json", "ruleset_version"):
+        if not hyp.get(req):
+            errs.append(f"Отсутствует обязательное поле: {req}")
+
+    _st = str(hyp.get("status") or "draft").strip()
+    _cd_s = str(hyp.get("code") or "").strip()
+    if _cd_s and (_cd_s in (dicts.get("signal_code") or {}) or _cd_s.startswith("sig_")):
+        errs.append(f"Коллизия пространств имён: signal_code '{_cd_s}' нельзя использовать в поле code гипотезы")
+    if _cd_s and not _cd_s.startswith("hyp_"):
+        errs.append(f"Код гипотезы должен начинаться с префикса 'hyp_': '{_cd_s}'")
+    if _st == "active" and not _cd_s:
+        errs.append("Поле code обязательно при переводе гипотезы в статус active")
+    cond = str(hyp.get("condition_context") or "")
+    if cond and cond not in (dicts.get("condition_context") or {}):
+        errs.append(f"Неизвестный condition_context: '{cond}'")
+
+    core = _as_list(hyp.get("core_signs_json"))
+    supp = _as_list(hyp.get("supporting_json"))
+    refut = _as_list(hyp.get("refuting_json"))
+    mhints = _as_list(hyp.get("missing_hints_json"))
+    sigs = _as_list(hyp.get("signals_out_json"))
+    srcs = _as_list(hyp.get("source_mf_ids_json"))
+
+    if not core:
+        errs.append("core_signs_json не может быть пустым")
+    if not refut:
+        errs.append("refuting_json не может быть пустым (система должна уметь сомневаться)")
+    if not mhints:
+        errs.append("missing_hints_json должен содержать хотя бы 1 подсказку для дифференциации")
+    if not srcs:
+        errs.append("source_mf_ids_json не может быть пустым (защита от галлюцинаций)")
+
+    valid_mg = dicts.get("mandatory_group") or {}
+    valid_ca = dicts.get("context_adjust") or {}
+    valid_mods = set(dicts.get("valid_modules") or [])
+    valid_sc = dicts.get("signal_code") or {}
+    dict_metrics = {m for g in valid_mg.values() for m in (g.get("metrics") or [])}
+
+    for item in core:
+        mg = item.get("mandatory_group")
+        if not mg or mg not in valid_mg:
+            errs.append(f"Недопустимый mandatory_group в core_signs: '{mg}'")
+        ca = item.get("context_adjust")
+        if ca and ca not in valid_ca:
+            errs.append(f"Недопустимый context_adjust в core_signs: '{ca}'")
+        if item.get("direction") not in ("up", "down", "any"):
+            errs.append(f"Недопустимое направление direction: '{item.get('direction')}'")
+
+    for s in sigs:
+        sc = s.get("signal_code")
+        if sc and sc not in valid_sc:
+            errs.append(f"Неизвестный signal_code в signals_out_json: '{sc}'")
+        tm = s.get("target_module")
+        if tm and valid_mods and tm not in valid_mods:
+            errs.append(f"Неизвестный target_module в signals_out_json: '{tm}'")
+
+    # Семантическая сверка ссылок с БД kb.sqlite
+    if db_path.exists():
+        cx = sqlite3.connect(db_path, timeout=10)
+        try:
+            for mf in srcs:
+                if not cx.execute("SELECT 1 FROM cards WHERE mf_id=?", (str(mf),)).fetchone():
+                    errs.append(f"Ссылка на несуществующую карточку в cards: '{mf}'")
+            for item in core:
+                met = str(item.get("metric") or "").strip()
+                if met and met not in dict_metrics:
+                    if not cx.execute("SELECT 1 FROM metrics WHERE LOWER(analyte_canon)=LOWER(?)", (met,)).fetchone():
+                        errs.append(f"Показатель '{met}' отсутствует в справочнике и в metrics.analyte_canon")
+            for sp_item in supp:
+                if sp_item.get("role") == "early_transition":
+                    t_to = str(sp_item.get("transition_to") or "").strip()
+                    h_days = sp_item.get("horizon_days")
+                    if not isinstance(h_days, int) or h_days <= 0:
+                        errs.append(f"Некорректный horizon_days для перехода: {h_days}")
+                    if not t_to or not cx.execute("SELECT 1 FROM hypotheses WHERE hypothesis_id=? AND status='active'", (t_to,)).fetchone():
+                        errs.append(f"Цель перехода transition_to='{t_to}' не найдена среди active гипотез")
+        finally:
+            cx.close()
+
+    is_ok = (len(errs) == 0) if mode == "strict" else True
+    return is_ok, errs
+
+def validate_signal_payload(sig: Dict[str, Any], db_path: Path = DB_PATH, dicts: Optional[Dict[str, Any]] = None) -> Tuple[bool, List[str]]:
+    dicts = dicts or load_clinical_dictionaries()
+    errs: List[str] = []
+    sc = str(sig.get("signal_code") or "")
+    if sc not in (dicts.get("signal_code") or {}):
+        errs.append(f"Неизвестный signal_code: '{sc}'")
+    sq = str(sig.get("sampling_quality") or "unknown")
+    if sq not in ("random", "unknown", "biased"):
+        errs.append(f"Недопустимый sampling_quality: '{sq}'")
+    if sq in ("unknown", "biased") and not str(sig.get("confidence_note") or "").strip():
+        errs.append("confidence_note обязателен при sampling_quality in ('unknown', 'biased')")
+    hid = str(sig.get("hypothesis_id") or "")
+    if db_path.exists() and hid:
+        cx = sqlite3.connect(db_path, timeout=10)
+        if not cx.execute("SELECT 1 FROM hypotheses WHERE hypothesis_id=? AND status='active'", (hid,)).fetchone():
+            errs.append(f"Гипотеза '{hid}' не найдена среди active")
+        cx.close()
+    return (len(errs) == 0), errs
+
+
+def save_extracted_hypotheses_to_kb(
+    hyp_list: List[Dict[str, Any]],
+    db_path: Path = DB_PATH,
+    ruleset_version: str = "v2.0",
+) -> Tuple[int, int]:
+    """
+    Сохраняет извлечённые фабрикой знаний гипотезы по 3 веткам:
+      1) Тот же code что и active -> draft с тем же code + запись в conflicts (hypothesis_update_candidate)
+      2) Другой code, но пересечение core_signs с active в том же контексте -> draft + conflicts (hypothesis_alternative_candidate)
+      3) Новый code без противоречий -> обычный draft
+    Возвращает (added_count, rejected_count).
+    """
+    import hashlib
+    from datetime import datetime
+    if not hyp_list or not db_path.exists():
+        return 0, 0
+    dicts = load_clinical_dictionaries()
+    dict_ver = str(dicts.get("version") or "1.0.0")
+    rej_dir = Path("backups/_draft_rejects")
+    cx = sqlite3.connect(db_path, timeout=15)
+    added, rejected = 0, 0
+    now_iso = datetime.now().isoformat()
+    try:
+        for raw_h in hyp_list:
+            h = dict(raw_h)
+            h.setdefault("ruleset_version", ruleset_version)
+            h.setdefault("dict_version", dict_ver)
+            h.setdefault("status", "draft")
+            h.setdefault("updated_at", now_iso)
+            if isinstance(h.get("title"), dict) and not h.get("title_json"):
+                h["title_json"] = json.dumps(h["title"], ensure_ascii=False)
+            elif isinstance(h.get("title_json"), dict):
+                h["title_json"] = json.dumps(h["title_json"], ensure_ascii=False)
+            code = str(h.get("code") or "").strip().lower()
+            if not h.get("hypothesis_id"):
+                h["hypothesis_id"] = f"hyp_{code}_{datetime.now().strftime('%y%m%d%H%M%S%f')[:16]}"
+            canon_blob = json.dumps({"code": code, "sp": h.get("species_shard"), "ctx": h.get("condition_context"), "core": h.get("core_signs_json"), "ref": h.get("refuting_json")}, sort_keys=True, ensure_ascii=False)
+            c_hash = hashlib.sha256(canon_blob.encode("utf-8")).hexdigest()[:24]
+            # Идемпотентность: если такой кандидат уже есть в БД, пропускаем
+            if cx.execute("SELECT 1 FROM hypotheses WHERE content_hash=? AND status IN ('active', 'draft')", (c_hash,)).fetchone():
+                continue
+            ok, errs = validate_hypothesis_payload(h, mode="strict", db_path=db_path, dicts=dicts)
+            if not ok:
+                rejected += 1
+                rej_dir.mkdir(parents=True, exist_ok=True)
+                (rej_dir / f"rej_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.json").write_text(json.dumps({"errors": errs, "payload": h}, ensure_ascii=False, indent=2), encoding="utf-8")
+                cx.execute("INSERT INTO audit_log (ts, operation, ruleset_version, details_json) VALUES (?,?,?,?)", (now_iso, "hypothesis_draft_rejected", ruleset_version, json.dumps({"code": code, "reasons": errs[:3], "source_mf_ids": _as_list(h.get("source_mf_ids_json"))[:5], "input_hash": c_hash}, ensure_ascii=False)))
+                continue
+
+            core_str = json.dumps(_as_list(h.get("core_signs_json")), ensure_ascii=False)
+            supp_str = json.dumps(_as_list(h.get("supporting_json")), ensure_ascii=False)
+            ref_str = json.dumps(_as_list(h.get("refuting_json")), ensure_ascii=False)
+            mh_str = json.dumps(_as_list(h.get("missing_hints_json")), ensure_ascii=False)
+            sig_str = json.dumps(_as_list(h.get("signals_out_json")), ensure_ascii=False)
+            src_str = json.dumps(_as_list(h.get("source_mf_ids_json")), ensure_ascii=False)
+
+            # Проверка 3 веток относительно active гипотез
+            act_same = cx.execute("SELECT hypothesis_id FROM hypotheses WHERE code=? AND status='active'", (code,)).fetchone()
+            cx.execute("""
+                INSERT INTO hypotheses (hypothesis_id, code, content_hash, title_json, species_shard, age_group, condition_context, core_signs_json, supporting_json, refuting_json, missing_hints_json, signals_out_json, source_mf_ids_json, dict_version, ruleset_version, status, updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'draft',?)
+            """, (h["hypothesis_id"], code, c_hash, str(h["title_json"]), str(h["species_shard"]), str(h["age_group"]), str(h["condition_context"]), core_str, supp_str, ref_str, mh_str, sig_str, src_str, dict_ver, ruleset_version, now_iso))
+
+            if act_same:
+                # Ветка 1: тот же code -> кандидат на обновление active гипотезы
+                cx.execute("INSERT INTO conflicts (mf_id, conflict_with_id, conflict_type, detail, created_at) VALUES (?,?,?,?,?)", (h["hypothesis_id"], act_same[0], "hypothesis_update_candidate", f"Новый кандидат для active гипотезы code={code}", now_iso))
+            else:
+                # Ветка 2: другой code, проверяем пересечение core_signs в том же виде и контексте
+                new_core_pairs = {(str(x.get("metric") or "").lower(), str(x.get("direction") or "")) for x in _as_list(h.get("core_signs_json"))}
+                for other_id, other_code, other_core_j in cx.execute("SELECT hypothesis_id, code, core_signs_json FROM hypotheses WHERE status='active' AND species_shard=? AND condition_context=? AND code!=?", (str(h["species_shard"]), str(h["condition_context"]), code)).fetchall():
+                    oth_pairs = {(str(x.get("metric") or "").lower(), str(x.get("direction") or "")) for x in _as_list(other_core_j)}
+                    if new_core_pairs and (new_core_pairs & oth_pairs):
+                        cx.execute("INSERT INTO conflicts (mf_id, conflict_with_id, conflict_type, detail, created_at) VALUES (?,?,?,?,?)", (h["hypothesis_id"], other_id, "hypothesis_alternative_candidate", f"Пересечение core_signs ({code} <-> {other_code}) — кандидат в альтернативы на ревью", now_iso))
+            added += 1
+        cx.commit()
+    finally:
+        cx.close()
+    return added, rejected

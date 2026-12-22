@@ -52,7 +52,18 @@ DEEPSEEK_STATIC_SYSTEM_PROMPT = """Ты — главный научный ред
    - "modern_standard_note": если приведён устаревший стандарт/протокол (до 2005 г.), укажи "⚠️ Устаревший стандарт: ... | ✅ Действующий стандарт (NASEM 2021 / актуальная ветеринария): ..."; иначе ""
 6. Определи библиографию в "detected_citation": {"authors": "...", "year": "...", "title": "...", "journal": "..."}.
 7. Если в тексте есть [REFERENCES], выдели ТОП-5 самых ценных первоисточников в "recommended_sources": [{"citation": "...", "why_valuable": "...", "search_query": "..."}].
-8. Верни ТОЛЬКО валидный JSON: {"detected_citation": {...}, "cards": [...], "recommended_sources": [...]}."""
+8. ОПЦИОНАЛЬНО: если фрагмент содержит чёткую клинико-патогенетическую модель синдрома/нарушения (с признаками ядра и опровержения), добавь её в массив "hypotheses" (иначе верни "hypotheses": []). Правила для каждой гипотезы:
+   - "code": код из справочника (если подходящего кода нет — ставь null и добавь в missing_hints_json {"metric": null, "why": "код гипотезы отсутствует в справочнике; требуется добавить код в clinical_dictionaries.json и присвоить при ревью"});
+   - "title": {"ru": "...", "en": "..."};
+   - "species_shard": одно из ["cattle","swine","poultry","small_ruminants","equine","pets"]; "age_group": например "adult" или "calf";
+   - "condition_context": строго из ["transition_after_calving","dry_off","fresh_calf","lactating","general"];
+   - "core_signs_json": [{"metric": "BHB", "direction": "up|down|any", "degree": "borderline|moderate|marked|critical", "mandatory_group": "из [energy_markers,hepatic_markers,mineral_markers,trace_elements,immunity_markers,rumen_markers]", "context_adjust": "опционально из [physiological_in_transition,post_vaccination_window]"}];
+   - "supporting_json": [{"metric": "...", "direction": "up|down|any", "weight": 0.25}] (для ранних предикторов можно добавить "role": "early_transition", "transition_to": "...", "horizon_days": 10);
+   - "refuting_json": [{"metric": "...", "condition": "normal", "penalty": 0.3}] (минимум 1 опровергающий признак обязателен);
+   - "missing_hints_json": [{"metric": "...", "why": "что добрать для дифференциации"}] (минимум 1 элемент);
+   - "signals_out_json": [{"target_module": "из [biochemistry_cattle,rations_cattle,colostrum,cmr_calves,abx_eucast,pbpk_withdrawal,elisa_serology,necropsy_vlm,vaccines_registry]", "signal_code": "из [energy_deficit_group,hypocalcemia_risk,colostrum_igg_low_group,hepatic_stress_group]", "severity": "moderate"}];
+   - ЗАПРЕЩЕНО придумывать свои коды справочников, заполнять alternative_id или выдумывать mf_id.
+9. Верни ТОЛЬКО валидный JSON: {"detected_citation": {...}, "cards": [...], "hypotheses": [...], "recommended_sources": [...]}."""
 
 def load_deepseek_api_key() -> str:
     k = os.environ.get("DEEPSEEK_API_KEY", "").strip()
@@ -420,6 +431,7 @@ def run_deepseek_multithreaded_extraction(
         i += 2
 
     all_cards: List[Dict[str, Any]] = []
+    all_hyps_raw: List[Dict[str, Any]] = []
     rec_sources: List[Dict[str, str]] = []
     cit_found: Dict[str, str] = {}
     tot_stats = {"batches": len(batches), "cache_hits": 0, "chat_batches": 0, "reasoner_batches": 0, "usd": 0.0, "byn": 0.0}
@@ -457,6 +469,7 @@ def run_deepseek_multithreaded_extraction(
         from kb_engine.quality_gate import evaluate_card_quality
         page_map = {p["page"]: p["text"] for p in useful_pages}
         tot_stats.setdefault("rejected_garbage", 0)
+        _b_card_pos = []
         for c in pj.get("cards", []):
             if not isinstance(c, dict):
                 continue
@@ -465,9 +478,15 @@ def run_deepseek_multithreaded_extraction(
             if ok_q:
                 c["_model"] = ch_m
                 c["quality_score"] = q_sc
+                _b_card_pos.append(len(all_cards))
                 all_cards.append(c)
             else:
                 tot_stats["rejected_garbage"] += 1
+        for h_raw in pj.get("hypotheses", []):
+            if isinstance(h_raw, dict) and _b_card_pos:
+                h_copy = dict(h_raw)
+                h_copy["_card_indices"] = list(_b_card_pos)
+                all_hyps_raw.append(h_copy)
 
     cit_str = ", ".join(v for v in [cit_found.get("authors", ""), cit_found.get("year", ""), cit_found.get("title", "")] if v).strip() or fallback_source
     src_all_txt = "\n".join(p["text"] for p in useful_pages)
@@ -541,7 +560,17 @@ def run_deepseek_multithreaded_extraction(
         save_recommended_sources_to_backlog(mandatory_stds, cit_str, default_priority="mandatory_standard")
     if rec_sources:
         save_recommended_sources_to_backlog(rec_sources[:6], cit_str, default_priority="recommended")
-    return {"cards": final_cards, "recommended_sources": rec_sources[:5], "citation": cit_str, "stats": tot_stats, "recall_pct": recall_pct, "scan_meta": scan}
+    final_hyps: List[Dict[str, Any]] = []
+    for hr in all_hyps_raw:
+        c_idxs = [i for i in (hr.pop("_card_indices", []) or []) if 0 <= i < len(final_cards)]
+        mf_refs = [final_cards[i]["mf_id"] for i in c_idxs if final_cards[i].get("mf_id")]
+        if mf_refs:
+            hr["source_mf_ids_json"] = mf_refs
+            hr["status"] = "draft"
+            final_hyps.append(hr)
+    if isinstance(scan, dict):
+        scan["_extracted_hypotheses"] = final_hyps
+    return {"cards": final_cards, "hypotheses": final_hyps, "recommended_sources": rec_sources[:5], "citation": cit_str, "stats": tot_stats, "recall_pct": recall_pct, "scan_meta": scan}
 
 ABBR_GLOSSARY: Dict[str, str] = {
     "BSP": "Бромсульфофталеиновая проба (устаревший тест экскреторной функции печени)",
@@ -673,6 +702,20 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
             deduplicate_semantic_kb("", _auto_mode=True)
         else:
             KB_MAINT_FILE.write_text(json.dumps(ms, ensure_ascii=False, indent=2), encoding="utf-8")
+    if not is_dedup_rewrite and isinstance(scan_meta, dict) and scan_meta.get("_extracted_hypotheses"):
+        try:
+            from kb_engine.hypothesis_validator import save_extracted_hypotheses_to_kb
+            _hyps_to_save = scan_meta.pop("_extracted_hypotheses", [])
+            _h_add, _h_rej = save_extracted_hypotheses_to_kb(_hyps_to_save)
+            if _h_add or _h_rej:
+                from kb_engine.kb_storage import get_kb_conn as _gkc_h
+                _hcx = _gkc_h()
+                _last_ir = _hcx.execute("SELECT MAX(id) FROM ingest_runs").fetchone()
+                if _last_ir and _last_ir[0]:
+                    _hcx.execute("UPDATE ingest_runs SET hypotheses_added=COALESCE(hypotheses_added,0)+?, hypotheses_rejected=COALESCE(hypotheses_rejected,0)+? WHERE id=?", (_h_add, _h_rej, _last_ir[0]))
+                    _hcx.commit()
+        except Exception:
+            pass
     return added_new, merged_dup
 
 def _auto_mark_backlog_fulfilled(cards: List[Dict[str, Any]], file_name: str = "") -> int:

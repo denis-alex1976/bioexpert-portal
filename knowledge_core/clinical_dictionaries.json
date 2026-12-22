@@ -1,0 +1,495 @@
+{
+  "version": "1.0.3",
+  "updated_at": "2026-12-22",
+  "valid_modules": [
+    "biochemistry_cattle",
+    "rations_cattle",
+    "colostrum",
+    "cmr_calves",
+    "abx_eucast",
+    "pbpk_withdrawal",
+    "elisa_serology",
+    "necropsy_vlm",
+    "vaccines_registry",
+    "ai_assistant",
+    "science_portal"
+  ],
+  "condition_context": {
+    "transition_after_calving": {
+      "title": {
+        "ru": "Новотельные коровы, транзитный период после отёла",
+        "en": "Fresh/transition cows after calving"
+      },
+      "species_shard": [
+        "cattle"
+      ],
+      "age_group": [
+        "adult"
+      ]
+    },
+    "dry_off": {
+      "title": {
+        "ru": "Сухостойный период (предрод)",
+        "en": "Dry period"
+      },
+      "species_shard": [
+        "cattle"
+      ],
+      "age_group": [
+        "adult"
+      ]
+    },
+    "calf_colostrum_period": {
+      "title": {
+        "ru": "Телята молозивного периода (строго телята)",
+        "en": "Colostrum period calves"
+      },
+      "species_shard": [
+        "cattle"
+      ],
+      "age_group": [
+        "calf"
+      ]
+    },
+    "lactating": {
+      "title": {
+        "ru": "Лактирующие коровы (вне транзита)",
+        "en": "Lactating cows"
+      },
+      "species_shard": [
+        "cattle"
+      ],
+      "age_group": [
+        "adult"
+      ]
+    },
+    "general": {
+      "title": {
+        "ru": "Общий клинический контекст",
+        "en": "General clinical context"
+      },
+      "species_shard": [
+        "cattle",
+        "swine",
+        "poultry",
+        "small_ruminants",
+        "equine",
+        "pets"
+      ],
+      "age_group": [
+        "all"
+      ]
+    }
+  },
+  "context_adjust": {
+    "physiological_in_transition": {
+      "title": {
+        "ru": "Физиологическое повышение в транзите",
+        "en": "Physiological rise in transition"
+      },
+      "applies_to": [
+        "NEFA"
+      ],
+      "effect": "reduce_pathology_weight",
+      "note": "NEFA в транзите физиологически повышен"
+    },
+    "post_vaccination_window": {
+      "title": {
+        "ru": "Окно после вакцинации",
+        "en": "Post-vaccination window"
+      },
+      "applies_to": [
+        "globulin",
+        "albumin"
+      ],
+      "effect": "reduce_specificity",
+      "note": "возможен сдвиг белков"
+    }
+  },
+  "mandatory_group": {
+    "energy_markers": {
+      "title": {
+        "ru": "Маркеры энергетического дефицита",
+        "en": "Energy deficit markers"
+      },
+      "metrics": [
+        "BHB",
+        "NEFA"
+      ],
+      "rule": "at_least_one"
+    },
+    "hepatic_markers": {
+      "title": {
+        "ru": "Печёночные маркеры",
+        "en": "Hepatic markers"
+      },
+      "metrics": [
+        "AST",
+        "GGT",
+        "bilirubin"
+      ],
+      "rule": "at_least_one"
+    },
+    "mineral_markers": {
+      "title": {
+        "ru": "Минеральный обмен",
+        "en": "Mineral metabolism"
+      },
+      "metrics": [
+        "Ca",
+        "P",
+        "Mg"
+      ],
+      "rule": "at_least_one"
+    },
+    "trace_elements": {
+      "title": {
+        "ru": "Микроэлементы",
+        "en": "Trace elements"
+      },
+      "metrics": [
+        "Cu",
+        "Zn",
+        "Se",
+        "Fe"
+      ],
+      "rule": "at_least_one"
+    },
+    "immunity_markers": {
+      "title": {
+        "ru": "Колостральный и гуморальный иммунитет",
+        "en": "Colostral and humoral immunity"
+      },
+      "metrics": [
+        "IgG",
+        "total_protein"
+      ],
+      "rule": "at_least_one"
+    },
+    "rumen_markers": {
+      "title": {
+        "ru": "Рубцовое пищеварение и ацидоз",
+        "en": "Rumen fermentation and acidosis"
+      },
+      "metrics": [
+        "рн_рубцового_содержимого",
+        "lactate"
+      ],
+      "expected_directions": {
+        "рн_рубцового_содержимого": "down",
+        "lactate": "up"
+      },
+      "rule": "at_least_one"
+    }
+  },
+  "hypothesis_codes": {
+    "hyp_subclinical_ketosis": {
+      "title": {
+        "ru": "Субклинический кетоз",
+        "en": "Subclinical ketosis"
+      },
+      "species_shard": [
+        "cattle"
+      ]
+    },
+    "hyp_clinical_ketosis": {
+      "title": {
+        "ru": "Клинический кетоз",
+        "en": "Clinical ketosis"
+      },
+      "species_shard": [
+        "cattle"
+      ]
+    },
+    "hyp_negative_energy_balance": {
+      "title": {
+        "ru": "Отрицательный энергетический баланс (ОЭБ)",
+        "en": "Negative energy balance"
+      },
+      "species_shard": [
+        "cattle"
+      ]
+    },
+    "hyp_parturient_paresis": {
+      "title": {
+        "ru": "Родильный парез (острая послеродовая гипокальциемия)",
+        "en": "Parturient paresis"
+      },
+      "species_shard": [
+        "cattle"
+      ]
+    },
+    "hyp_subclinical_hypocalcemia": {
+      "title": {
+        "ru": "Субклиническая гипокальциемия",
+        "en": "Subclinical hypocalcemia"
+      },
+      "species_shard": [
+        "cattle"
+      ],
+      "parent_code": "hyp_parturient_paresis"
+    },
+    "hyp_lactational_hypocalcemia": {
+      "title": {
+        "ru": "Лактационная гипокальциемия (высокая секреция Ca с молоком)",
+        "en": "Lactational hypocalcemia"
+      },
+      "species_shard": [
+        "cattle"
+      ],
+      "parent_code": "hyp_parturient_paresis"
+    },
+    "hyp_hypophosphatemia": {
+      "title": {
+        "ru": "Гипофосфатемия (в т.ч. при молочной лихорадке)",
+        "en": "Hypophosphatemia"
+      },
+      "species_shard": [
+        "cattle"
+      ],
+      "parent_code": "hyp_parturient_paresis"
+    },
+    "hyp_hypomagnesemia": {
+      "title": {
+        "ru": "Гипомагниемия / пастбищная тетания",
+        "en": "Hypomagnesemia"
+      },
+      "species_shard": [
+        "cattle"
+      ]
+    },
+    "hyp_hepatic_lipidosis": {
+      "title": {
+        "ru": "Жировая дистрофия печени (липидоз)",
+        "en": "Hepatic lipidosis"
+      },
+      "species_shard": [
+        "cattle"
+      ]
+    },
+    "hyp_hepatopathy_cholestasis": {
+      "title": {
+        "ru": "Гепатопатия / холестаз (общий)",
+        "en": "Hepatopathy / cholestasis"
+      },
+      "species_shard": [
+        "cattle"
+      ]
+    },
+    "hyp_chronic_hepatopathy": {
+      "title": {
+        "ru": "Хроническая гепатопатия с гипоальбуминемией",
+        "en": "Chronic hepatopathy"
+      },
+      "species_shard": [
+        "cattle"
+      ],
+      "parent_code": "hyp_hepatopathy_cholestasis"
+    },
+    "hyp_liver_cirrhosis": {
+      "title": {
+        "ru": "Цирроз печени",
+        "en": "Liver cirrhosis"
+      },
+      "species_shard": [
+        "cattle"
+      ],
+      "parent_code": "hyp_hepatopathy_cholestasis"
+    },
+    "hyp_jaundice": {
+      "title": {
+        "ru": "Гипербилирубинемия / желтуха",
+        "en": "Hyperbilirubinemia / jaundice"
+      },
+      "species_shard": [
+        "cattle"
+      ],
+      "parent_code": "hyp_hepatopathy_cholestasis"
+    },
+    "hyp_calf_fpt_igg": {
+      "title": {
+        "ru": "Дефицит колострального иммунитета (FPT) у телят",
+        "en": "Failure of passive transfer in calves"
+      },
+      "species_shard": [
+        "cattle"
+      ]
+    },
+    "hyp_ruminal_acidosis": {
+      "title": {
+        "ru": "Ацидоз рубца (SARA / острый)",
+        "en": "Ruminal acidosis"
+      },
+      "species_shard": [
+        "cattle"
+      ]
+    }
+  },
+  "signal_code": {
+    "sig_energy_deficit_group": {
+      "title": {
+        "ru": "Сигнал: дефицит энергии в группе",
+        "en": "Group energy deficit"
+      },
+      "source_module": "biochemistry_cattle",
+      "target_module": "rations_cattle",
+      "payload_schema": {
+        "group": "string",
+        "affected_share_estimate": "number",
+        "note": "string"
+      }
+    },
+    "sig_hypocalcemia_risk": {
+      "title": {
+        "ru": "Сигнал: риск гипокальциемии",
+        "en": "Hypocalcemia risk"
+      },
+      "source_module": "biochemistry_cattle",
+      "target_module": "rations_cattle",
+      "payload_schema": {
+        "group": "string",
+        "affected_share_estimate": "number",
+        "note": "string"
+      }
+    },
+    "sig_colostrum_igg_low_group": {
+      "title": {
+        "ru": "Сигнал: низкий IgG в группе телят",
+        "en": "Low IgG in calf group"
+      },
+      "source_module": "colostrum",
+      "target_module": "biochemistry_cattle",
+      "payload_schema": {
+        "group": "string",
+        "affected_share_estimate": "number",
+        "note": "string"
+      }
+    },
+    "sig_hepatic_stress_group": {
+      "title": {
+        "ru": "Сигнал: нагрузка на печень в группе",
+        "en": "Group hepatic stress"
+      },
+      "source_module": "biochemistry_cattle",
+      "target_module": "rations_cattle",
+      "payload_schema": {
+        "group": "string",
+        "affected_share_estimate": "number",
+        "note": "string"
+      }
+    }
+  },
+  "metric_aliases": {
+    "BHB": {
+      "biochem_code": "BHB",
+      "reference_source": "biochem_core",
+      "kb_analytes": [
+        "ketone_bodies"
+      ],
+      "unit": "ммоль/л"
+    },
+    "NEFA": {
+      "biochem_code": "NEFA",
+      "reference_source": "biochem_core",
+      "kb_analytes": [
+        "nefa"
+      ],
+      "unit": "ммоль/л"
+    },
+    "AST": {
+      "biochem_code": "AST",
+      "reference_source": "biochem_core",
+      "kb_analytes": [
+        "ast",
+        "аспартатаминотрансфераза"
+      ],
+      "unit": "Ед/л"
+    },
+    "GGT": {
+      "biochem_code": "GGT",
+      "reference_source": "biochem_core",
+      "kb_analytes": [
+        "гамма_глутамилтранспептидаза",
+        "гаммаглутамилтранспептидаза",
+        "гамма_глутамилтрансфераза_ggt"
+      ],
+      "unit": "Ед/л"
+    },
+    "bilirubin": {
+      "biochem_code": "BIL_T",
+      "reference_source": "biochem_core",
+      "kb_analytes": [
+        "bilirubin_total"
+      ],
+      "unit": "мкмоль/л"
+    },
+    "Ca": {
+      "biochem_code": "CA",
+      "reference_source": "biochem_core",
+      "kb_analytes": [
+        "calcium"
+      ],
+      "unit": "ммоль/л"
+    },
+    "P": {
+      "biochem_code": "P",
+      "reference_source": "biochem_core",
+      "kb_analytes": [
+        "phosphorus_inorg"
+      ],
+      "unit": "ммоль/л"
+    },
+    "Mg": {
+      "biochem_code": "MG",
+      "reference_source": "biochem_core",
+      "kb_analytes": [
+        "magnesium"
+      ],
+      "unit": "ммоль/л"
+    },
+    "total_protein": {
+      "biochem_code": "TP",
+      "reference_source": "biochem_core",
+      "kb_analytes": [
+        "total_protein"
+      ],
+      "unit": "г/л"
+    },
+    "IgG": {
+      "biochem_code": "IGG",
+      "reference_source": "kb_metrics",
+      "kb_analytes": [
+        "igg"
+      ],
+      "fallback_ref": [
+        15.0,
+        35.0
+      ],
+      "unit": "г/л"
+    },
+    "рн_рубцового_содержимого": {
+      "biochem_code": "RUMEN_PH",
+      "reference_source": "kb_metrics",
+      "kb_analytes": [
+        "рн_рубцового_содержимого"
+      ],
+      "fallback_ref": [
+        6.2,
+        6.8
+      ],
+      "unit": "ед. pH"
+    },
+    "lactate": {
+      "biochem_code": "LACTATE",
+      "reference_source": "kb_metrics",
+      "kb_analytes": [
+        "lactate"
+      ],
+      "fallback_ref": [
+        0.5,
+        2.0
+      ],
+      "unit": "ммоль/л"
+    }
+  }
+}

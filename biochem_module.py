@@ -1034,6 +1034,8 @@ def render_biochem_module() -> None:
             _render_bio_table(pd.DataFrame(an_rows))
 
         det_titles = [PATTERN_TITLES_RU.get(k[0], {}).get("title", k[0]) for k in filtered_pats]
+        from kb_engine.doubt_matrix_engine import render_doubt_matrix_panel
+        render_doubt_matrix_panel(protocol_obj, tech_grp_label, det_titles, str((st.session_state.get("current_user") or {}).get("login", "vet_specialist")))
         sim_cases = find_similar_kb_cases(det_titles, top_k=3)
         if sim_cases:
             with st.expander(f"📚 Аналогичные клинические случаи из базы прецедентов РБ ({len(sim_cases)} совпадений)", expanded=False):

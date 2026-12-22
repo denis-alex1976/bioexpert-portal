@@ -1748,6 +1748,8 @@ def render_superadmin_cabinet() -> None:
             _db_m = _icx.execute("SELECT COUNT(*) FROM metrics").fetchone()[0]
         except Exception:
             _db_c, _db_m = len(kb_all), 0
+        from kb_engine.hypothesis_review_ui import render_hypothesis_review_workbench
+        render_hypothesis_review_workbench()
         with st.expander("🗂️ Поиск, инспектор структуры и просмотр карточек Единой базы знаний", expanded=False):
             st.markdown(f"**📚 Поиск и инспектор Единой базы знаний `knowledge_core/kb.sqlite` (карточек: {_db_c:,} | числовых норм: {_db_m:,}):**".replace(",", " "))
             ic1, ic2 = st.columns([2.2, 1.0])
