@@ -1,5 +1,5 @@
 {
-  "version": "1.0.6",
+  "version": "1.0.7",
   "updated_at": "2026-12-22",
   "valid_modules": [
     "biochemistry_cattle",
@@ -144,7 +144,11 @@
         "retinol",
         "phosphate",
         "serum_carotene",
-        "Vitamin B12"
+        "Vitamin B12",
+        "zn",
+        "vitamin_e",
+        "vitamin_c",
+        "vitamin_b6"
       ],
       "rule": "at_least_one"
     },
@@ -620,6 +624,30 @@
     "gamma_globulin": {
       "biochem_code": "GAMMA_GLOB",
       "unit": "г/л",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
+    },
+    "vitamin_e": {
+      "biochem_code": "VIT_E",
+      "unit": "мкмоль/л",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
+    },
+    "vitamin_c": {
+      "biochem_code": "VIT_C",
+      "unit": "мкмоль/л",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
+    },
+    "vitamin_b6": {
+      "biochem_code": "VIT_B6",
+      "unit": "нмоль/л",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
+    },
+    "zn": {
+      "biochem_code": "ZN",
+      "unit": "мкмоль/л",
       "matrix": "serum",
       "reference_source": "biochem_core_v64"
     }

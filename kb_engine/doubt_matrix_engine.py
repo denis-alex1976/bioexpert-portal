@@ -1,3 +1,4 @@
+from kb_engine.hypothesis_validator import normalize_biochem_metric_and_matrix
 import json, math, sqlite3, uuid
 from datetime import datetime
 from pathlib import Path
@@ -75,7 +76,7 @@ def load_verified_v64_refs(tech_grp_label: str, log_divergence: bool = False) ->
 
 def _resolve_metric_ref(m_name: str, al: Dict[str, Any], core_refs: Dict[str, Tuple[float, float]], cx: sqlite3.Connection) -> Tuple[Optional[float], Optional[float], str]:
     b_code = str(al.get("biochem_code") or m_name.upper())
-    if al.get("reference_source") == "biochem_core" and b_code in core_refs:
+    if (str(al.get("reference_source") or "").startswith("biochem_") or str(al.get("reference_source") or "").startswith("MF-")) and b_code in core_refs:
         return core_refs[b_code][0], core_refs[b_code][1], "v6.4_main"
     for ac in (al.get("kb_analytes") or [m_name]):
         r = cx.execute("SELECT MIN(min_val), MAX(max_val) FROM metrics WHERE LOWER(analyte_canon)=LOWER(?) AND min_val IS NOT NULL AND max_val IS NOT NULL", (ac,)).fetchone()
@@ -88,7 +89,8 @@ def _resolve_metric_ref(m_name: str, al: Dict[str, Any], core_refs: Dict[str, Tu
 def evaluate_active_hypotheses(protocol_obj: Dict[str, Any], tech_grp_label: str, engine_titles: Optional[List[str]] = None, db_path: Path = DB_PATH) -> List[Dict[str, Any]]:
     if not db_path.exists() or not DICT_PATH.exists(): return []
     dicts = json.loads(DICT_PATH.read_text(encoding="utf-8"))
-    aliases, mg_dict = dicts.get("metric_aliases") or {}, dicts.get("mandatory_group") or {}
+    aliases_raw, mg_dict = dicts.get("metric_aliases") or {}, dicts.get("mandatory_group") or {}
+    aliases = {str(k).lower(): v for k, v in aliases_raw.items()}
     allowed_ctx = set(map_group_to_contexts(tech_grp_label))
     animals = protocol_obj.get("animals") or []
     if not animals: return []
@@ -101,6 +103,9 @@ def evaluate_active_hypotheses(protocol_obj: Dict[str, Any], tech_grp_label: str
         for h in hyps:
             ctx = str(h["condition_context"] or "general")
             if ctx not in allowed_ctx: continue
+            ag_low = str(h["age_group"] or "").lower()
+            if "calf_colostrum_period" in allowed_ctx and ctx == "general" and not any(w in ag_low for w in ("calf", "телят", "телён", "новорожден")):
+                continue
             core_s, supp_s, refut_s = json.loads(h["core_signs_json"] or "[]"), json.loads(h["supporting_json"] or "[]"), json.loads(h["refuting_json"] or "[]")
             miss_h, srcs = json.loads(h["missing_hints_json"] or "[]"), json.loads(h["source_mf_ids_json"] or "[]")
             aff_an, tst_an, p_supp_an, p_ref_an = 0, 0, 0, 0
@@ -110,7 +115,7 @@ def evaluate_active_hypotheses(protocol_obj: Dict[str, Any], tech_grp_label: str
                 for cs in core_s:
                     mn = str(cs.get("metric") or ""); mg = str(cs.get("mandatory_group") or mn)
                     grp_state.setdefault(mg, {"dev": 0, "norm": 0, "miss": 0})
-                    al = aliases.get(mn) or {}; bc = al.get("biochem_code") or mn.upper()
+                    cm, _ = normalize_biochem_metric_and_matrix(mn); al = aliases.get(cm) or aliases.get(mn.lower()) or {}; bc = al.get("biochem_code") or cm.upper()
                     rlo, rhi, rsrc = _resolve_metric_ref(mn, al, core_refs, cx); rv = vals.get(bc) if bc in vals else vals.get(mn)
                     if rv is None or rlo is None or rhi is None:
                         grp_state[mg]["miss"] += 1
@@ -142,7 +147,7 @@ def evaluate_active_hypotheses(protocol_obj: Dict[str, Any], tech_grp_label: str
                 elif any_dev: p_supp_an += 1
                 elif strictly_refuted: p_ref_an += 1
                 for rf in refut_s:
-                    mn = str(rf.get("metric") or ""); al = aliases.get(mn) or {}; bc = al.get("biochem_code") or mn.upper()
+                    mn = str(rf.get("metric") or ""); cm, _ = normalize_biochem_metric_and_matrix(mn); al = aliases.get(cm) or aliases.get(mn.lower()) or {}; bc = al.get("biochem_code") or cm.upper()
                     rlo, rhi, _ = _resolve_metric_ref(mn, al, core_refs, cx); rv = vals.get(bc) if bc in vals else vals.get(mn)
                     if rv is not None and rlo is not None and rhi is not None and rf.get("condition") == "normal" and rlo <= float(rv) <= rhi:
                         rm = f"{mn} (`{bc}`) в норме ({rv} {al.get('unit','')}) — штраф -{rf.get('penalty', 0.2)}"

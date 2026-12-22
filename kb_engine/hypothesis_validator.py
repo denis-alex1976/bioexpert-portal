@@ -1,3 +1,4 @@
+import re
 import json
 import sqlite3
 from pathlib import Path
@@ -5,6 +6,27 @@ from typing import Any, Dict, List, Optional, Tuple
 
 DICT_PATH = Path("knowledge_core/clinical_dictionaries.json")
 DB_PATH = Path("knowledge_core/kb.sqlite")
+
+
+CANON_SYNONYMS_CI = {
+    "beta_hydroxybutyrate": "bhb", "nonesterified_fatty_acids": "nefa", "non_esterified_fatty_acids": "nefa",
+    "calcium": "ca", "magnesium": "mg", "phosphorus_inorganic": "p", "inorganic_phosphorus": "p", "phosphate": "p",
+    "sodium": "na", "potassium": "k", "zinc": "zn", "copper": "cu", "selenium": "se", "cobalt": "co",
+    "total_protein": "tp", "albumin": "alb", "glucose": "glucose", "immunoglobulins": "igg", "immunoglobulin": "igg",
+    "serum_immunoglobulin_g": "igg", "vitamin_a": "retinol", "beta_carotene": "carotene",
+    "alpha_tocopherol": "vitamin_e", "tocopherol": "vitamin_e", "ascorbic_acid": "vitamin_c", "pyridoxine": "vitamin_b6",
+}
+
+def normalize_biochem_metric_and_matrix(raw_metric: str) -> tuple[str, str]:
+    s = str(raw_metric or "").strip().lower().replace("-", "_").replace(" ", "_")
+    if s.startswith("colostrum_") or s.endswith("_colostrum"): return s, "colostrum"
+    if s.startswith("milk_") or s.endswith("_milk") or s == "mun": return s, "milk"
+    if s.startswith("liver_") or s.endswith("_liver") or s.startswith("hepatic_"): return s, "liver"
+    if s.startswith("rumen_") or s.endswith("_rumen") or s.startswith("urine_") or s.endswith("_urine"): return s, "rumen_or_urine"
+    base = re.sub(r"^(?:(?:serum|blood|plasma)_)+", "", s)
+    base = re.sub(r"(?:_(?:serum|blood|plasma))+$", "", base)
+    canon = CANON_SYNONYMS_CI.get(base, base)
+    return canon, "serum"
 
 def load_clinical_dictionaries() -> Dict[str, Any]:
     if DICT_PATH.exists():
@@ -101,9 +123,12 @@ def validate_hypothesis_payload(
                     errs.append(f"Ссылка на несуществующую карточку в cards: '{mf}'")
             for item in core:
                 met = str(item.get("metric") or "").strip()
-                if met and met.lower() not in dict_metrics:
-                    if not cx.execute("SELECT 1 FROM metrics WHERE LOWER(analyte_canon)=LOWER(?)", (met,)).fetchone():
-                        errs.append(f"Показатель '{met}' отсутствует в справочнике и в metrics.analyte_canon")
+                canon_m, mat = normalize_biochem_metric_and_matrix(met)
+                if mat != "serum":
+                    errs.append(f"Матрица показателя '{met}' ('{mat}') не относится к биохимии крови ('serum')")
+                elif canon_m and canon_m not in dict_metrics:
+                    if not cx.execute("SELECT 1 FROM metrics WHERE LOWER(analyte_canon)=LOWER(?)", (canon_m,)).fetchone():
+                        errs.append(f"Показатель '{met}' (канон: '{canon_m}') отсутствует в справочнике и в metrics.analyte_canon")
             for sp_item in supp:
                 if sp_item.get("role") == "early_transition":
                     t_to = str(sp_item.get("transition_to") or "").strip()
