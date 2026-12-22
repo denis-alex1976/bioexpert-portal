@@ -1,13 +1,27 @@
 {
   "status": "green",
   "gz_mb": 11.61,
-  "raw_mb": 64.48,
+  "raw_mb": 64.49,
   "cards_cnt": 10020,
   "inst_cnt": 629,
-  "sha256": "89064547fc294b72",
+  "sha256": "fe85985b1e472500",
   "mode": "git",
   "s3_url": "",
   "green_max_mb": 70.0,
   "yellow_max_mb": 85.0,
-  "updated_at": "2026-12-22T16:05:22.305522"
+  "updated_at": "2026-12-22T16:06:49.987608",
+  "hypotheses_active": 11,
+  "hypothesis_alternatives_count": 12,
+  "dictionaries_version": "1.0.4",
+  "contours_completed": [
+    4,
+    2,
+    3,
+    1
+  ],
+  "end_to_end_verified": true,
+  "schema_migrated_tables": [
+    "expert_conclusion_counts"
+  ],
+  "ruleset_version": "v2.0"
 }
