@@ -1,5 +1,5 @@
 {
-  "version": "1.0.4",
+  "version": "1.0.6",
   "updated_at": "2026-12-22",
   "valid_modules": [
     "biochemistry_cattle",
@@ -138,7 +138,13 @@
       "metrics": [
         "Ca",
         "P",
-        "Mg"
+        "Mg",
+        "ionized_calcium",
+        "vitamin b12",
+        "retinol",
+        "phosphate",
+        "serum_carotene",
+        "Vitamin B12"
       ],
       "rule": "at_least_one"
     },
@@ -180,6 +186,18 @@
         "lactate": "up"
       },
       "rule": "at_least_one"
+    },
+    "protein_markers": {
+      "metrics": [
+        "tp",
+        "alb",
+        "glob",
+        "urea",
+        "immunoglobulin",
+        "serum_immunoglobulin_g",
+        "beta_globulin",
+        "gamma_globulin"
+      ]
     }
   },
   "hypothesis_codes": {
@@ -377,6 +395,24 @@
         "affected_share_estimate": "number",
         "note": "string"
       }
+    },
+    "sig_rumen_dysfunction_group": {
+      "target_module": "rations_cattle",
+      "description_ru": "Дисфункция рубца / нарушение рубцового пищеварения в группе",
+      "payload_schema": {
+        "hypothesis_id": "string",
+        "confidence": "float",
+        "sampling_quality": "string"
+      }
+    },
+    "sig_immunity_low_group": {
+      "target_module": "biochemistry_cattle",
+      "description_ru": "Снижение иммунного статуса в группе",
+      "payload_schema": {
+        "hypothesis_id": "string",
+        "confidence": "float",
+        "sampling_quality": "string"
+      }
     }
   },
   "metric_aliases": {
@@ -532,6 +568,60 @@
       "unit": "г/л",
       "matrix": "serum",
       "reference_source": "MF-261214-018_fpt_calf"
+    },
+    "ionized_calcium": {
+      "biochem_code": "CA_ION",
+      "unit": "ммоль/л",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
+    },
+    "vitamin b12": {
+      "biochem_code": "VIT_B12",
+      "unit": "пг/мл",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
+    },
+    "retinol": {
+      "biochem_code": "VIT_A",
+      "unit": "мкмоль/л",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
+    },
+    "immunoglobulin": {
+      "biochem_code": "IGG",
+      "unit": "г/л",
+      "matrix": "serum",
+      "reference_source": "MF-261214-018_fpt_calf"
+    },
+    "serum_immunoglobulin_g": {
+      "biochem_code": "IGG",
+      "unit": "г/л",
+      "matrix": "serum",
+      "reference_source": "MF-261214-018_fpt_calf"
+    },
+    "phosphate": {
+      "biochem_code": "P",
+      "unit": "ммоль/л",
+      "matrix": "serum",
+      "reference_source": "biochem_module_v64"
+    },
+    "serum_carotene": {
+      "biochem_code": "CAROTENE",
+      "unit": "мг%",
+      "matrix": "serum",
+      "reference_source": "biochem_module_v64"
+    },
+    "beta_globulin": {
+      "biochem_code": "BETA_GLOB",
+      "unit": "г/л",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
+    },
+    "gamma_globulin": {
+      "biochem_code": "GAMMA_GLOB",
+      "unit": "г/л",
+      "matrix": "serum",
+      "reference_source": "biochem_core_v64"
     }
   },
   "exclusion_rules": [

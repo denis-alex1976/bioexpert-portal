@@ -72,7 +72,7 @@ def validate_hypothesis_payload(
     valid_ca = dicts.get("context_adjust") or {}
     valid_mods = set(dicts.get("valid_modules") or [])
     valid_sc = dicts.get("signal_code") or {}
-    dict_metrics = {m for g in valid_mg.values() for m in (g.get("metrics") or [])}
+    dict_metrics = {str(m).lower() for g in valid_mg.values() for m in (g.get("metrics") or [])}
 
     for item in core:
         mg = item.get("mandatory_group")
@@ -101,7 +101,7 @@ def validate_hypothesis_payload(
                     errs.append(f"Ссылка на несуществующую карточку в cards: '{mf}'")
             for item in core:
                 met = str(item.get("metric") or "").strip()
-                if met and met not in dict_metrics:
+                if met and met.lower() not in dict_metrics:
                     if not cx.execute("SELECT 1 FROM metrics WHERE LOWER(analyte_canon)=LOWER(?)", (met,)).fetchone():
                         errs.append(f"Показатель '{met}' отсутствует в справочнике и в metrics.analyte_canon")
             for sp_item in supp:

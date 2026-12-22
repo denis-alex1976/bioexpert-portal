@@ -17,6 +17,32 @@ def _inc_semver(ver: str) -> str:
     p[-1] += 1
     return ".".join(str(x) for x in p)
 
+
+def render_batch_outcomes_panel(cx: sqlite3.Connection) -> None:
+    rej_rows = cx.execute("SELECT ts, details_json FROM audit_log WHERE operation='hypothesis_draft_rejected' ORDER BY id DESC LIMIT 50").fetchall()
+    draft_cnt = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft'").fetchone()[0]
+    empty_items = []
+    for rp in sorted(Path("backups").glob("batch*_report.json")):
+        try:
+            rep = json.loads(rp.read_text(encoding="utf-8"))
+            empty_items.extend(rep.get("llm_empty") or [])
+        except Exception:
+            pass
+    with st.expander(f"📊 Исходы генерации гипотез (промпт v1.2): draft={draft_cnt} · rejected={len(rej_rows)} · llm_empty={len(empty_items)}", expanded=False):
+        c1, c2, c3 = st.columns(3)
+        c1.metric("1. Принято в draft (strict OK)", draft_cnt)
+        c2.metric("2. Отклонено валидатором (rejected)", len(rej_rows))
+        c3.metric("3. Пустой ответ LLM (llm_empty)", len(empty_items))
+        if rej_rows:
+            st.markdown("**Причины отклонения валидатором (`rejected`):**")
+            for ts_r, det_j in rej_rows[:15]:
+                d = json.loads(det_j or "{}")
+                st.markdown(f"- `{d.get('code') or 'no_code'}` (карточки `{', '.join(d.get('source_mf_ids') or [])}`): {'; '.join(d.get('reasons') or [])}")
+        if empty_items:
+            st.markdown("**Карточки без гипотез (`llm_empty`):**")
+            for ei in empty_items[:15]:
+                st.markdown(f"- `{ei.get('mf_id')}`: {ei.get('title', '')[:90]}")
+
 def render_hypothesis_review_workbench() -> None:
     if not DB_PATH.exists(): return
     cx = sqlite3.connect(DB_PATH, timeout=15)
@@ -92,3 +118,4 @@ def render_hypothesis_review_workbench() -> None:
                             cx.commit(); st.rerun()
     finally:
         cx.close()
+    render_batch_outcomes_panel(cx)
