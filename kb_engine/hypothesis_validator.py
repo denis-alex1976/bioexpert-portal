@@ -13,7 +13,7 @@ CANON_SYNONYMS_CI = {
     "calcium": "ca", "magnesium": "mg", "phosphorus_inorganic": "p", "inorganic_phosphorus": "p", "phosphate": "p",
     "sodium": "na", "potassium": "k", "zinc": "zn", "copper": "cu", "selenium": "se", "cobalt": "co",
     "total_protein": "tp", "albumin": "alb", "glucose": "glucose", "immunoglobulins": "igg", "immunoglobulin": "igg",
-    "serum_immunoglobulin_g": "igg", "vitamin_a": "retinol", "beta_carotene": "carotene",
+    "serum_immunoglobulin_g": "igg", "vitamin_a": "retinol", "beta_carotene": "serum_carotene", "carotene": "serum_carotene", "bil_t": "bilirubin", "total_bilirubin": "bilirubin", "vitamin_b12": "vitamin_b12", "cyanocobalamin": "vitamin_b12",
     "alpha_tocopherol": "vitamin_e", "tocopherol": "vitamin_e", "ascorbic_acid": "vitamin_c", "pyridoxine": "vitamin_b6",
 }
 
@@ -94,7 +94,7 @@ def validate_hypothesis_payload(
     valid_ca = dicts.get("context_adjust") or {}
     valid_mods = set(dicts.get("valid_modules") or [])
     valid_sc = dicts.get("signal_code") or {}
-    dict_metrics = {str(m).lower() for g in valid_mg.values() for m in (g.get("metrics") or [])}
+    dict_metrics = {str(m).lower().replace(" ", "_") for g in valid_mg.values() for m in (g.get("metrics") or [])}
 
     for item in core:
         mg = item.get("mandatory_group")

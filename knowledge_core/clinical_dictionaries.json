@@ -114,7 +114,8 @@
       },
       "metrics": [
         "BHB",
-        "NEFA"
+        "NEFA",
+        "glucose"
       ],
       "rule": "at_least_one"
     },
@@ -126,7 +127,8 @@
       "metrics": [
         "AST",
         "GGT",
-        "bilirubin"
+        "bilirubin",
+        "sdh"
       ],
       "rule": "at_least_one"
     },
@@ -148,7 +150,9 @@
         "zn",
         "vitamin_e",
         "vitamin_c",
-        "vitamin_b6"
+        "vitamin_b6",
+        "na",
+        "k"
       ],
       "rule": "at_least_one"
     },
@@ -161,7 +165,8 @@
         "Cu",
         "Zn",
         "Se",
-        "Fe"
+        "Fe",
+        "co"
       ],
       "rule": "at_least_one"
     },
