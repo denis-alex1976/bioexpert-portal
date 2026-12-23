@@ -1714,7 +1714,7 @@ def render_superadmin_cabinet() -> None:
         with st.expander("📑 Отчёты по обработанным источникам (детальные сводки по каждому файлу)", expanded=False):
             from kb_engine.kb_storage import get_kb_conn, ensure_jobs_schema
             _rcx = ensure_jobs_schema(get_kb_conn())
-            _ir_rows = _rcx.execute("SELECT id, ts, source_name, file_name, pages, cards_added, metrics_added, elapsed_sec, cost_usd, cost_byn, recall_pct, storage_diff_json FROM ingest_runs WHERE file_name IS NOT NULL AND file_name != '' ORDER BY id DESC LIMIT 50").fetchall()
+            _ir_rows = _rcx.execute("SELECT id, ts, source_name, file_name, pages, cards_added, metrics_added, elapsed_sec, cost_usd, cost_byn, completeness_pct, storage_diff_json FROM ingest_runs WHERE file_name IS NOT NULL AND file_name != '' ORDER BY id DESC LIMIT 50").fetchall()
             _jb_map = {r[0]: (r[1], r[2], r[3], r[4], r[5], r[6]) for r in _rcx.execute("SELECT file_name, job_id, status, cur_vol, tot_vols, updated_at, storage_diff_json FROM jobs WHERE status IN ('completed','done','archived') ORDER BY rowid DESC").fetchall()}
             if not _ir_rows:
                 st.info("Завершённых прогонов по файлам пока нет.")
