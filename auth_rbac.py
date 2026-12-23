@@ -1465,6 +1465,8 @@ def render_superadmin_cabinet() -> None:
                             _s_p1 = load_document_pages(file_items[0][0], file_items[0][1][:4_000_000] if len(file_items[0][1]) > 8_000_000 else file_items[0][1])
                             st.session_state[_x1_key] = prescan_document_value_and_cost(_s_p1, file_items[0][1], file_items[0][0], 0)
                         _s_sc1 = st.session_state[_x1_key]
+                        if _s_sc1.get("domain_warning"):
+                            st.error(_s_sc1["domain_warning"])
                         _ocr_n1 = f" (в т.ч. OCR: {len(_s_sc1['ocr_pages'])} стр.)" if _s_sc1.get("ocr_pages") else ""
                         st.info(
                             f"🔍 **Предварительный рентген файла `{file_items[0][0]}` (0 токенов):**\n\n"
@@ -1562,6 +1564,8 @@ def render_superadmin_cabinet() -> None:
             eff_workers = int(scan.get("recommended_workers") or ds_workers)
             if scan["dup_warning"]:
                 st.error(scan["dup_warning"])
+            if scan.get("domain_warning"):
+                st.error(scan["domain_warning"])
             ocr_note = f" (в т.ч. OCR: {len(scan['ocr_pages'])} стр.)" if scan["ocr_pages"] else ""
             if scan["unreadable_scans"]:
                 st.warning(f"⚠️ На страницах {scan['unreadable_scans']} отсутствует текстовый слой (требуется Tesseract OCR или повторный скан).")

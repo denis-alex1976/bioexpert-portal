@@ -286,8 +286,14 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: byt
     density_pct = min(98, max(35, round(52 + min(26, (all_nums / max(1, len(useful_pages))) * 3.0) + min(20, (mech_hits / max(1, len(useful_pages))) * 1.5))))
     yrs = [int(y) for y in re.findall(r"\b(19[6-9]\d|20[0-2]\d)\b", "\n".join(x["text"][:1500] for x in useful_pages[:2]))]
     src_year = min(yrs) if yrs else None
+    full_u_low = "\n".join(x["text"][:3000] for x in useful_pages[:12]).lower()
+    vet_hits = len(re.findall(r"\b(?:cattle|bovine|cow|cows|calf|calves|heifer|dairy|swine|porcine|pig|piglet|poultry|broiler|hen|avian|ovine|sheep|goat|equine|horse|veterinar\w*|livestock|rumen|colostrum|mastitis|ketosis|nefa|bhb|ration|forage|silage|pbpk|коров\w*|телят\w*|телк\w*|тёлк\w*|бычк\w*|крс|свин\w*|порос\w*|птиц\w*|бройлер\w*|несушк\w*|овц\w*|коз\w*|лошад\w*|ветеринар\w*|животновод\w*|рацион\w*|молозив\w*|мастит\w*|кетоз\w*|рубец|рубц\w*|сыворотк\w*\s+крови)\b", full_u_low))
+    offtopic_hits = len(re.findall(r"\b(?:хрусталик\w*|катаракт\w*|постмортальн\w*|танатолог\w*|судебн\w*\s+медиц\w*|коршун\w*|канюк\w*|поганк\w*|макак\w*|примат\w*|пациент\w*\s+больниц\w*|онколог\w*\s+человек\w*|eye\s+lens|cataract|postmortem|forensic|macaque|human\s+patients|clinical\s+trial\s+in\s+humans|ocean\s+acidification|wild\s+birds)\b", full_u_low))
+    domain_warning = ""
+    if (offtopic_hits >= 3 and vet_hits <= 1) or (len(useful_pages) >= 3 and vet_hits == 0):
+        domain_warning = f"⛔ **НЕЦЕЛЕВОЙ ИСТОЧНИК (не рекомендуется к обработке):** в тексте отсутствует профильная тематика ветеринарии / животноводства (профильных маркеров: {vet_hits}, непрофильных: {offtopic_hits}). Загрузка засорит базу знаний."
     return {
-        "file_name": file_name, "source_year": src_year, "file_sha256": file_sha, "text_fingerprint": text_fp, "dup_warning": dup_warning,
+        "file_name": file_name, "source_year": src_year, "file_sha256": file_sha, "text_fingerprint": text_fp, "dup_warning": dup_warning, "domain_warning": domain_warning, "vet_hits": vet_hits,
         "total_pages": len(pages), "useful_pages": useful_pages, "skipped_pages": skipped_pages,
         "ocr_pages": ocr_pages, "unreadable_scans": unreadable_scans, "references_tail": "\n".join(ref_tail_parts)[:3000],
         "batches_cnt": batches_cnt, "recommended_workers": rec_workers, "metrics_detected": all_nums, "value_score_pct": density_pct,
