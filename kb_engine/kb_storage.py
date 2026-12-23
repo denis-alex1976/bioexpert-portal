@@ -443,6 +443,8 @@ def ensure_runtime_tables(db_path: str | pathlib.Path = "knowledge_core/kb.sqlit
         cx.execute("CREATE TABLE IF NOT EXISTS expert_conclusion_counts (conclusion_hash TEXT PRIMARY KEY, confirmation_count INTEGER NOT NULL DEFAULT 1, version_of TEXT, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, last_case_id TEXT)")
         cx.execute("CREATE TABLE IF NOT EXISTS pending_metrics (canon_metric TEXT PRIMARY KEY, raw_examples_json TEXT, occurrences INTEGER NOT NULL DEFAULT 1, sample_mf_ids_json TEXT, status TEXT NOT NULL DEFAULT 'pending', biochem_code TEXT, unit TEXT, mandatory_group TEXT, updated_at TEXT)")
         cx.execute("CREATE TABLE IF NOT EXISTS out_of_scope_metrics (canon_metric TEXT PRIMARY KEY, detected_matrix TEXT, occurrences INTEGER NOT NULL DEFAULT 1, sample_mf_ids_json TEXT, target_future_module TEXT, updated_at TEXT)")
+        cx.execute("CREATE TABLE IF NOT EXISTS stage_alias_drafts (raw_label TEXT PRIMARY KEY, suggested_stage_id TEXT, suggested_abbr TEXT, occurrences INTEGER NOT NULL DEFAULT 1, sample_user TEXT, changed_by_user INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', updated_at TEXT)")
+        cx.execute("CREATE TABLE IF NOT EXISTS stage_alias_seen_protocols (protocol_sha256 TEXT PRIMARY KEY, raw_label TEXT, stage_id TEXT, user_login TEXT, updated_at TEXT)")
         cx.commit()
     finally:
         cx.close()

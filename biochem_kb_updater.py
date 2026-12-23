@@ -76,7 +76,7 @@ def render_kb_lb_updater_ui(parse_excel_fn=None) -> None:
     import streamlit as st
     from kb_engine.multiformat_loader import load_document_pages
     from kb_engine.biochem_protocol_loader import audit_protocol_with_confidence, parse_pdf_or_image_protocol
-    from kb_engine.lifecycle_stages import resolve_customer_group_label, load_cattle_stages
+    from kb_engine.lifecycle_stages import resolve_customer_group_label, load_cattle_stages, record_stage_alias_draft
     from kb_engine.expert_case_comparator import extract_expert_entities_deterministic, extract_expert_entities_llm, compare_expert_vs_bioexpert, save_compared_expert_case, log_c1_audit, export_cases_bundle_json, merge_cloud_cases_bundle
 
 
@@ -160,6 +160,9 @@ def render_kb_lb_updater_ui(parse_excel_fn=None) -> None:
         st.warning("🟡 Серая зона согласованности (30–70%): создание draft разрешено с пометкой усиленной проверки (`needs_extra_review`).")
 
     if st.button("💾 Сохранить прецедент и аудит сравнения (тройной SHA-256)", type="primary", key="c1_btn_save"):
+        if gres.get("status") in ("ambiguous", "unknown") and gres.get("customer_raw") and stg_obj:
+            _p_sha = hashlib.sha256(json.dumps(proto_obj or {}, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+            record_stage_alias_draft(gres["customer_raw"], stg_obj, u_login, protocol_sha256=_p_sha)
         sv = save_compared_expert_case(proto_obj, exp_text, ent, cmp_res, stg_obj["abbr"] if stg_obj else "UNSET", u_login)
         if not sv["saved"]:
             st.warning(f"Точный дубль пары уже сохранён ранее (`{sv['confirmed_conclusion_of']}`).")

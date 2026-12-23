@@ -789,7 +789,7 @@ def render_biochem_module() -> None:
     # --- БОКОВАЯ ПАНЕЛЬ (САЙДБАР): ТЕХНОЛОГИЧЕСКАЯ ГРУППА, КЛИНИЧЕСКАЯ ПРОБЛЕМА И ФИЛЬТРЫ ---
     with st.sidebar:
         st.header("1. Технологическая группа и запрос")
-        from kb_engine.lifecycle_stages import get_stage_by_title_or_legacy, format_lifecycle_legend_md
+        from kb_engine.lifecycle_stages import get_stage_by_title_or_legacy, format_lifecycle_legend_md, resolve_customer_group_label, record_stage_alias_draft
         from kb_engine.biochem_task_builder import build_structured_lab_task, render_sample_size_calculator, render_exclusion_rules_panel
         _EMPTY_GRP = "— Выберите этап технологического цикла КРС —"
         _grp_choices = [_EMPTY_GRP] + list(TECH_GROUP_SCENARIOS.keys())
@@ -844,7 +844,6 @@ def render_biochem_module() -> None:
                         for m_line in task_data["missing_hints_ref"][:8]:
                             st.markdown(f"- {m_line}")
             render_sample_size_calculator(stage_obj)
-        st.caption(format_lifecycle_legend_md())
 
     # --- ШАГ 2: ЗАГРУЗКА МНОГОГРУППОВОГО ПРОТОКОЛА И ЗАПУСК ЯДРА BIO-EXPERT_CORE ---
     st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
@@ -1045,3 +1044,5 @@ def render_biochem_module() -> None:
             if ex4.button("📑 В Личный кабинет", key="bio_save_cab", use_container_width=True):
                 save_client_report(uname_b, "Биохимия крови", f"Заключение по биохимии ({tech_grp_label})", html_content=render_printable_html("Заключение по биохимии крови КРС", rep_txt))
                 st.success("✅ Отчёт сохранён в Личный кабинет!")
+    st.divider()
+    st.caption(format_lifecycle_legend_md())

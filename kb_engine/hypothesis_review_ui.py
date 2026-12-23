@@ -76,6 +76,29 @@ def render_pending_metrics_queue(cx: sqlite3.Connection) -> None:
             st.markdown(f"**Отложенные гипотезы со статусом `out_of_scope` ({len(oos_hyps)} шт., ждут запуска модулей):**")
             st.dataframe([{"Код": r[0], "Название": _jloads(r[1], {}).get("ru", ""), "Контекст": r[2], "Маркеры": ", ".join(x.get("metric","") for x in _jloads(r[3], [])), "Карточки": ", ".join(_jloads(r[4], []))} for r in oos_hyps], use_container_width=True, hide_index=True)
 
+
+def render_stage_alias_drafts_panel(cx: sqlite3.Connection) -> None:
+    from kb_engine.lifecycle_stages import load_cattle_stages, review_stage_alias_drafts_batch
+    cx.execute("CREATE TABLE IF NOT EXISTS stage_alias_drafts (raw_label TEXT PRIMARY KEY, suggested_stage_id TEXT, suggested_abbr TEXT, occurrences INTEGER NOT NULL DEFAULT 1, sample_user TEXT, changed_by_user INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', updated_at TEXT)")
+    s_rows = cx.execute("SELECT raw_label, suggested_stage_id, suggested_abbr, occurrences, sample_user, changed_by_user FROM stage_alias_drafts WHERE status='pending' ORDER BY occurrences DESC").fetchall()
+    if not s_rows: return
+    st.markdown(f"**🏷️ Новые формулировки технологических групп от врачей (`stage_alias_drafts`: {len(s_rows)} шт.):**")
+    stgs = load_cattle_stages()
+    s_ids = [s["stage_id"] for s in stgs]
+    s_map = {s["stage_id"]: f"[{s['abbr']}] {s['title']}" for s in stgs}
+    batch_dec = []
+    for raw_l, sug_id, sug_ab, occ, usr, chg in s_rows:
+        c1, c2, c3 = st.columns([2.5, 2.7, 1.8])
+        c1.markdown(f"*«{raw_l}»* ({occ} прот. · `{usr}`{' · ✏️ уточнено врачом' if chg else ''})")
+        sel_id = c2.selectbox("Канон", s_ids, index=s_ids.index(sug_id) if sug_id in s_ids else 0, format_func=lambda x: s_map.get(x, x), key=f"sad_sel_{raw_l}", label_visibility="collapsed")
+        act_s = c3.selectbox("Решение", ["Пропустить", "✅ В словарь", "🚫 Отклонить"], key=f"sad_act_{raw_l}", label_visibility="collapsed")
+        if act_s != "Пропустить":
+            batch_dec.append({"raw_label": raw_l, "target_stage_id": sel_id, "action": ("approve" if "словарь" in act_s else "reject")})
+    if st.button("💾 Применить решения по группам (0 токенов)", key="btn_apply_sad") and batch_dec:
+        res_b = review_stage_alias_drafts_batch(batch_dec)
+        st.success(f"Утверждено в словарь: {res_b['approved']} · Отклонено: {res_b['rejected']}")
+        st.rerun()
+
 def render_hypothesis_review_workbench() -> None:
     if not DB_PATH.exists(): return
     cx = sqlite3.connect(DB_PATH, timeout=15)
@@ -86,6 +109,7 @@ def render_hypothesis_review_workbench() -> None:
         c_ac = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='active'").fetchone()[0]
         with st.expander(f"🧠 Реестр клинических гипотез ({c_dr} draft | {c_nc} без кода | {c_ac} active)", expanded=False):
             render_pending_metrics_queue(cx)
+            render_stage_alias_drafts_panel(cx)
             dicts = load_clinical_dictionaries()
             f1, f2, f3, f4 = st.columns([1.1, 1.1, 1.1, 1.3])
             st_flt = f1.selectbox("Статус:", ["draft", "active", "archived"], index=0, key="hyp_rev_status")
