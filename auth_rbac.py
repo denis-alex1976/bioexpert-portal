@@ -1459,7 +1459,18 @@ def render_superadmin_cabinet() -> None:
                             st.caption(f"⏱️ Прогноз остатка: ~{_plan['est_total_min']:.1f} мин | 💰 Смета остатка (днём): ~{_plan['est_total_usd']:.2f} USD (~{_plan['est_total_byn']:.2f} BYN) | 🌙 Льготное окно (19:30–03:30 Минск): ~{_plan['est_off_usd']:.2f} USD (~{_plan['est_off_byn']:.2f} BYN).")
                         else:
                             _t_tag = "🟢 Льготное окно DeepSeek (19:30-03:30 Минск)" if _plan.get("is_offpeak") else f"☀️ Дневной тариф (в льготное окно 19:30-03:30 Минск: ~{_plan.get('est_off_usd', _plan['est_off_byn']/3.25):.2f} USD / {_plan['est_off_byn']:.2f} BYN)"
-                            st.info(f"📦 **Автономный конвейер крупного PDF ({_plan['total_pages']} стр. -> {_tot_v} томов, OCR: {_plan.get('ocr_pct',0)}%):** готово: **{len(_done_set)}/{_tot_v}** | В базе: **{_plan['saved_cards']} карт.** | Время: **~{_plan.get('est_total_min',0)} мин** | Полная смета: **~{_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.2f} USD ({_plan['est_total_byn']:.2f} BYN)** — {_t_tag}")
+                            st.info(f"📦 **Автономный конвейер крупного PDF `{file_items[0][0]}` ({_plan['total_pages']} стр. -> {_tot_v} томов, OCR: {_plan.get('ocr_pct',0)}%):** готово: **{len(_done_set)}/{_tot_v}** | По этому файлу в БД: **{_plan['saved_cards']} карт.** | Время: **~{_plan.get('est_total_min',0)} мин** | Полная смета: **~{_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.3f} USD ({_plan['est_total_byn']:.2f} BYN)** — {_t_tag}")
+                        _s_p1 = load_document_pages(file_items[0][0], file_items[0][1])
+                        _s_sc1 = prescan_document_value_and_cost(_s_p1, file_items[0][1], file_items[0][0], 0)
+                        _ocr_n1 = f" (в т.ч. OCR: {len(_s_sc1['ocr_pages'])} стр.)" if _s_sc1.get("ocr_pages") else ""
+                        st.info(
+                            f"🔍 **Предварительный рентген файла `{file_items[0][0]}` (0 токенов):**\n\n"
+                            f"• **Язык документа:** {_s_sc1['language']}\n\n"
+                            f"• **Полезных страниц:** {len(_s_sc1['useful_pages'])} из {_s_sc1['total_pages']}{_ocr_n1}\n\n"
+                            f"• **Индекс научной плотности и ценности:** {_s_sc1['value_score_pct']}% (обнаружено {_s_sc1['metrics_detected']} числовых показателей)\n\n"
+                            f"• **Прогноз времени (полный конвейер с аудитом и БД):** ~{_plan.get('est_total_min', 0)} мин\n\n"
+                            f"• **Ожидаемая стоимость (с учётом аудита и кэша):** ~{_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.3f} USD ({_plan['est_total_byn']:.2f} BYN)"
+                        )
                         _v_src = st.text_input("📚 Название источника для всех томов", value=_plan["inherited_source"] or rag_src_man.strip() or _plan["file_name"], disabled=_is_busy, key="vol_src_inp")
                         _vc1, _vc2 = st.columns(2)
                         _v_br = _vc1.checkbox("🏷️ Сохранять торговые марки (brand_names)", value=True, disabled=_is_busy, key="vol_br_chk")
@@ -1551,13 +1562,22 @@ def render_superadmin_cabinet() -> None:
             ocr_note = f" (в т.ч. OCR: {len(scan['ocr_pages'])} стр.)" if scan["ocr_pages"] else ""
             if scan["unreadable_scans"]:
                 st.warning(f"⚠️ На страницах {scan['unreadable_scans']} отсутствует текстовый слой (требуется Tesseract OCR или повторный скан).")
+            _per_file_lines = ""
+            if len(file_items) > 1 and len(res_lists) == len(file_items):
+                _pf_parts = []
+                for (_fn_i, _), _sub_i in zip(file_items, res_lists):
+                    _u_i = sum(1 for _p in (_sub_i or []) if len(str(_p.get("text") or "").strip()) >= 120)
+                    _pf_parts.append(f"`{_fn_i}`: {_u_i}/{len(_sub_i or [])} пол. стр.")
+                _per_file_lines = "• **Состав пакета:** " + " · ".join(_pf_parts) + "\n\n"
+            _hdr_xray = f"пакета ({len(file_items)} файл.)" if len(file_items) > 1 else f"файла `{doc_label}`"
             st.info(
-                f"🔍 **Предварительный рентген файла `{doc_label}` (0 токенов):**\n\n"
+                f"🔍 **Предварительный рентген {_hdr_xray} (0 токенов):**\n\n"
+                f"{_per_file_lines}"
                 f"• **Язык документа:** {scan['language']}\n\n"
-                f"• **Полезных страниц:** {len(scan['useful_pages'])} из {scan['total_pages']}{ocr_note}\n\n"
+                f"• **Полезных страниц (итого):** {len(scan['useful_pages'])} из {scan['total_pages']}{ocr_note}\n\n"
                 f"• **Индекс научной плотности и ценности:** {scan['value_score_pct']}% (обнаружено {scan['metrics_detected']} числовых показателей)\n\n"
                 f"• **Прогноз времени (полный конвейер с аудитом и БД):** ~{max(1.0, round(len(scan['useful_pages']) * 0.45, 1))} мин\n\n"
-                f"• **Ожидаемая стоимость:** ~{scan['est_usd']:.3f} USD ({scan['est_byn']:.2f} BYN)"
+                f"• **Ожидаемая стоимость (с учётом аудита и кэша):** ~{scan['est_usd']:.3f} USD ({scan['est_byn']:.2f} BYN)"
             )
             from kb_engine.deepseek_pricing import estimate_batch_cache_economics, render_pricing_memo_markdown
             _sb_n = max(1, (len(scan['useful_pages']) + 4) // 5)

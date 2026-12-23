@@ -1,5 +1,5 @@
 {
-  "version": "1.0.7",
+  "version": "1.0.8",
   "updated_at": "2026-12-22",
   "valid_modules": [
     "biochemistry_cattle",
@@ -79,6 +79,10 @@
       "age_group": [
         "all"
       ]
+    },
+    "transition_before_calving": {
+      "label_ru": "Поздний сухостой / транзит до отёла (-21..0 сут.)",
+      "description": "Предродовой транзитный период за 21–0 дней до отёла"
     }
   },
   "context_adjust": {
@@ -417,6 +421,15 @@
     "sig_immunity_low_group": {
       "target_module": "biochemistry_cattle",
       "description_ru": "Снижение иммунного статуса в группе",
+      "payload_schema": {
+        "hypothesis_id": "string",
+        "confidence": "float",
+        "sampling_quality": "string"
+      }
+    },
+    "sig_vitamin_mineral_deficit_group": {
+      "target_module": "rations_cattle",
+      "description_ru": "Дефицит витаминов или микроэлементов, требующий коррекции премикса",
       "payload_schema": {
         "hypothesis_id": "string",
         "confidence": "float",

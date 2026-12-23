@@ -1,5 +1,6 @@
 import re
 import json
+from datetime import datetime
 import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -13,7 +14,7 @@ CANON_SYNONYMS_CI = {
     "calcium": "ca", "magnesium": "mg", "phosphorus_inorganic": "p", "inorganic_phosphorus": "p", "phosphate": "p",
     "sodium": "na", "potassium": "k", "zinc": "zn", "copper": "cu", "selenium": "se", "cobalt": "co",
     "total_protein": "tp", "albumin": "alb", "glucose": "glucose", "immunoglobulins": "igg", "immunoglobulin": "igg",
-    "serum_immunoglobulin_g": "igg", "vitamin_a": "retinol", "beta_carotene": "serum_carotene", "carotene": "serum_carotene", "bil_t": "bilirubin", "total_bilirubin": "bilirubin", "vitamin_b12": "vitamin_b12", "cyanocobalamin": "vitamin_b12",
+    "immunoglobulin_g": "igg", "vitamin_a": "retinol", "beta_carotene": "serum_carotene", "carotene": "serum_carotene", "bil_t": "bilirubin", "total_bilirubin": "bilirubin", "vitamin_b12": "vitamin_b12", "cyanocobalamin": "vitamin_b12",
     "alpha_tocopherol": "vitamin_e", "tocopherol": "vitamin_e", "ascorbic_acid": "vitamin_c", "pyridoxine": "vitamin_b6",
 }
 
@@ -163,6 +164,58 @@ def validate_signal_payload(sig: Dict[str, Any], db_path: Path = DB_PATH, dicts:
     return (len(errs) == 0), errs
 
 
+
+def _register_metric_candidate(cx: sqlite3.Connection, canon_m: str, raw_m: str, matrix: str, mf_ids: list[str]) -> None:
+    now_i = datetime.now().isoformat()
+    if matrix != "serum":
+        mod_map = {"colostrum": "colostrum_krs", "milk": "lactation_milk", "rumen_or_urine": "rations_cattle", "liver": "necropsy_cattle"}
+        row = cx.execute("SELECT occurrences, sample_mf_ids_json FROM out_of_scope_metrics WHERE canon_metric=?", (canon_m,)).fetchone()
+        if row:
+            mfs = sorted(set(json.loads(row[1] or "[]")) | set(mf_ids))[:20]
+            cx.execute("UPDATE out_of_scope_metrics SET occurrences=?, sample_mf_ids_json=?, updated_at=? WHERE canon_metric=?", (int(row[0]) + 1, json.dumps(mfs, ensure_ascii=False), now_i, canon_m))
+        else:
+            cx.execute("INSERT INTO out_of_scope_metrics VALUES (?,?,1,?,?,?)", (canon_m, matrix, json.dumps(sorted(set(mf_ids))[:20], ensure_ascii=False), mod_map.get(matrix, "future_module"), now_i))
+        return
+    row = cx.execute("SELECT raw_examples_json, occurrences, sample_mf_ids_json FROM pending_metrics WHERE canon_metric=?", (canon_m,)).fetchone()
+    if row:
+        exs = sorted(set(json.loads(row[0] or "[]")) | {raw_m})[:10]
+        mfs = sorted(set(json.loads(row[2] or "[]")) | set(mf_ids))[:20]
+        cx.execute("UPDATE pending_metrics SET raw_examples_json=?, occurrences=?, sample_mf_ids_json=?, updated_at=? WHERE canon_metric=?", (json.dumps(exs, ensure_ascii=False), int(row[1]) + 1, json.dumps(mfs, ensure_ascii=False), now_i, canon_m))
+    else:
+        cx.execute("INSERT INTO pending_metrics VALUES (?,?,1,?,'pending',?,?,?,?)", (canon_m, json.dumps([raw_m], ensure_ascii=False), json.dumps(sorted(set(mf_ids))[:20], ensure_ascii=False), canon_m.upper(), "ммоль/л", "mineral_markers", now_i))
+
+def approve_pending_metrics_and_revalidate(approvals: list[dict], db_path: str = "knowledge_core/kb.sqlite") -> dict:
+    dp = Path("knowledge_core/clinical_dictionaries.json")
+    d = json.loads(dp.read_text(encoding="utf-8"))
+    ma, mg = d.setdefault("metric_aliases", {}), d.setdefault("mandatory_group", {})
+    cx = sqlite3.connect(db_path, timeout=15)
+    now_i = datetime.now().isoformat()
+    for ap in approvals:
+        cm = str(ap["canon_metric"]).strip().lower()
+        if ap.get("action") in ("reject_out_of_scope", "rare_hormone"):
+            is_rare = (ap.get("action") == "rare_hormone")
+            mat_tag = "rare_hormone_not_in_routine_panel" if is_rare else "non_blood_clinical"
+            mod_tag = "endocrine_special_panel" if is_rare else "out_of_scope"
+            cx.execute("UPDATE pending_metrics SET status=?, updated_at=? WHERE canon_metric=?", (mat_tag, now_i, cm))
+            cx.execute("INSERT OR REPLACE INTO out_of_scope_metrics VALUES (?,?,1,'[]',?,?)", (cm, mat_tag, mod_tag, now_i))
+            for hid_u, cs_u in cx.execute("SELECT hypothesis_id, core_signs_json FROM hypotheses WHERE status='needs_dictionary_update'").fetchall():
+                if any(normalize_biochem_metric_and_matrix(x.get("metric"))[0] == cm for x in json.loads(cs_u or "[]")):
+                    cx.execute("UPDATE hypotheses SET status='out_of_scope', updated_at=? WHERE hypothesis_id=?", (now_i, hid_u))
+            continue
+        grp = ap.get("mandatory_group") or "mineral_markers"
+        ma[cm] = {"biochem_code": ap.get("biochem_code") or cm.upper(), "unit": ap.get("unit") or "ммоль/л", "matrix": "serum", "reference_source": "expert_pending_queue"}
+        if grp in mg and cm not in mg[grp]["metrics"]: mg[grp]["metrics"].append(cm)
+        cx.execute("UPDATE pending_metrics SET status='approved', biochem_code=?, unit=?, mandatory_group=?, updated_at=? WHERE canon_metric=?", (ma[cm]["biochem_code"], ma[cm]["unit"], grp, now_i, cm))
+    dp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    cx.commit()
+    promoted = 0
+    for r in cx.execute("SELECT hypothesis_id, code, title_json, species_shard, age_group, condition_context, core_signs_json, supporting_json, refuting_json, missing_hints_json, signals_out_json, source_mf_ids_json FROM hypotheses WHERE status='needs_dictionary_update'").fetchall():
+        pay = {"code": r[1], "title_json": json.loads(r[2]), "species_shard": r[3], "age_group": r[4], "condition_context": r[5], "core_signs_json": json.loads(r[6]), "supporting_json": json.loads(r[7]), "refuting_json": json.loads(r[8]), "missing_hints_json": json.loads(r[9]), "signals_out_json": json.loads(r[10]), "source_mf_ids_json": json.loads(r[11])}
+        if validate_hypothesis_payload(pay, mode="strict", db_path=db_path, dicts=d)[0]:
+            cx.execute("UPDATE hypotheses SET status='draft', dict_version=?, updated_at=? WHERE hypothesis_id=?", (d.get("version"), now_i, r[0])); promoted += 1
+    cx.commit(); cx.close()
+    return {"approved_metrics": sum(1 for a in approvals if a.get("action") != "reject_out_of_scope"), "promoted_to_draft": promoted}
+
 def save_extracted_hypotheses_to_kb(
     hyp_list: List[Dict[str, Any]],
     db_path: Path = DB_PATH,
@@ -202,10 +255,20 @@ def save_extracted_hypotheses_to_kb(
             canon_blob = json.dumps({"code": code, "sp": h.get("species_shard"), "ctx": h.get("condition_context"), "core": h.get("core_signs_json"), "ref": h.get("refuting_json")}, sort_keys=True, ensure_ascii=False)
             c_hash = hashlib.sha256(canon_blob.encode("utf-8")).hexdigest()[:24]
             # Идемпотентность: если такой кандидат уже есть в БД, пропускаем
-            if cx.execute("SELECT 1 FROM hypotheses WHERE content_hash=? AND status IN ('active', 'draft')", (c_hash,)).fetchone():
+            if cx.execute("SELECT 1 FROM hypotheses WHERE content_hash=? AND status IN ('active', 'draft', 'needs_dictionary_update', 'out_of_scope')", (c_hash,)).fetchone():
                 continue
             ok, errs = validate_hypothesis_payload(h, mode="strict", db_path=db_path, dicts=dicts)
             if not ok:
+                mfs_h = [str(m) for m in _as_list(h.get("source_mf_ids_json"))]
+                only_mm = all(("отсутствует в справочнике" in e or "не относится к биохимии крови" in e) for e in errs) and len(errs) > 0
+                if only_mm and code.startswith("hyp_"):
+                    dm_now = {str(x).lower().replace(" ", "_") for g in (dicts.get("mandatory_group") or {}).values() for x in (g.get("metrics") or [])}
+                    for item in _as_list(h.get("core_signs_json")):
+                        rm = str(item.get("metric") or "").strip(); cm, mt = normalize_biochem_metric_and_matrix(rm)
+                        if mt != "serum" or cm not in dm_now: _register_metric_candidate(cx, cm, rm, mt, mfs_h)
+                    nst = "out_of_scope" if any("не относится к биохимии крови" in e for e in errs) else "needs_dictionary_update"
+                    cx.execute("""INSERT INTO hypotheses (hypothesis_id, code, content_hash, title_json, species_shard, age_group, condition_context, core_signs_json, supporting_json, refuting_json, missing_hints_json, signals_out_json, source_mf_ids_json, dict_version, ruleset_version, status, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (h["hypothesis_id"], code, c_hash, str(h["title_json"]), str(h.get("species_shard") or "cattle"), str(h.get("age_group") or "all"), str(h["condition_context"]), json.dumps(_as_list(h.get("core_signs_json")), ensure_ascii=False), json.dumps(_as_list(h.get("supporting_json")), ensure_ascii=False), json.dumps(_as_list(h.get("refuting_json")), ensure_ascii=False), json.dumps(_as_list(h.get("missing_hints_json")), ensure_ascii=False), json.dumps(_as_list(h.get("signals_out_json")), ensure_ascii=False), json.dumps(mfs_h, ensure_ascii=False), dict_ver, ruleset_version, nst, now_iso))
+                    added += 1; continue
                 rejected += 1
                 rej_dir.mkdir(parents=True, exist_ok=True)
                 (rej_dir / f"rej_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.json").write_text(json.dumps({"errors": errs, "payload": h}, ensure_ascii=False, indent=2), encoding="utf-8")

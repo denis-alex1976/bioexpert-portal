@@ -42,9 +42,9 @@ def map_group_to_contexts(tech_grp_label: str) -> List[str]:
     gl = str(tech_grp_label or "").lower()
     if "телят" in gl: return ["calf_colostrum_period", "general"]
     if "новотел" in gl or "транзит" in gl or "раздой" in gl: return ["transition_after_calving", "general"]
-    if "сухост" in gl or "нетел" in gl: return ["dry_off", "general"]
+    if "сухост" in gl or "нетел" in gl: return ["dry_off", "transition_before_calving", "general"]
     if "лактир" in gl or "дой" in gl: return ["lactating", "general"]
-    return ["transition_after_calving", "lactating", "calf_colostrum_period", "dry_off", "general"]
+    return ["transition_after_calving", "lactating", "calf_colostrum_period", "dry_off", "transition_before_calving", "general"]
 
 def load_verified_v64_refs(tech_grp_label: str, log_divergence: bool = False) -> Dict[str, Tuple[float, float]]:
     refs = dict(BUILTIN_V64_REFS)

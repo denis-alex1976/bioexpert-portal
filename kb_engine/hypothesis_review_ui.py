@@ -1,4 +1,5 @@
 import json, sqlite3
+from pathlib import Path
 from datetime import datetime
 from typing import Any, List
 import streamlit as st
@@ -43,6 +44,38 @@ def render_batch_outcomes_panel(cx: sqlite3.Connection) -> None:
             for ei in empty_items[:15]:
                 st.markdown(f"- `{ei.get('mf_id')}`: {ei.get('title', '')[:90]}")
 
+
+def render_pending_metrics_queue(cx: sqlite3.Connection) -> None:
+    from kb_engine.hypothesis_validator import approve_pending_metrics_and_revalidate
+    pm_rows = cx.execute("SELECT canon_metric, occurrences, sample_mf_ids_json, biochem_code, unit, mandatory_group FROM pending_metrics WHERE status='pending' ORDER BY occurrences DESC, canon_metric ASC").fetchall()
+    oos_rows = cx.execute("SELECT canon_metric, detected_matrix, occurrences, target_future_module FROM out_of_scope_metrics ORDER BY occurrences DESC").fetchall()
+    nd_cnt = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='needs_dictionary_update'").fetchone()[0]
+    oos_hyps = cx.execute("SELECT code, title_json, condition_context, core_signs_json, source_mf_ids_json FROM hypotheses WHERE status='out_of_scope' ORDER BY rowid DESC").fetchall()
+    with st.expander(f"🧬 Очередь новых показателей: pending_metrics={len(pm_rows)} (гипотез={nd_cnt}) · out_of_scope={len(oos_rows)} (гипотез={len(oos_hyps)})", expanded=bool(pm_rows)):
+        if pm_rows:
+            st.caption("Выберите решение по каждому показателю: добавить в биохимию крови, отложить как специализированный показатель (гормоны, редкие витамины, факторы роста — не в рутинном профиле) или отклонить в out_of_scope.")
+            grps = ["energy_markers", "hepatic_markers", "mineral_markers", "trace_elements", "immunity_markers", "protein_markers"]
+            decisions = []
+            for cm, occ, mf_j, bc, un, mg_cur in pm_rows:
+                c1, c2, c3, c4 = st.columns([2.1, 1.2, 1.5, 2.2])
+                c1.markdown(f"**`{cm}`** ({occ}x) · `{', '.join(json.loads(mf_j or '[]')[:2])}`")
+                b_in = c2.text_input("Код", value=bc or cm.upper(), key=f"pm_bc_{cm}", label_visibility="collapsed")
+                g_in = c3.selectbox("Группа", grps, index=grps.index(mg_cur) if mg_cur in grps else 2, key=f"pm_gr_{cm}", label_visibility="collapsed")
+                act_in = c4.selectbox("Решение", ["Пропустить", "✅ В биохимию крови", "🧪 Специализированный показатель (не в рутинном профиле)", "🚫 Не биохимия (out_of_scope)"], key=f"pm_act_{cm}", label_visibility="collapsed")
+                if act_in != "Пропустить":
+                    act_code = "rare_hormone" if "гормон" in act_in else ("reject_out_of_scope" if "out_of_scope" in act_in else "approve")
+                    decisions.append({"canon_metric": cm, "biochem_code": b_in, "unit": un or "ммоль/л", "mandatory_group": g_in, "action": act_code})
+            if st.button("⚡ Применить решения и перепроверить гипотезы (0 токенов)", key="btn_apply_pm") and decisions:
+                res = approve_pending_metrics_and_revalidate(decisions)
+                st.success(f"Утверждено метрик: {res['approved_metrics']} · Переведено в draft: {res['promoted_to_draft']}")
+                st.rerun()
+        if oos_rows:
+            st.markdown("**Отложено для будущих модулей (`out_of_scope_metrics`):**")
+            st.dataframe([{"Показатель": r[0], "Матрица / класс": r[1], "Частота": r[2], "Будущий модуль": r[3]} for r in oos_rows], use_container_width=True, hide_index=True)
+        if oos_hyps:
+            st.markdown(f"**Отложенные гипотезы со статусом `out_of_scope` ({len(oos_hyps)} шт., ждут запуска модулей):**")
+            st.dataframe([{"Код": r[0], "Название": _jloads(r[1], {}).get("ru", ""), "Контекст": r[2], "Маркеры": ", ".join(x.get("metric","") for x in _jloads(r[3], [])), "Карточки": ", ".join(_jloads(r[4], []))} for r in oos_hyps], use_container_width=True, hide_index=True)
+
 def render_hypothesis_review_workbench() -> None:
     if not DB_PATH.exists(): return
     cx = sqlite3.connect(DB_PATH, timeout=15)
@@ -52,6 +85,7 @@ def render_hypothesis_review_workbench() -> None:
         c_nc = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft' AND (code IS NULL OR TRIM(code)='')").fetchone()[0]
         c_ac = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='active'").fetchone()[0]
         with st.expander(f"🧠 Реестр клинических гипотез ({c_dr} draft | {c_nc} без кода | {c_ac} active)", expanded=False):
+            render_pending_metrics_queue(cx)
             dicts = load_clinical_dictionaries()
             f1, f2, f3, f4 = st.columns([1.1, 1.1, 1.1, 1.3])
             st_flt = f1.selectbox("Статус:", ["draft", "active", "archived"], index=0, key="hyp_rev_status")
@@ -117,5 +151,5 @@ def render_hypothesis_review_workbench() -> None:
                             cx.execute("INSERT INTO audit_log (ts, operation, ruleset_version, details_json) VALUES (?,?,?,?)", (ni, "hypothesis_updated", r["ruleset_version"], json.dumps({"hypothesis_id": hid, "code": r["code"], "action": "archived", "reason_code": rc_code, "note": rr.strip()}, ensure_ascii=False)))
                             cx.commit(); st.rerun()
     finally:
+        render_batch_outcomes_panel(cx)
         cx.close()
-    render_batch_outcomes_panel(cx)
