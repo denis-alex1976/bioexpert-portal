@@ -1,6 +1,6 @@
 {
-  "version": "1.0.8",
-  "updated_at": "2026-12-22",
+  "version": "1.0.9",
+  "updated_at": "2026-12-23",
   "valid_modules": [
     "biochemistry_cattle",
     "rations_cattle",
@@ -119,7 +119,8 @@
       "metrics": [
         "BHB",
         "NEFA",
-        "glucose"
+        "glucose",
+        "igf1"
       ],
       "rule": "at_least_one"
     },
@@ -156,7 +157,9 @@
         "vitamin_c",
         "vitamin_b6",
         "na",
-        "k"
+        "k",
+        "1_25_dihydroxyvitamin_d",
+        "parathyroid_hormone"
       ],
       "rule": "at_least_one"
     },
@@ -181,7 +184,9 @@
       },
       "metrics": [
         "IgG",
-        "total_protein"
+        "total_protein",
+        "folate",
+        "pantothenic_acid"
       ],
       "rule": "at_least_one"
     },
@@ -668,6 +673,36 @@
       "unit": "мкмоль/л",
       "matrix": "serum",
       "reference_source": "biochem_core_v64"
+    },
+    "1_25_dihydroxyvitamin_d": {
+      "biochem_code": "VIT_D_1_25",
+      "unit": "пг/мл",
+      "matrix": "serum",
+      "reference_source": "expert_pending_queue"
+    },
+    "parathyroid_hormone": {
+      "biochem_code": "PTH",
+      "unit": "пг/мл",
+      "matrix": "serum",
+      "reference_source": "expert_pending_queue"
+    },
+    "igf1": {
+      "biochem_code": "IGF1",
+      "unit": "нг/мл",
+      "matrix": "serum",
+      "reference_source": "expert_pending_queue"
+    },
+    "folate": {
+      "biochem_code": "VIT_B9",
+      "unit": "нг/мл",
+      "matrix": "serum",
+      "reference_source": "expert_pending_queue"
+    },
+    "pantothenic_acid": {
+      "biochem_code": "VIT_B5",
+      "unit": "мкг/мл",
+      "matrix": "serum",
+      "reference_source": "expert_pending_queue"
     }
   },
   "exclusion_rules": [

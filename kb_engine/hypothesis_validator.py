@@ -211,7 +211,7 @@ def approve_pending_metrics_and_revalidate(approvals: list[dict], db_path: str =
     promoted = 0
     for r in cx.execute("SELECT hypothesis_id, code, title_json, species_shard, age_group, condition_context, core_signs_json, supporting_json, refuting_json, missing_hints_json, signals_out_json, source_mf_ids_json FROM hypotheses WHERE status='needs_dictionary_update'").fetchall():
         pay = {"code": r[1], "title_json": json.loads(r[2]), "species_shard": r[3], "age_group": r[4], "condition_context": r[5], "core_signs_json": json.loads(r[6]), "supporting_json": json.loads(r[7]), "refuting_json": json.loads(r[8]), "missing_hints_json": json.loads(r[9]), "signals_out_json": json.loads(r[10]), "source_mf_ids_json": json.loads(r[11])}
-        if validate_hypothesis_payload(pay, mode="strict", db_path=db_path, dicts=d)[0]:
+        if validate_hypothesis_payload(pay, mode="strict", db_path=Path(db_path), dicts=d)[0]:
             cx.execute("UPDATE hypotheses SET status='draft', dict_version=?, updated_at=? WHERE hypothesis_id=?", (d.get("version"), now_i, r[0])); promoted += 1
     cx.commit(); cx.close()
     return {"approved_metrics": sum(1 for a in approvals if a.get("action") != "reject_out_of_scope"), "promoted_to_draft": promoted}
@@ -257,7 +257,7 @@ def save_extracted_hypotheses_to_kb(
             # Идемпотентность: если такой кандидат уже есть в БД, пропускаем
             if cx.execute("SELECT 1 FROM hypotheses WHERE content_hash=? AND status IN ('active', 'draft', 'needs_dictionary_update', 'out_of_scope')", (c_hash,)).fetchone():
                 continue
-            ok, errs = validate_hypothesis_payload(h, mode="strict", db_path=db_path, dicts=dicts)
+            ok, errs = validate_hypothesis_payload(h, mode="strict", db_path=Path(db_path), dicts=dicts)
             if not ok:
                 mfs_h = [str(m) for m in _as_list(h.get("source_mf_ids_json"))]
                 only_mm = all(("отсутствует в справочнике" in e or "не относится к биохимии крови" in e) for e in errs) and len(errs) > 0
