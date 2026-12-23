@@ -1315,7 +1315,7 @@ def render_superadmin_cabinet() -> None:
                     _el_min = max(0.1, (datetime.now() - datetime.fromisoformat(str(_jstart_t))).total_seconds() / 60.0)
                 except Exception:
                     _el_min = 0.5
-                _eff_pgs = min(float(_pg_tot), float(_pg_done) + min(float(_cur_f_pgs) * 0.9, _el_min / 0.45)) if _pg_done == 0 else float(_pg_done)
+                _eff_pgs = min(float(_pg_tot), float(_pg_done) + min(float(_cur_f_pgs) * 0.9, _el_min / 0.85)) if _pg_done == 0 else float(_pg_done)
                 _frac = min(0.99, max(0.02, _eff_pgs / _pg_tot)) if _rep_d else min(1.0, max(0.02, float(_jcur_t or 0) / max(1, int(_jtot_t or 1))))
                 _lag_s = time.time() - float(_jhb_t or time.time())
                 _st_lbl = "🟢 Воркер активно работает" if _lag_s < 35 else ("🟡 Идёт глубокий анализ документа..." if _lag_s < 150 else "🔴 Процесс приостановлен")
@@ -1555,13 +1555,15 @@ def render_superadmin_cabinet() -> None:
                         pg["page"] = len(pages) + 1
                         pages.append(pg)
                 scan = prescan_document_value_and_cost(pages, raw_b, doc_label, 0)
-                st.session_state["rag_parsed_cache"] = {"sig": batch_sig, "pages": pages, "scan": scan}
+                st.session_state["rag_parsed_cache"] = {"sig": batch_sig, "pages": pages, "scan": scan, "res_lists": res_lists}
             eff_workers = int(scan.get("recommended_workers") or ds_workers)
             if scan["dup_warning"]:
                 st.error(scan["dup_warning"])
             ocr_note = f" (в т.ч. OCR: {len(scan['ocr_pages'])} стр.)" if scan["ocr_pages"] else ""
             if scan["unreadable_scans"]:
                 st.warning(f"⚠️ На страницах {scan['unreadable_scans']} отсутствует текстовый слой (требуется Tesseract OCR или повторный скан).")
+            file_items = [(f.name, f.getvalue()) for f in up_files]
+            res_lists = (st.session_state.get("rag_parsed_cache") or {}).get("res_lists") or []
             _per_file_lines = ""
             if len(file_items) > 1 and len(res_lists) == len(file_items):
                 _pf_parts = []
@@ -1576,7 +1578,7 @@ def render_superadmin_cabinet() -> None:
                 f"• **Язык документа:** {scan['language']}\n\n"
                 f"• **Полезных страниц (итого):** {len(scan['useful_pages'])} из {scan['total_pages']}{ocr_note}\n\n"
                 f"• **Индекс научной плотности и ценности:** {scan['value_score_pct']}% (обнаружено {scan['metrics_detected']} числовых показателей)\n\n"
-                f"• **Прогноз времени (полный конвейер с аудитом и БД):** ~{max(1.0, round(len(scan['useful_pages']) * 0.45, 1))} мин\n\n"
+                f"• **Прогноз времени (полный конвейер с аудитом и БД):** ~{max(1.0, round(len(scan['useful_pages']) * 0.85, 1))} мин\n\n"
                 f"• **Ожидаемая стоимость (с учётом аудита и кэша):** ~{scan['est_usd']:.3f} USD ({scan['est_byn']:.2f} BYN)"
             )
             from kb_engine.deepseek_pricing import estimate_batch_cache_economics, render_pricing_memo_markdown
@@ -1597,7 +1599,7 @@ def render_superadmin_cabinet() -> None:
                     for _fi, (_fn, _fb) in enumerate(file_items):
                         _fp = _bdir / f"{_fi:03d}_{_fn}"
                         _fp.write_bytes(_fb)
-                        _pg_est = max(1, len(load_document_pages(_fn, _fb)))
+                        _pg_est = max(1, len(res_lists[_fi])) if _fi < len(res_lists) else 1
                         _man_list.append({"path": str(_fp), "name": _fn, "useful_pages": _pg_est})
                     (_bdir / "manifest.json").write_text(json.dumps({"files": _man_list, "source_name": rag_src_man.strip() or doc_label, "save_brands": bool(save_brands_opt), "routing_mode": routing_mode, "workers": eff_workers}, ensure_ascii=False), encoding="utf-8")
                     from kb_engine.kb_storage import ensure_jobs_schema
@@ -1709,6 +1711,51 @@ def render_superadmin_cabinet() -> None:
         rec_items = [x for x in backlog_items if x.get("priority") != "mandatory_standard"]
         in_search_cnt = sum(1 for x in backlog_items if x.get("status") == "В поиске")
         done_cnt = len(backlog_items) - in_search_cnt
+        with st.expander("📑 Отчёты по обработанным источникам (детальные сводки по каждому файлу)", expanded=False):
+            from kb_engine.kb_storage import get_kb_conn, ensure_jobs_schema
+            _rcx = ensure_jobs_schema(get_kb_conn())
+            _ir_rows = _rcx.execute("SELECT id, ts, source_name, file_name, pages, cards_added, metrics_added, elapsed_sec, cost_usd, cost_byn, recall_pct, storage_diff_json FROM ingest_runs WHERE file_name IS NOT NULL AND file_name != '' ORDER BY id DESC LIMIT 50").fetchall()
+            _jb_map = {r[0]: (r[1], r[2], r[3], r[4], r[5], r[6]) for r in _rcx.execute("SELECT file_name, job_id, status, cur_vol, tot_vols, updated_at, storage_diff_json FROM jobs WHERE status IN ('completed','done','archived') ORDER BY rowid DESC").fetchall()}
+            if not _ir_rows:
+                st.info("Завершённых прогонов по файлам пока нет.")
+            else:
+                _opts = [f"#{r[0]} · {r[3]} ({str(r[1])[:16].replace('T',' ')} · +{r[5] or 0} карт.)" for r in _ir_rows]
+                _sel_idx = st.selectbox("Выберите обработанный источник:", range(len(_opts)), format_func=lambda i: _opts[i], key="sel_ingest_report_idx")
+                _r = _ir_rows[_sel_idx]
+                _fn_r = str(_r[3] or "")
+                _jb = _jb_map.get(_fn_r)
+                _jid_s = f"{_jb[0]}, " if _jb else ""
+                _vols_s = f"{_jb[2]}/{_jb[3]} томов, " if (_jb and _jb[3]) else ""
+                _fin_ts = str((_jb[4] if _jb else _r[1]) or "")[:19].replace("T", " в ")
+                _c_cnt_db = _rcx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ?", (f"%{_fn_r.replace('.pdf','')[:40]}%",)).fetchone()[0]
+                _m_cnt_db = _rcx.execute("SELECT COUNT(*) FROM metrics WHERE mf_id IN (SELECT mf_id FROM cards WHERE sources_json LIKE ?)", (f"%{_fn_r.replace('.pdf','')[:40]}%",)).fetchone()[0]
+                _diff_raw = _r[11] or (_jb[5] if _jb else None)
+                _layer_parts = []
+                if _diff_raw:
+                    try:
+                        _d_list = json.loads(_diff_raw) if isinstance(_diff_raw, str) else _diff_raw
+                        _l_names = {"kb_nutrition_tech.jsonl": "кормление и технология", "kb_cattle_pathology.jsonl": "патология КРС", "kb_physiology_biochem.jsonl": "физиология и биохимия", "kb_infectious_amr.jsonl": "инфекции/AMR", "kb_other_species.jsonl": "другие виды"}
+                        for _dl in (_d_list or []):
+                            for _k_fn, _k_ru in _l_names.items():
+                                if _k_fn in str(_dl) and "(+" in str(_dl):
+                                    _delta_n = str(_dl).split("(+")[-1].rstrip(")")
+                                    if _delta_n != "0":
+                                        _layer_parts.append(f"{_k_ru} +{_delta_n}")
+                    except Exception:
+                        pass
+                _layers_str = ", ".join(_layer_parts) if _layer_parts else "распределение зафиксировано в базе знаний"
+                _usd_v = float(_r[8] or 0.0)
+                _byn_v = float(_r[9] or round(_usd_v * 3.25, 4))
+                _rec_v = int(_r[10] or 0)
+                st.success(
+                    f"**Сводка по источнику «{_r[2] or _fn_r}» (`{_jid_s}{_fn_r}`)**\n\n"
+                    f"• **Статус:** `{_jb[1] if _jb else 'completed'}` ({_vols_s}стр. 1–{_r[4] or '?'}, завершено {_fin_ts}).\n\n"
+                    f"• **Результат:** извлечено **+{_r[5] or 0}** карточек (по этому источнику в БД: **{_c_cnt_db}** карт. и **{_m_cnt_db}** количественных показателей), средняя полнота извлечения **{_rec_v}%**.\n\n"
+                    f"• **Распределение по тематическим слоям:** {_layers_str}.\n\n"
+                    f"• **Расход:** **${_usd_v:.4f}** (**{_byn_v:.4f} BYN**)."
+                )
+                st.dataframe([{"ID": x[0], "Дата": str(x[1])[:16].replace("T"," "), "Файл": x[3], "Стр.": x[4], "+Карт.": x[5], "Полнота %": x[10], "USD": round(float(x[8] or 0), 4), "BYN": round(float(x[9] or 0), 4)} for x in _ir_rows], use_container_width=True, hide_index=True)
+
         with st.expander(f"📚 Накопительный Реестр первоисточников (Всего: {len(backlog_items)} | В поиске: {in_search_cnt} | ✅ Выполнено: {done_cnt})", expanded=False):
             st.caption(f"📊 **Статистика поиска литературы:** Обязательных стандартов — **{len(mand_items)}**, рекомендаций — **{len(rec_items)}**, в поиске — **{in_search_cnt}**, **✅ выполнено (автоматически закрыто при загрузке) — {done_cnt}**.")
             if mand_items:

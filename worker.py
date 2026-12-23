@@ -13,8 +13,10 @@ def _acquire_singleton_lock() -> bool:
         try:
             old_pid = int(LOCK_PATH.read_text(encoding="utf-8").strip())
             if old_pid != os.getpid():
-                os.kill(old_pid, 0)
-                return False
+                import subprocess as _sp
+                _out = _sp.check_output(["tasklist", "/FI", f"PID eq {old_pid}"], text=True, errors="ignore")
+                if f" {old_pid} " in _out and "python" in _out.lower():
+                    return False
         except Exception:
             pass
     LOCK_PATH.write_text(str(os.getpid()), encoding="utf-8")
@@ -189,12 +191,15 @@ def run_worker_once() -> bool:
         stop_ev.set()
         cx.close()
     return True
-    try:
-        while True:
-            if not run_worker_once():
-                time.sleep(2.0)
-    finally:
+
+if __name__ == "__main__":
+    if _acquire_singleton_lock():
         try:
-            LOCK_PATH.unlink(missing_ok=True)
-        except Exception:
-            pass
+            while True:
+                if not run_worker_once():
+                    time.sleep(2.0)
+        finally:
+            try:
+                LOCK_PATH.unlink(missing_ok=True)
+            except Exception:
+                pass
