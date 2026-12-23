@@ -816,34 +816,35 @@ def render_biochem_module() -> None:
             status_filter = "Все выявленные (CONFIRMED + SUSPECTED + HIGH_RISK)"
 
     # --- ШАГ 1: ОБОСНОВАННОЕ ЗАДАНИЕ В ЛАБОРАТОРИЮ ПОД ВЫБРАННУЮ ГРУППУ И ПРОБЛЕМЫ ---
-    with st.container(border=True):
-        if stage_obj:
-            st.markdown(f"<div class='block-banner-blue'>Обоснованное задание на биохимию крови — {stage_obj['title']} [{stage_obj['abbr']}]</div>", unsafe_allow_html=True)
-        else:
-            st.markdown("<div class='block-banner-blue'>Обоснованное задание на биохимию крови</div>", unsafe_allow_html=True)
+    if has_access("bio_block_task_order"):
+        with st.container(border=True):
+            if stage_obj:
+                st.markdown(f"<div class='block-banner-blue'>Обоснованное задание на биохимию крови — {stage_obj['title']} [{stage_obj['abbr']}]</div>", unsafe_allow_html=True)
+            else:
+                st.markdown("<div class='block-banner-blue'>Обоснованное задание на биохимию крови</div>", unsafe_allow_html=True)
 
-        if not stage_obj or not selected_problems:
-            st.info("Выберите **этап технологического цикла КРС** и одну или несколько **клинических / производственных проблем** в левой панели, чтобы сформировать перечень основных показателей, ранних предикторов и правило исключения кормового фактора.")
-            render_sample_size_calculator(stage_obj)
-        else:
-            all_extra_opts = [c for c in ANALYTE_FULL_NAMES.keys()]
-            manual_extra = st.multiselect("Дополнить задание показателями вручную (не ограничивает выбор врача):", all_extra_opts, format_func=lambda c: f"{ANALYTE_FULL_NAMES.get(c, c)} ({c})", key="bio_manual_extra")
-            task_data = build_structured_lab_task(stage_obj, selected_problems, prob_dict, manual_extra, ANALYTE_FULL_NAMES)
-            c_t1, c_t2 = st.columns([1.2, 1.0])
-            with c_t1:
-                rows_tbl = [{"Категория": "1. Основной", "Показатель": x["name"], "Код": x["code"], "Назначение": "Прямая диагностика выбранной проблемы"} for x in task_data["primary"]]
-                rows_tbl += [{"Категория": "2. Ранний предиктор", "Показатель": x["name"], "Код": x["code"], "Назначение": x["why"]} for x in task_data["early"]]
-                rows_tbl += [{"Категория": "3. Добавлено вручную", "Показатель": x["name"], "Код": x["code"], "Назначение": x["why"]} for x in task_data["manual"]]
-                _render_bio_table(pd.DataFrame(rows_tbl))
-            with c_t2:
-                st.markdown("**Обоснование перечня по выбранным проблемам:**")
-                for wb in task_data["why_blocks"]:
-                    st.markdown(wb)
-                if task_data["missing_hints_ref"]:
-                    with st.expander("📌 Что понадобится дополнительно при подтверждении конкретной гипотезы", expanded=False):
-                        for m_line in task_data["missing_hints_ref"][:8]:
-                            st.markdown(f"- {m_line}")
-            render_sample_size_calculator(stage_obj)
+            if not stage_obj or not selected_problems:
+                st.info("Выберите **этап технологического цикла КРС** и одну или несколько **клинических / производственных проблем** в левой панели, чтобы сформировать перечень основных показателей, ранних предикторов и правило исключения кормового фактора.")
+                render_sample_size_calculator(stage_obj)
+            else:
+                all_extra_opts = [c for c in ANALYTE_FULL_NAMES.keys()]
+                manual_extra = st.multiselect("Дополнить задание показателями вручную (не ограничивает выбор врача):", all_extra_opts, format_func=lambda c: f"{ANALYTE_FULL_NAMES.get(c, c)} ({c})", key="bio_manual_extra")
+                task_data = build_structured_lab_task(stage_obj, selected_problems, prob_dict, manual_extra, ANALYTE_FULL_NAMES)
+                c_t1, c_t2 = st.columns([1.2, 1.0])
+                with c_t1:
+                    rows_tbl = [{"Категория": "1. Основной", "Показатель": x["name"], "Код": x["code"], "Назначение": "Прямая диагностика выбранной проблемы"} for x in task_data["primary"]]
+                    rows_tbl += [{"Категория": "2. Ранний предиктор", "Показатель": x["name"], "Код": x["code"], "Назначение": x["why"]} for x in task_data["early"]]
+                    rows_tbl += [{"Категория": "3. Добавлено вручную", "Показатель": x["name"], "Код": x["code"], "Назначение": x["why"]} for x in task_data["manual"]]
+                    _render_bio_table(pd.DataFrame(rows_tbl))
+                with c_t2:
+                    st.markdown("**Обоснование перечня по выбранным проблемам:**")
+                    for wb in task_data["why_blocks"]:
+                        st.markdown(wb)
+                    if task_data["missing_hints_ref"]:
+                        with st.expander("📌 Что понадобится дополнительно при подтверждении конкретной гипотезы", expanded=False):
+                            for m_line in task_data["missing_hints_ref"][:8]:
+                                st.markdown(f"- {m_line}")
+                render_sample_size_calculator(stage_obj)
 
     # --- ШАГ 2: ЗАГРУЗКА МНОГОГРУППОВОГО ПРОТОКОЛА И ЗАПУСК ЯДРА BIO-EXPERT_CORE ---
     st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
@@ -854,7 +855,8 @@ def render_biochem_module() -> None:
         from kb_engine.biochem_protocol_loader import audit_protocol_with_confidence, parse_pdf_or_image_protocol, render_protocol_verification_ui, render_anonymized_manual_or_api_form, _log_c3_audit
         u_login = str((st.session_state.get("current_user") or {}).get("login", "vet_specialist"))
         if in_mode.startswith("Загрузить"):
-            up_bio = st.file_uploader("Загрузите лабораторный протокол (Excel, CSV, PDF или фото/скан)", type=["xlsx", "xls", "csv", "pdf", "png", "jpg", "jpeg"], key="bio_multi_up")
+            _up_types = ["xlsx", "xls", "csv", "pdf", "png", "jpg", "jpeg"] if has_access("bio_func_photo_ocr") else ["xlsx", "xls", "csv"]
+            up_bio = st.file_uploader("Загрузите лабораторный протокол", type=_up_types, key="bio_up_proto")
             if up_bio is not None:
                 fkey = f"{up_bio.name}_{up_bio.size}"
                 if st.session_state.get("bio_parsed_fkey") != fkey:
@@ -913,7 +915,7 @@ def render_biochem_module() -> None:
         proto_raw = st.session_state.get("biochem_last_proto", {})
         expert_rep = build_expert_biochem_report(proto_raw.get("animals", []))
 
-        if expert_rep["group_tables"]:
+        if expert_rep["group_tables"] and has_access("bio_block_syndrome_diag"):
             st.markdown("#### 📊 Сводные таблицы выявленных отклонений по технологическим группам")
             g_cols = st.columns(min(2, len(expert_rep["group_tables"])))
             for idx_g, (g_title, g_df) in enumerate(expert_rep["group_tables"].items()):
@@ -924,7 +926,7 @@ def render_biochem_module() -> None:
                     else:
                         st.info("Отклонений от референсных норм не выявлено.")
 
-        if any(expert_rep["individual_narratives"].values()):
+        if any(expert_rep["individual_narratives"].values()) and has_access("bio_block_diff_diag"):
             st.markdown("#### 🐄 Индивидуальное клинико-патогенетическое заключение по животным")
             for g_title, lines in expert_rep["individual_narratives"].items():
                 if lines:
@@ -982,43 +984,47 @@ def render_biochem_module() -> None:
                 unsafe_allow_html=True,
             )
 
-        with st.expander("📋 Индивидуальный разбор по каждому животному с номерами (Full Report)", expanded=True):
-            an_rows = []
-            for a_item in filt_animals:
-                conf_ru = [PATTERN_TITLES_RU.get(c, {}).get("title", c) for c in a_item.get("confirmed", [])]
-                susp_ru = [PATTERN_TITLES_RU.get(c, {}).get("title", c) for c in a_item.get("suspected", [])]
-                hr_ru = [PATTERN_TITLES_RU.get(c, {}).get("title", c) for c in a_item.get("high_risk", [])]
-                an_rows.append({
-                    "Животное (№)": a_item.get("animal_id"),
-                    "Технологическая группа": a_item.get("group_code"),
-                    "Подтверждённые синдромы (CONFIRMED)": "; ".join(conf_ru) or "Норма",
-                    "Вероятные синдромы (SUSPECTED)": "; ".join(susp_ru) or "—",
-                    "Каскадные риски (HIGH_RISK)": "; ".join(hr_ru) or "—",
-                    "Преаналитика": a_item.get("animal_data_confidence", "VALID"),
-                })
-            _render_bio_table(pd.DataFrame(an_rows))
+        if has_access("bio_block_diff_diag"):
+            with st.expander("📋 Индивидуальный разбор по каждому животному с номерами (Full Report)", expanded=True):
+                an_rows = []
+                for a_item in filt_animals:
+                    conf_ru = [PATTERN_TITLES_RU.get(c, {}).get("title", c) for c in a_item.get("confirmed", [])]
+                    susp_ru = [PATTERN_TITLES_RU.get(c, {}).get("title", c) for c in a_item.get("suspected", [])]
+                    hr_ru = [PATTERN_TITLES_RU.get(c, {}).get("title", c) for c in a_item.get("high_risk", [])]
+                    an_rows.append({
+                        "Животное (№)": a_item.get("animal_id"),
+                        "Технологическая группа": a_item.get("group_code"),
+                        "Подтверждённые синдромы (CONFIRMED)": "; ".join(conf_ru) or "Норма",
+                        "Вероятные синдромы (SUSPECTED)": "; ".join(susp_ru) or "—",
+                        "Каскадные риски (HIGH_RISK)": "; ".join(hr_ru) or "—",
+                        "Преаналитика": a_item.get("animal_data_confidence", "VALID"),
+                    })
+                _render_bio_table(pd.DataFrame(an_rows))
 
         det_titles = [PATTERN_TITLES_RU.get(k[0], {}).get("title", k[0]) for k in filtered_pats]
-        from kb_engine.doubt_matrix_engine import render_doubt_matrix_panel
-        render_doubt_matrix_panel(protocol_obj, tech_grp_label, det_titles, str((st.session_state.get("current_user") or {}).get("login", "vet_specialist")))
-        render_exclusion_rules_panel(protocol_obj, tech_grp_label, stage_obj["abbr"] if stage_obj else "")
+        if has_access("bio_block_doubt_matrix"):
+            from kb_engine.doubt_matrix_engine import render_doubt_matrix_panel
+            render_doubt_matrix_panel(protocol_obj, tech_grp_label, det_titles, str((st.session_state.get("current_user") or {}).get("login", "vet_specialist")))
+            render_exclusion_rules_panel(protocol_obj, tech_grp_label, stage_obj["abbr"] if stage_obj else "")
         st.caption("🔗 *Связанные модули платформы (по выявленным сигналам): Рационы и аудит КРС / ИФА и ПЦР-диагностика.*")
-        sim_cases = find_similar_kb_cases(det_titles, top_k=3)
-        if sim_cases:
-            with st.expander(f"📚 Аналогичные клинические случаи из базы прецедентов РБ ({len(sim_cases)} совпадений)", expanded=False):
-                for sc in sim_cases:
-                    st.markdown(f"• **Хозяйство:** {sc.get('farm', 'МТФ РБ')} ({sc.get('date', '—')}) — {', '.join(sc.get('expert_patterns', []) or [str(sc.get('expert_conclusion', ''))[:140]])}")
+        if has_access("bio_block_expert_cases"):
+            sim_cases = find_similar_kb_cases(det_titles, top_k=3)
+            if sim_cases:
+                with st.expander(f"📚 Аналогичные клинические случаи из базы прецедентов РБ ({len(sim_cases)} совпадений)", expanded=False):
+                    for sc in sim_cases:
+                        st.markdown(f"• **Хозяйство:** {sc.get('farm', 'МТФ РБ')} ({sc.get('date', '—')}) — {', '.join(sc.get('expert_patterns', []) or [str(sc.get('expert_conclusion', ''))[:140]])}")
 
-        from pilot_kb_lab import render_rag_knowledge_box
-        render_rag_knowledge_box(det_titles or [tech_grp_label], "🔬 Научное обоснование из базы знаний knowledge_core/")
+            from pilot_kb_lab import render_rag_knowledge_box
+            render_rag_knowledge_box(det_titles or [tech_grp_label], "🔬 Научное обоснование из базы знаний knowledge_core/")
 
-        with st.expander("🧬 Справочник метаболомных эталонов крови КРС (BMDB — Foroutan et al., 2020)", expanded=False):
-            _render_bio_table(pd.DataFrame([
-                {"Метаболит BMDB": "Глюкоза (BMDB0000122)", "Референс сыворотки КРС": "3,29–4,07 ммоль/л", "Клинико-метаболическое значение": "Энергетический субстрат ЦНС и лактогенеза; падение < 2,8 мМ — маркер энергодефицита"},
-                {"Метаболит BMDB": "3-Гидроксибутират / BHB (BMDB0000357)", "Референс сыворотки КРС": "0,25–1,20 (до 2,11) ммоль/л", "Клинико-метаболическое значение": "Главный кетон; > 1,2 мМ — субклинический кетоз, > 3,0 мМ — клинический кетоз"},
-                {"Метаболит BMDB": "L-Лизин / L-Метионин (ICP/LC-MS)", "Референс сыворотки КРС": "Lys 58–92 | Met 22–52 мкмоль/л", "Клинико-метаболическое значение": "Лимитирующие аминокислоты синтеза молочного белка и ЛПОНП печени"},
-                {"Метаболит BMDB": "Холин / Бетаин (BMDB0000097 / 0000043)", "Референс сыворотки КРС": "Холин 4–5 | Бетаин 14–26 мкмоль/л", "Клинико-метаболическое значение": "Липотропные факторы экспорта триглицеридов из гепатоцитов (профилактика жирной печени)"},
-            ]))
+        if has_access("bio_block_bmdb_ref"):
+            with st.expander("🧬 Справочник метаболомных эталонов крови КРС (BMDB — Foroutan et al., 2020)", expanded=False):
+                _render_bio_table(pd.DataFrame([
+                    {"Метаболит BMDB": "Глюкоза (BMDB0000122)", "Референс сыворотки КРС": "3,29–4,07 ммоль/л", "Клинико-метаболическое значение": "Энергетический субстрат ЦНС и лактогенеза; падение < 2,8 мМ — маркер энергодефицита"},
+                    {"Метаболит BMDB": "3-Гидроксибутират / BHB (BMDB0000357)", "Референс сыворотки КРС": "0,25–1,20 (до 2,11) ммоль/л", "Клинико-метаболическое значение": "Главный кетон; > 1,2 мМ — субклинический кетоз, > 3,0 мМ — клинический кетоз"},
+                    {"Метаболит BMDB": "L-Лизин / L-Метионин (ICP/LC-MS)", "Референс сыворотки КРС": "Lys 58–92 | Met 22–52 мкмоль/л", "Клинико-метаболическое значение": "Лимитирующие аминокислоты синтеза молочного белка и ЛПОНП печени"},
+                    {"Метаболит BMDB": "Холин / Бетаин (BMDB0000097 / 0000043)", "Референс сыворотки КРС": "Холин 4–5 | Бетаин 14–26 мкмоль/л", "Клинико-метаболическое значение": "Липотропные факторы экспорта триглицеридов из гепатоцитов (профилактика жирной печени)"},
+                ]))
 
         if has_access("bio_func_ration_bridge") and filtered_pats:
             st.session_state["biochem_to_ration_bridge"] = {

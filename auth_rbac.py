@@ -119,6 +119,12 @@ FEATURE_CATALOG: Dict[str, Dict[str, str]] = {
     "bio_block_syndrome_diag": {"cat": "7. Модуль Биохимия крови", "label": "Блок: Синдромная диагностика метаболических нарушений (С. В. Петровский)"},
     "bio_block_diff_diag": {"cat": "7. Модуль Биохимия крови", "label": "Блок: Дифференциальная диагностика патологий по профилю крови"},
     "bio_func_ration_bridge": {"cat": "7. Модуль Биохимия крови", "label": "Функция: Передача синдромов в модуль коррекции рационов"},
+    "bio_block_task_order": {"cat": "7. Модуль Биохимия крови", "label": "Блок: Обоснованное задание на биохимию крови и расчёт выборки (Контур 2)"},
+    "bio_block_doubt_matrix": {"cat": "7. Модуль Биохимия крови", "label": "Блок: Матрица сомнения, правила исключения и дифференциальные альтернативы"},
+    "bio_block_expert_cases": {"cat": "7. Модуль Биохимия крови", "label": "Блок: Аналогичные клинические случаи из базы прецедентов РБ и научная база"},
+    "bio_block_bmdb_ref": {"cat": "7. Модуль Биохимия крови", "label": "Блок: Справочник метаболомных эталонов крови КРС (BMDB)"},
+    "bio_func_export": {"cat": "7. Модуль Биохимия крови", "label": "Функция: Экспорт заключения в Word (.docx), PDF (.pdf), печать и ЛК"},
+    "bio_block_kb_upload": {"cat": "7. Модуль Биохимия крови", "label": "Блок: Загрузка пар Протокол + Интерпретация эксперта (Контур 1)"},
 
     # 8. Модуль «Составление и аудит рационов КРС»
     "rb_opt_dual_standard": {"cat": "8. Модуль Рационы КРС", "label": "Опция: Переключение стандартов (NASEM 2021 ↔ В. Г. Рядчиков 2014)"},
@@ -185,7 +191,7 @@ ROLE_PRESETS: Dict[str, Dict[str, Any]] = {
             "zcm_tab_economy", "zcm_tab_growth_phys", "zcm_tab_summary_conclusion", "zcm_block_dmi_weaning", "zcm_block_feedroom_memo", "zcm_func_print_report",
             "zcm_block_quick_scenarios", "zcm_func_biosecurity", "zcm_func_age_range", "zcm_func_biochem_bridge", "zcm_func_fb_bridge", "zcm_block_ai_validator", "zcm_block_colostrum", "zcm_block_weaning_schedule", "zcm_block_farm_history",
             "fb_block_herd_structure", "fb_block_forage_balance", "fb_tab_economy_12m",
-            "bio_func_photo_ocr", "bio_block_syndrome_diag", "bio_func_ration_bridge",
+            "bio_block_task_order", "bio_func_photo_ocr", "bio_block_syndrome_diag", "bio_block_diff_diag", "bio_block_doubt_matrix", "bio_func_ration_bridge", "bio_func_export",
             "rb_opt_dual_standard", "rb_func_upload_photo", "rb_lvl_protein_aa",
             "rb_mode_biochem_fix", "rb_func_custom_feed",
         ],
