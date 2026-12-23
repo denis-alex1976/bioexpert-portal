@@ -214,7 +214,8 @@
         "immunoglobulin",
         "serum_immunoglobulin_g",
         "beta_globulin",
-        "gamma_globulin"
+        "gamma_globulin",
+        "ag_ratio"
       ]
     }
   },
@@ -703,6 +704,19 @@
       "unit": "мкг/мл",
       "matrix": "serum",
       "reference_source": "expert_pending_queue"
+    },
+    "ag_ratio": {
+      "biochem_code": "AG_RATIO",
+      "unit": "ratio",
+      "matrix": "serum",
+      "aliases": [
+        "ag_ratio",
+        "a/g",
+        "a_g_ratio",
+        "отношение альбумин/глобулин",
+        "альбумин/глобулин"
+      ],
+      "reference_source": "VCP-54-447 (MF-261223-062)"
     }
   },
   "exclusion_rules": [
