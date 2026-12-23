@@ -1460,8 +1460,11 @@ def render_superadmin_cabinet() -> None:
                         else:
                             _t_tag = "🟢 Льготное окно DeepSeek (19:30-03:30 Минск)" if _plan.get("is_offpeak") else f"☀️ Дневной тариф (в льготное окно 19:30-03:30 Минск: ~{_plan.get('est_off_usd', _plan['est_off_byn']/3.25):.2f} USD / {_plan['est_off_byn']:.2f} BYN)"
                             st.info(f"📦 **Автономный конвейер крупного PDF `{file_items[0][0]}` ({_plan['total_pages']} стр. -> {_tot_v} томов, OCR: {_plan.get('ocr_pct',0)}%):** готово: **{len(_done_set)}/{_tot_v}** | По этому файлу в БД: **{_plan['saved_cards']} карт.** | Время: **~{_plan.get('est_total_min',0)} мин** | Полная смета: **~{_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.3f} USD ({_plan['est_total_byn']:.2f} BYN)** — {_t_tag}")
-                        _s_p1 = load_document_pages(file_items[0][0], file_items[0][1])
-                        _s_sc1 = prescan_document_value_and_cost(_s_p1, file_items[0][1], file_items[0][0], 0)
+                        _x1_key = f"xray1_{_plan.get('file_hash', file_items[0][0])}"
+                        if _x1_key not in st.session_state:
+                            _s_p1 = load_document_pages(file_items[0][0], file_items[0][1][:4_000_000] if len(file_items[0][1]) > 8_000_000 else file_items[0][1])
+                            st.session_state[_x1_key] = prescan_document_value_and_cost(_s_p1, file_items[0][1], file_items[0][0], 0)
+                        _s_sc1 = st.session_state[_x1_key]
                         _ocr_n1 = f" (в т.ч. OCR: {len(_s_sc1['ocr_pages'])} стр.)" if _s_sc1.get("ocr_pages") else ""
                         st.info(
                             f"🔍 **Предварительный рентген файла `{file_items[0][0]}` (0 токенов):**\n\n"
