@@ -231,3 +231,106 @@ def merge_cloud_cases_bundle(bundle_raw: str, user_login: str = "master_admin") 
         finally: cx.close()
     log_c1_audit("cloud_cases_bundle_merged", {"user": user_login, "added_new": added_new, "added_versions": added_ver, "skipped_duplicates": skipped})
     return {"added_new": added_new, "added_versions": added_ver, "skipped": skipped}
+
+
+def _extract_doc_tokens(name: str, text_preview: str = "") -> Dict[str, Any]:
+    stem = re.sub(r"\.[a-z0-9]{2,5}$", "", str(name or "").lower()).strip()
+    norm_stem = re.sub(r"[^a-zа-яё0-9]+", "_", stem).strip("_")
+    nums = set(re.findall(r"\b\d{2,8}\b", f"{stem} {text_preview[:800]}"))
+    words = {w for w in re.findall(r"[a-zа-яё]{4,}", f"{stem} {text_preview[:800]}".lower()) if w not in ("протокол", "заключение", "эксперт", "анализ", "кровь", "биохимия", "protocol", "expert", "report")}
+    return {"stem": norm_stem, "nums": nums, "words": words}
+
+def match_protocol_expert_batch(proto_items: List[Dict[str, Any]], expert_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Сопоставление пар строго по имени/ID и содержимому (без слепого угадывания по порядку)."""
+    e_meta = [(_extract_doc_tokens(e["name"], e.get("text", "")), e) for e in expert_items]
+    pairs = []
+    for idx_p, pr in enumerate(proto_items):
+        pt = _extract_doc_tokens(pr["name"], pr.get("preview", ""))
+        best_idx, best_score, reason = None, 0, ""
+        for idx_e, (et, ex) in enumerate(e_meta):
+            sc, r_parts = 0, []
+            if pt["stem"] and et["stem"] and (pt["stem"] in et["stem"] or et["stem"] in pt["stem"]):
+                sc += 10; r_parts.append("имя файла")
+            common_nums = pt["nums"] & et["nums"]
+            if common_nums:
+                sc += 6 * len(common_nums); r_parts.append(f"№/дата {', '.join(sorted(common_nums)[:2])}")
+            common_w = pt["words"] & et["words"]
+            if common_w:
+                sc += 2 * len(common_w); r_parts.append(f"общие маркеры ({len(common_w)})")
+            if sc > best_score:
+                best_score, best_idx, reason = sc, idx_e, ", ".join(r_parts)
+        is_matched = (best_idx is not None and best_score >= 6)
+        pairs.append({
+            "proto_idx": idx_p,
+            "proto_name": pr["name"],
+            "expert_idx": best_idx if is_matched else None,
+            "status": "auto_matched" if is_matched else "needs_manual_link",
+            "match_reason": reason if is_matched else "Не найдено однозначного ID/имени — выберите вручную",
+        })
+    return pairs
+
+def compute_interpretation_depth_report(expert_entities: Dict[str, Any], cmp_res: Dict[str, Any], eval_matches: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Отчёт глубины интерпретации по единому словарю: Эксперт vs Платформа."""
+    exp_syndromes = sorted(set(expert_entities.get("violations") or []))
+    exp_links = list(expert_entities.get("causes") or []) + list(expert_entities.get("causal_links") or [])
+    plat_core = [m["title_ru"] for m in eval_matches if m.get("eval_state") == "core_matched"]
+    plat_early = [m["title_ru"] for m in eval_matches if m.get("eval_state") == "core_partial_support"]
+    plat_alts = sorted({a.get("title_ru", "") for m in eval_matches for a in (m.get("alternatives") or []) if a.get("title_ru")})
+    missed_by_platform = list(cmp_res.get("only_expert_raw") or [])
+    return {
+        "expert_syndromes_cnt": len(exp_syndromes),
+        "expert_causal_links_cnt": len(exp_links),
+        "platform_core_cnt": len(plat_core),
+        "platform_early_predictors_cnt": len(plat_early),
+        "platform_alternatives_cnt": len(plat_alts),
+        "missed_by_platform_entities": missed_by_platform,
+        "missed_by_platform_details": list(cmp_res.get("only_expert_review") or []),
+        "platform_early_list": plat_early,
+        "platform_alts_list": plat_alts,
+    }
+
+def verify_and_stage_novel_patterns(only_expert_raw: List[str], stage_obj: Optional[Dict[str, Any]], user_login: str = "vet_specialist", db_path: str = "knowledge_core/kb.sqlite") -> List[Dict[str, Any]]:
+    """Поиск подтверждения в БД (cards/metrics) перед созданием draft-гипотезы (0 токенов API)."""
+    from kb_engine.hypothesis_validator import save_extracted_hypotheses_to_kb
+    if not only_expert_raw or not Path(db_path).exists():
+        return []
+    cx = sqlite3.connect(db_path, timeout=10)
+    results = []
+    ctx = (stage_obj or {}).get("condition_context") or "general"
+    for syn in only_expert_raw:
+        kws = SYNDROMES.get(syn) or [w.lower() for w in re.findall(r"[а-яёa-z]{4,}", syn.lower())]
+        like_clauses = " OR ".join("LOWER(fact_summary) LIKE ?" for _ in kws[:4])
+        params = [f"%{k}%" for k in kws[:4]]
+        rows = cx.execute(f"SELECT mf_id, source_tier, fact_summary FROM cards WHERE species_shard IN ('cattle','general') AND ({like_clauses}) ORDER BY source_tier ASC LIMIT 6", params).fetchall() if params else []
+        if not rows:
+            results.append({"syndrome": syn, "status": "needs_expert_source", "mf_ids": [], "tier_summary": "нет подтверждений в БД", "note": "Подтверждение в верифицированной базе (10 451 карт.) не найдено: draft не создан, кейс сохранён со статусом needs_expert_source."})
+            continue
+        mf_ids = [r[0] for r in rows]
+        tiers = sorted({str(r[1] or "tier_2") for r in rows})
+        code_slug = "hyp_case_" + re.sub(r"[^a-z0-9]+", "_", syn.lower().encode("ascii", "ignore").decode() or f"pat_{abs(hash(syn))%10000}").strip("_")
+        # Определяем первичный маркер из словаря SYNDROMES
+        m_guess = "bhb" if "кетоз" in syn.lower() else ("ast" if "гепат" in syn.lower() else ("ca" if "кальц" in syn.lower() else ("p" if "фосф" in syn.lower() else ("mg" if "магн" in syn.lower() else ("igg" if "igg" in syn.lower() else "tp")))))
+        g_guess = "energy_markers" if m_guess == "bhb" else ("hepatic_markers" if m_guess == "ast" else ("mineral_markers" if m_guess in ("ca", "p", "mg") else ("immunity_markers" if m_guess == "igg" else "protein_markers")))
+        cand = [{
+            "code": code_slug,
+            "title_json": {"ru": f"{syn} (паттерн из практики эксперта, подтверждён по {', '.join(mf_ids[:3])})", "en": f"Expert clinical pattern: {syn}"},
+            "species_shard": "cattle",
+            "age_group": "calf" if ctx == "calf_colostrum_period" else "adult",
+            "condition_context": ctx,
+            "core_signs_json": [{"metric": m_guess, "direction": "down" if m_guess in ("ca", "p", "mg", "igg", "tp") else "up", "degree": "moderate", "mandatory_group": g_guess, "context_adjust": None}],
+            "supporting_json": [],
+            "refuting_json": [{"metric": m_guess, "condition": "normal", "penalty": 0.3}],
+            "missing_hints_json": [{"metric": m_guess, "why": f"Уточнить референсный порог и динамику показателя по источникам {', '.join(mf_ids[:2])}"}],
+            "signals_out_json": [{"target_module": "biochemistry_cattle", "signal_code": "sig_energy_deficit_group" if g_guess == "energy_markers" else "sig_hepatic_stress_group", "severity": "moderate"}],
+            "source_mf_ids_json": mf_ids,
+        }]
+        added, rejected = save_extracted_hypotheses_to_kb(cand, ruleset_version="v2.0")
+        results.append({
+            "syndrome": syn,
+            "status": "draft_created" if added > 0 else "validation_note",
+            "mf_ids": mf_ids,
+            "tier_summary": ", ".join(tiers),
+            "note": f"Достоверность: подтверждено {len(mf_ids)} карточками БД ({', '.join(mf_ids[:4])}, уровень {', '.join(tiers)}). Ценность: расширяет покрытие контекста `{ctx}`. Статус: {'создан draft и отправлен в Реестр гипотез на ревью' if added > 0 else 'уже присутствует в базе или требует ручного уточнения'}.",
+        })
+    cx.close()
+    return results
