@@ -298,7 +298,7 @@ def verify_and_stage_novel_patterns(only_expert_raw: List[str], stage_obj: Optio
     results = []
     ctx = (stage_obj or {}).get("condition_context") or "general"
     for syn in only_expert_raw:
-        kws = SYNDROMES.get(syn) or [w.lower() for w in re.findall(r"[а-яёa-z]{4,}", syn.lower())]
+        kws = SYNDROMES.get(syn) or [w.lower() for w in re.findall(r"[a-z\u0430-\u044f\u0451]{4,}", syn.lower()) if w.lower() not in ("синдром", "нарушение", "нарушения", "патология", "дефицит", "избыток", "болезнь", "риск", "syndrome", "disorder")]
         like_clauses = " OR ".join("LOWER(fact_summary) LIKE ?" for _ in kws[:4])
         params = [f"%{k}%" for k in kws[:4]]
         rows = cx.execute(f"SELECT mf_id, source_tier, fact_summary FROM cards WHERE species_shard IN ('cattle','general') AND ({like_clauses}) ORDER BY source_tier ASC LIMIT 6", params).fetchall() if params else []
