@@ -51,12 +51,20 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
     if flagged:
         st.error(f"🚨 Отрицательные значения / флаг `<` ({len(flagged)} яч.):")
         st.dataframe(pd.DataFrame(flagged).style.map(lambda _: "background-color: #FFD6D6; color: #900000; font-weight: bold"), use_container_width=True, hide_index=True)
-        tpl_txt = st.selectbox("Замена в бланке для < 0:", ["Не заменять", "ниже предела обнаружения", "< 0.1", "следы", "—", "Свой текст..."], key="lab_lt_sel")
-        rep_val = st.text_input("Свой текст:", key="lab_lt_cust") if tpl_txt == "Свой текст..." else tpl_txt
-        if tpl_txt != "Не заменять" and rep_val:
-            for f in flagged:
+        neg_only = [f for f in flagged if float(f.get("value", 0)) < 0]
+        lt_pos = [f for f in flagged if float(f.get("value", 0)) >= 0]
+        fc1, fc2 = st.columns(2)
+        tpl_neg = fc1.selectbox(f"Замена для < 0 ({len(neg_only)} яч.):", ["Не заменять", "ниже предела обнаружения", "< 0.1", "следы", "—", "Свой текст..."], index=1 if neg_only else 0, key="lab_neg_sel")
+        tpl_pos = fc2.selectbox(f"Замена для флага < при числе > 0 ({len(lt_pos)} яч.):", ["Не заменять", "ниже предела обнаружения", "< 0.1", "—"], key="lab_pos_sel")
+        rep_neg = st.text_input("Свой текст для < 0:", key="lab_lt_cust") if tpl_neg == "Свой текст..." else tpl_neg
+        if tpl_neg != "Не заменять" and rep_neg:
+            for f in neg_only:
                 for a in animals:
-                    if a["sample_no"] == f["sample_no"]: a["text_overrides"][f["canon"]] = rep_val
+                    if a["sample_no"] == f["sample_no"]: a["text_overrides"][f["canon"]] = rep_neg
+        if tpl_pos != "Не заменять":
+            for f in lt_pos:
+                for a in animals:
+                    if a["sample_no"] == f["sample_no"]: a["text_overrides"][f["canon"]] = tpl_pos
     edit_codes = ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "CHOL", "HDL", "TRIG", "UREA", "CREA", "CA", "CA_ION", "P", "MG", "FE", "GLU", "TP", "ALB", "NEFA", "BHB"]
     ed_df = st.data_editor(pd.DataFrame([{"Проба": a["sample_no"], "Инв. №": a["animal_id"], "Бар-код": a["barcode"], "Группа": a["group"], **{ec: a["values"].get(ec) for ec in edit_codes}} for a in animals]), use_container_width=True, hide_index=True, key="lab_grid_ed")
     for idx_r, r_ser in ed_df.iterrows():
