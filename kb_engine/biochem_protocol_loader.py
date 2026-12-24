@@ -37,6 +37,12 @@ def _load_custom_aliases() -> Dict[str, str]:
         return {}
 
 ALIAS_TO_CODE.update(_load_custom_aliases())
+from kb_engine.custom_analytes_manager import load_custom_analytes as _load_ca
+for _ca_code, _ca_item in _load_ca(only_active=True).items():
+    PLAUSIBLE_BOUNDS[_ca_code] = (float(_ca_item.get("plausible_min", 0.0)), float(_ca_item.get("plausible_max", 10000.0)))
+    for _al in (_ca_item.get("aliases") or []):
+        ALIAS_TO_CODE[str(_al).lower()] = _ca_code
+
 
 def record_biochem_alias_draft(raw_code: str, unit_hint: str = "", sample_file: str = "", db_path: str = "knowledge_core/kb.sqlite") -> None:
     rc = str(raw_code or "").strip()

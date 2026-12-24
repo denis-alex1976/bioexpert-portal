@@ -147,6 +147,36 @@ def render_needs_expert_source_panel() -> None:
             v_p.write_text(json.dumps(ver_map, ensure_ascii=False, indent=2), encoding="utf-8")
             st.rerun()
 
+
+def render_custom_analytes_admin_panel() -> None:
+    from kb_engine.custom_analytes_manager import load_custom_analytes, save_custom_analyte_entry, get_disabled_analytes, set_analyte_enabled
+    all_ca = load_custom_analytes(only_active=False)
+    dis_set = get_disabled_analytes()
+    pend = {k: v for k, v in all_ca.items() if v.get("status") == "pending_review"}
+    if pend:
+        st.markdown(f"**🧪 Новые показатели биохимии на ревью ({len(pend)} шт.):**")
+        for code, item in pend.items():
+            with st.expander(f"🔍 {code} — {item.get('full_name_ru', code)} ({item.get('unit', '')})", expanded=True):
+                c1, c2, c3, c4 = st.columns([2.2, 1.0, 1.0, 1.0])
+                fn_ed = c1.text_input("Название", value=item.get("full_name_ru", ""), key=f"ca_fn_{code}")
+                un_ed = c2.text_input("Ед. изм.", value=item.get("unit", ""), key=f"ca_un_{code}")
+                rmin_ed = c3.text_input("Норма min", value="" if item.get("ref_min") is None else str(item["ref_min"]), key=f"ca_rmin_{code}")
+                rmax_ed = c4.text_input("Норма max", value="" if item.get("ref_max") is None else str(item["ref_max"]), key=f"ca_rmax_{code}")
+                low_ed = st.text_input("Интерпретация снижения (↓):", value=item.get("low_meaning_ru", ""), key=f"ca_low_{code}")
+                high_ed = st.text_input("Интерпретация повышения (↑):", value=item.get("high_meaning_ru", ""), key=f"ca_high_{code}")
+                b1, b2 = st.columns(2)
+                if b1.button("✅ Утвердить и активировать", key=f"ca_app_{code}"):
+                    upd = dict(item); upd.update({"full_name_ru": fn_ed, "unit": un_ed, "ref_min": float(rmin_ed) if rmin_ed.strip() else None, "ref_max": float(rmax_ed) if rmax_ed.strip() else None, "low_meaning_ru": low_ed, "high_meaning_ru": high_ed, "status": "active"})
+                    save_custom_analyte_entry(upd); st.rerun()
+                if b2.button("🚫 Отклонить", key=f"ca_rej_{code}"):
+                    upd = dict(item); upd["status"] = "rejected"; save_custom_analyte_entry(upd); st.rerun()
+    with st.expander("⚙️ Включение / отключение показателей в модуле биохимии", expanded=False):
+        base_codes = sorted({"AST","ALT","GGT","AST_ALT_RATIO","BIL_T","BIL_D","AMYL","LIPA","CHOL","TRIG","ATHERO_INDEX","CREA","UREA","NA","K","CA","CA_ION","MG","CL","P","CA_P_RATIO","FE","GLU","TP","AG_RATIO","ALB","GLOB","CU","ZN","ALK_RES","HDL","LDL","LDH","ALP","NEFA","CRP","CK","CKMB","URIC_ACID","PAM","CORTISOL","PROGESTERONE","PTH","T4","ESTRADIOL","VIT_D","VIT_B12","BHB","IGG"} | set(all_ca.keys()))
+        picked_dis = st.multiselect("Отключённые показатели (исключаются из расчёта и интерпретации):", base_codes, default=sorted(dis_set), key="ca_dis_ms")
+        if st.button("💾 Сохранить список отключённых показателей", key="ca_dis_save"):
+            for c_b in base_codes: set_analyte_enabled(c_b, c_b not in picked_dis)
+            st.success("Список активных показателей обновлён!")
+
 def render_hypothesis_review_workbench() -> None:
     if not DB_PATH.exists(): return
     cx = sqlite3.connect(DB_PATH, timeout=15)
@@ -160,6 +190,7 @@ def render_hypothesis_review_workbench() -> None:
             render_stage_alias_drafts_panel(cx)
             render_biochem_alias_drafts_panel(cx)
             render_needs_expert_source_panel()
+            render_custom_analytes_admin_panel()
             dicts = load_clinical_dictionaries()
             f1, f2, f3, f4 = st.columns([1.1, 1.1, 1.1, 1.3])
             st_flt = f1.selectbox("Статус:", ["draft", "active", "archived"], index=0, key="hyp_rev_status")
