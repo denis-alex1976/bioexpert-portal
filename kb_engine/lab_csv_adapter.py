@@ -44,7 +44,7 @@ def parse_analyzer_csv(file_bytes: bytes, default_group: str = "") -> Dict[str, 
     val_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?????", "result", "????"))), -1)
     flg_col = next((i for i, h in enumerate(hdr) if "????" in h or "flag" in h), -1)
     if an_col < 0 or val_col < 0:
-        return {"animals": [], "flagged_cells": [], "unknown_codes": [], "debug_hdr": hdr[:12]}
+        return {"animals": [], "flagged_cells": [], "unknown_codes": [], "debug_hdr": hdr[:15], "raw_line0": lines[0][:120], "raw_line1": lines[1][:120] if len(lines)>1 else ""}
     if an_col >= 0 and val_col >= 0:
         for r in rows[1:]:
             if len(r) <= max(an_col, val_col): continue
