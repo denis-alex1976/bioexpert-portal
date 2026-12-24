@@ -672,6 +672,8 @@ def render_biochem_module() -> None:
     if _active_contour.startswith("🔬"):
         import importlib, kb_engine.lab_csv_adapter as _lca_m, kb_engine.lab_gateway_ui as _lgu_m
         importlib.reload(_lca_m); importlib.reload(_lgu_m)
+        import importlib, kb_engine.lab_csv_adapter as _lca_m, kb_engine.lab_gateway_ui as _lgu_m
+        importlib.reload(_lca_m); importlib.reload(_lgu_m)
         from kb_engine.lab_gateway_ui import render_lab_gateway_ui
         from kb_engine.lifecycle_stages import load_cattle_stages
         from kb_engine.doubt_matrix_engine import load_verified_v64_refs
