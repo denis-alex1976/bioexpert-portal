@@ -51,8 +51,6 @@ def build_cloud_snapshot() -> Dict[str, Any]:
     dst = sqlite3.connect(str(tmp_db))
     src.backup(dst)
     src.close()
-    try: dst.execute("UPDATE product_instructions SET full_text_segmented_json='{}'")
-    except Exception: pass
     for tbl in ("card_embeddings", "instruction_embeddings", "audit_log", "jobs"):
         dst.execute(f"DROP TABLE IF EXISTS [{tbl}]")
     for vtbl in ("cards_fts", "instructions_fts"):
@@ -67,6 +65,7 @@ def build_cloud_snapshot() -> Dict[str, Any]:
         inst_cnt = dst.execute("SELECT COUNT(*) FROM product_instructions").fetchone()[0]
     except Exception:
         pass
+    dst.execute("UPDATE product_instructions SET full_text_segmented_json = '{}'")
     dst.commit()
     dst.execute("VACUUM")
     dst.close()
