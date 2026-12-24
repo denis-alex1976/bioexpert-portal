@@ -671,7 +671,8 @@ def render_biochem_module() -> None:
         return
     if _active_contour.startswith("🔬"):
         from kb_engine.lab_gateway_ui import render_lab_gateway_ui
-        _g_refs = {g_lbl: g_cfg.get("refs", {}) for g_lbl, g_cfg in TECH_GROUPS.items()}
+        from kb_engine.lifecycle_stages import load_cattle_stages
+        _g_refs = {s["title"]: {k: (v[0], v[1]) for k, v in _BASE_REFS.items()} for s in load_cattle_stages()}
         render_lab_gateway_ui(_g_refs, can_gen_tpl=has_access("bio_func_lab_template_gen"), on_send_to_interp=lambda p_obj: st.session_state.update({"lab_injected_protocol": p_obj, "bio_active_contour_sel": _contours[0]}))
         return
 

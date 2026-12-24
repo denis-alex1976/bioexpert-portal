@@ -154,20 +154,25 @@ def build_structured_lab_task(stage_obj: Dict[str, Any], selected_problems: List
     return {"primary": [{"code": c, "name": analyte_names.get(c, c)} for c in primary_codes], "early": early_items, "manual": manual_items, "why_blocks": why_blocks, "missing_hints_ref": miss_refs}
 
 def render_sample_size_calculator(stage_obj: Optional[Dict[str, Any]] = None) -> None:
-    with st.expander("📐 Регламент отбора проб крови и Калькулятор репрезентативности выборки", expanded=False):
+    with st.expander("📐 Как правильно отобрать кровь и сколько голов исследовать (достоверность 95%)", expanded=False):
+        st.markdown("**Зачем и как отбирать пробы:** по 1–2 животным нельзя судить о рационе всей группы. Отбирайте кровь утром до кормления у клинически типичных животных одной технологической группы (не смешивая сухостой, новотельных и раздой).")
         if stage_obj and stage_obj.get("sampling_regimen"):
-            st.info(f"🩸 **Регламент отбора проб ({stage_obj['title']} `[{stage_obj['abbr']}]`):** {stage_obj['sampling_regimen']}")
+            st.info(f"🩸 **Регламент для группы «{stage_obj['title']}»:** {stage_obj['sampling_regimen']}")
         c1, c2, c3 = st.columns(3)
-        n_grp = c1.number_input("Размер технологической группы (N, гол.):", min_value=5, max_value=5000, value=100, step=5, key="calc_N_grp")
-        n_smp = c2.number_input("Планируемое число проб (n, гол.):", min_value=1, max_value=500, value=12, step=1, key="calc_n_smp")
-        p0_in = c3.slider("Ожидаемая доля отклонений в группе (p₀, %):", min_value=5, max_value=60, value=20, step=5, key="calc_p0_pct")
+        n_grp = c1.number_input("Поголовье в группе (гол.):", min_value=5, max_value=5000, value=100, step=5, key="btb_ngrp")
+        p0_in = c2.slider("Ожидаемая доля нарушений (%):", min_value=5, max_value=60, value=20, step=5, key="btb_p0")
+        auto_rec = calc_sample_representativeness(int(n_grp), 10, float(p0_in), 95.0)["recommended_min_n"]
+        last_sig = (int(n_grp), int(p0_in))
+        if st.session_state.get("_btb_last_sig") != last_sig:
+            st.session_state["_btb_last_sig"] = last_sig
+            st.session_state["btb_nsmp"] = int(auto_rec)
+        n_smp = c3.number_input("Планируемое число проб (гол.):", min_value=1, max_value=int(n_grp), value=int(st.session_state.get("btb_nsmp", auto_rec)), step=1, key="btb_nsmp")
         res = calc_sample_representativeness(int(n_grp), int(n_smp), float(p0_in), 95.0)
-        k_exp = int(round(res["n"] * (res["p0_pct"] / 100.0)))
         m1, m2, m3 = st.columns(3)
-        m1.metric("1. Вероятность обнаружить ≥1 отклонение", f"{res['detection_prob_pct']}%", help="Гипергеометрическая вероятность выявить хотя бы 1 животное с отклонением при доле p₀ в группе размера N.")
-        m2.metric(f"2. 95% ДИ в выборке (n={res['n']}, k={res['k_exp']})", f"{res['wilson_ci_95'][0]}% – {res['wilson_ci_95'][1]}%", help=f"Интервал для доли в выборке (без N). Экстраполяция 95% ДИ на всю группу (N={res['N']}, с поправкой на конечную совокупность): {res['group_ci_95_fpc'][0]}% – {res['group_ci_95_fpc'][1]}% (при случайной выборке; при неслучайной — ориентировочно).")
-        m3.metric(f"3. Расчётный минимум (для 95% при p₀={res['p0_pct']}%)", f"{res['recommended_min_n']} гол.", help=f"Расчёт по формуле для 95% вероятности: {res['recommended_min_n']} гол. Эмпирическое правило стадного мониторинга (Oetzel G.R., 2004): {res['empirical_oetzel_n']} гол. на группу.")
-        st.caption("📚 **Методические источники:** Oetzel G.R. *Monitoring and testing dairy herds for metabolic disease* (Vet. Clin. Food Anim., 2004 — правило n ≥ 12 голов на группу); Nordlund K.V., Cook N.B. (2004); Cannon R.M., Roe R.T. *Livestock Disease Surveys* (1982 — гипергеометрический расчёт выборки).")
+        m1.metric("Нужно отобрать (для 95% достоверности)", f"{res['recommended_min_n']} гол.")
+        m2.metric("Шанс выявить проблему при вашем числе проб", f"{res['detection_prob_pct']}%")
+        m3.metric("Доверительный интервал (ДИ 95%)", f"{res['wilson_ci_95'][0]}% – {res['wilson_ci_95'][1]}%")
+        st.caption("ℹ️ **Что означают цифры:** уровень достоверности **95%** — принятый стандарт для биологических и ветеринарных исследований. **Доверительный интервал (ДИ 95%)** — это разброс значений, в котором с вероятностью 95% находится реальный процент животных с отклонениями во всей группе.")
 
 def render_exclusion_rules_panel(protocol_obj: Dict[str, Any], tech_grp_label: str, stage_abbr: str) -> None:
     res_list = evaluate_exclusion_rules_on_protocol(protocol_obj, tech_grp_label, stage_abbr)
