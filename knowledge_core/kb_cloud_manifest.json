@@ -9,13 +9,5 @@
   "s3_url": "",
   "green_max_mb": 70.0,
   "yellow_max_mb": 85.0,
-  "updated_at": "2026-12-24T12:29:27.751856",
-  "cards": 10531,
-  "cards_count": 10531,
-  "metrics": 20876,
-  "metrics_count": 20876,
-  "hypotheses_active": 46,
-  "hypothesis_alternatives_count": 44,
-  "symmetric_pairs_count": 22,
-  "drafts_remaining": 0
+  "updated_at": "2026-12-24T13:45:32.142077"
 }

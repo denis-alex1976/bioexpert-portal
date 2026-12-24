@@ -72,6 +72,12 @@
       "bio_block_syndrome_diag",
       "bio_block_diff_diag",
       "bio_func_ration_bridge",
+      "bio_block_task_order",
+      "bio_block_doubt_matrix",
+      "bio_block_expert_cases",
+      "bio_block_bmdb_ref",
+      "bio_func_export",
+      "bio_block_kb_upload",
       "rb_opt_dual_standard",
       "rb_func_upload_photo",
       "rb_lvl_protein_aa",
@@ -101,8 +107,8 @@
       "ai_block_sources_cite"
     ],
     "stealth_blocked": false,
-    "active_session_token": "5a156309d675ad6843f98ede",
-    "active_session_ping": "2026-12-23T18:15:48",
+    "active_session_token": "f996201ca00bff0186391f76",
+    "active_session_ping": "2026-12-24T11:40:42",
     "ui_lang": "ru"
   },
   "Sarafanova_test": {
