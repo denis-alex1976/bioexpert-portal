@@ -9,7 +9,7 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
     st.markdown("### 🔬 Кабинет лаборатории: импорт CSV, формирование бланка и интерпретация")
     tpls = list_protocol_templates()
     tpl_map = {t["template_id"]: t for t in tpls}
-    c_t1, c_t2 = st.columns([2.5, 2.0])
+    c_t1, c_t2 = st.columns([2.5, 2.0], vertical_alignment="bottom")
     sel_tid = c_t1.selectbox("Шаблон бланка протокола:", list(tpl_map.keys()), key="lab_tpl_pick") if tpl_map else ""
     with c_t2.expander("➕ Загрузить новый JSON-шаблон бланка"):
         up_tpl = st.file_uploader("JSON-спецификация:", type=["json"], key="lab_up_tpl")
@@ -22,7 +22,8 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
         "protocol_no": m3.text_input("№ протокола:", value="№401-Б", key="lab_m_pno"),
         "act_no": m4.text_input("Акт отбора:", value="", key="lab_m_act"),
     }
-    d1, d2, d3 = st.columns(3)
+    d0, d1, d2, d3 = st.columns(4)
+    meta["act_date"] = d0.text_input("Дата акта отбора:", value="", key="lab_m_ad")
     meta["sample_date"] = d1.text_input("Дата отбора:", value="", key="lab_m_sd")
     meta["test_date"] = d2.text_input("Дата исследования:", value="", key="lab_m_td")
     meta["protocol_date"] = meta["test_date"]
@@ -44,7 +45,9 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
         n_code, n_name, n_unit = nc1.text_input("Код:", key="lab_new_c"), nc2.text_input("Название:", key="lab_new_n"), nc3.text_input("Ед. изм.:", key="lab_new_u")
         if st.button("🤖 Сформировать AI-черновик", key="lab_new_ai") and n_code.strip():
             draft_new_analyte_with_llm(n_code.strip(), n_name.strip(), n_unit.strip()); st.success("Отправлено на ревью Суперадмину!")
-    if not animals: return
+    if not animals:
+        if src_mode.startswith("Выгрузка") and up_csv: st.warning("⚠️ Не удалось распознать пробы в CSV. Проверьте структуру колонок файла.")
+        return
     if flagged:
         st.error(f"🚨 Отрицательные значения / флаг `<` ({len(flagged)} яч.):")
         st.dataframe(pd.DataFrame(flagged).style.map(lambda _: "background-color: #FFD6D6; color: #900000; font-weight: bold"), use_container_width=True, hide_index=True)
