@@ -148,3 +148,31 @@ def parse_pdf_or_image_protocol(file_name: str, data_bytes: bytes, fallback_grou
                         if pg_conf is not None: ce["parser_confidence"] = float(pg_conf)
                         an["meta"][code] = ce
     return audit_protocol_with_confidence({"metadata": {"protocol_id": Path(file_name).stem, "customer_group": fallback_group, "source_file": file_name}, "animals": list(animals_map.values())}, src_kind)
+
+def render_protocol_verification_ui(protocol_obj: Dict[str, Any], u_login: str = "vet_specialist") -> Tuple[bool, int, Optional[Dict[str, Any]]]:
+    import streamlit as st
+    from kb_engine.lifecycle_stages import load_cattle_stages, resolve_customer_group_label, format_dual_group_badge, record_stage_alias_draft
+    ver = protocol_obj.get("verification") or {}
+    grp_res = ver.get("group_resolution") or {}
+    doubtful = ver.get("doubtful_cells") or []
+    stages = load_cattle_stages()
+    resolved_stg = grp_res.get("matched_stage")
+    raw_grp = str(grp_res.get("customer_raw") or (protocol_obj.get("metadata") or {}).get("customer_group") or "").strip()
+
+    st.markdown(format_dual_group_badge(raw_grp, resolved_stg))
+    if not resolved_stg and stages:
+        s_opts = ["— Автоопределение по каждому животному протокола —"] + [f"{s['title']} [{s['abbr']}]" for s in stages]
+        pick = st.selectbox("Общая стадия цикла КРС (если в протоколе одна группа):", s_opts, index=0, key="bio_ver_stg_pick")
+        if pick != s_opts[0]:
+            resolved_stg = next((s for s in stages if f"{s['title']} [{s['abbr']}]" == pick), None)
+            if resolved_stg and raw_grp:
+                record_stage_alias_draft(raw_grp, resolved_stg, u_login)
+
+    unconf_cnt = 0
+    if doubtful:
+        with st.expander(f"⚠️ Проверка сомнительных ячеек протокола ({len(doubtful)} шт.)", expanded=False):
+            for idx_d, dc in enumerate(doubtful[:25]):
+                c_ok = st.checkbox(f"{dc.get('animal_id')} — {dc.get('code')}: {dc.get('value')} ({dc.get('reason')})", value=False, key=f"bio_dc_{idx_d}_{dc.get('cell_id')}")
+                if not c_ok:
+                    unconf_cnt += 1
+    return True, unconf_cnt, resolved_stg
