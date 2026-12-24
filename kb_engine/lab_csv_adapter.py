@@ -34,36 +34,33 @@ def parse_analyzer_csv(file_bytes: bytes, default_group: str = "") -> Dict[str, 
             except Exception: continue
     lines = [l for l in txt.splitlines() if l.strip()]
     if not lines: return {"animals": [], "flagged_cells": [], "unknown_codes": []}
-    delim = "	" if lines[0].count("	") >= 3 else (";" if lines[0].count(";") >= 3 else ",")
-    rows = list(csv.reader(lines, delimiter=delim))
+    hdr_idx = next((i for i, l in enumerate(lines[:15]) if any(k in l.lower() for k in ("?????????", "?????", "sample", "item", "??????", "????", "????"))), 0)
+    delim = "\t" if lines[hdr_idx].count("\t") >= 2 else (";" if lines[hdr_idx].count(";") >= 2 else ",")
+    rows = list(csv.reader(lines[hdr_idx:], delimiter=delim))
     hdr = [c.strip().lower() for c in rows[0]]
     animals_map: Dict[str, Dict[str, Any]] = {}
     flagged, unk = [], set()
-    id_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?? ?????", "sample id", "?????", "?????"))), 1)
-    bc_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("????????", "barcode"))), 2)
-    an_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?????????", "item", "????", "??????????"))), -1)
-    val_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?????", "result", "????"))), -1)
-    flg_col = next((i for i, h in enumerate(hdr) if "????" in h or "flag" in h), -1)
-    if an_col < 0 or val_col < 0:
-        return {"animals": [], "flagged_cells": [], "unknown_codes": [], "debug_hdr": hdr[:15], "raw_line0": lines[0][:120], "raw_line1": lines[1][:120] if len(lines)>1 else ""}
+    id_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?? ?????", "sample", "????", "?????", "?"))), 1 if len(hdr) > 1 else 0)
+    bc_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?????", "???", "code"))), 2 if len(hdr) > 2 else id_col)
+    an_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?????????", "item", "????", "??????", "???????", "param"))), -1)
+    val_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?????", "result", "????", "????", "val"))), -1)
+    flg_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("????", "flag", "????"))), -1)
     if an_col >= 0 and val_col >= 0:
         for r in rows[1:]:
             if len(r) <= max(an_col, val_col): continue
             sid = str(r[id_col] if id_col < len(r) else "").strip() or "1"
             bc = str(r[bc_col] if bc_col < len(r) else "").strip()
-            raw_test = str(r[an_col]).strip()
-            raw_val = str(r[val_col]).strip().replace(",", ".")
-            flg = str(r[flg_col]).strip() if (flg_col >= 0 and flg_col < len(r)) else ""
+            raw_test, raw_val = str(r[an_col]).strip(), str(r[val_col]).strip().replace(",", ".")
+            flg = str(r[flg_col]).strip() if (0 <= flg_col < len(r)) else ""
             if not raw_test or not raw_val: continue
             an_rec = animals_map.setdefault(sid, {"sample_no": sid, "animal_id": sid, "barcode": bc, "group": default_group, "values": {}, "text_overrides": {}, "cai_is_calc": False})
-            canon = ALIAS_TO_CODE.get(raw_test.lower()) or ALIAS_TO_CODE.get(raw_test.replace("Ⅱ", "II").lower())
+            canon = ALIAS_TO_CODE.get(raw_test.lower()) or ALIAS_TO_CODE.get(raw_test.replace("\u2161", "II").lower())
             if not canon: unk.add(raw_test); continue
             try: v_num = float(raw_val)
             except Exception: continue
             an_rec["values"][canon] = v_num
-            if v_num < 0 or "<" in flg:
-                flagged.append({"sample_no": sid, "barcode": bc, "raw_test": raw_test, "canon": canon, "value": v_num, "flag": flg})
-    return {"animals": list(animals_map.values()), "flagged_cells": flagged, "unknown_codes": sorted(unk)}
+            if v_num < 0 or "<" in flg: flagged.append({"sample_no": sid, "barcode": bc, "raw_test": raw_test, "canon": canon, "value": v_num, "flag": flg})
+    return {"animals": [a for a in animals_map.values() if a["values"]], "flagged_cells": flagged, "unknown_codes": sorted(unk), "debug_hdr": hdr[:15]}
 
 def compute_derived_and_hybrid_cai(animals: List[Dict[str, Any]]) -> None:
     for a in animals:
