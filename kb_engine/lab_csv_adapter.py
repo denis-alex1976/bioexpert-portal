@@ -26,8 +26,10 @@ def save_protocol_template(raw_json: str) -> Dict[str, Any]:
 
 def parse_analyzer_csv(file_bytes: bytes, default_group: str = "") -> Dict[str, Any]:
     txt = ""
-    for enc in ("utf-8-sig", "cp1251", "utf-8"):
-        try: txt = file_bytes.decode(enc); break
+    for enc in ("utf-8-sig", "utf-16", "utf-16-le", "cp1251", "utf-8"):
+        try:
+            cand = file_bytes.decode(enc)
+            if "\x00" not in cand: txt = cand; break
         except Exception: continue
     lines = [l for l in txt.splitlines() if l.strip()]
     if not lines: return {"animals": [], "flagged_cells": [], "unknown_codes": []}
@@ -41,6 +43,8 @@ def parse_analyzer_csv(file_bytes: bytes, default_group: str = "") -> Dict[str, 
     an_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?????????", "item", "????", "??????????"))), -1)
     val_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?????", "result", "????"))), -1)
     flg_col = next((i for i, h in enumerate(hdr) if "????" in h or "flag" in h), -1)
+    if an_col < 0 or val_col < 0:
+        return {"animals": [], "flagged_cells": [], "unknown_codes": [], "debug_hdr": hdr[:12]}
     if an_col >= 0 and val_col >= 0:
         for r in rows[1:]:
             if len(r) <= max(an_col, val_col): continue
