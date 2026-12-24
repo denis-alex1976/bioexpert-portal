@@ -5,14 +5,17 @@ from kb_engine.doubt_matrix_engine import evaluate_active_hypotheses
 
 CASES_JSONL = Path("knowledge_core/expert_biochem_cases.jsonl")
 SYNDROMES = {
-    "Кетоз / ОЭБ": ["кетоз", "бгмк", "bhb", "нэжк", "nefa", "дефицит энерг", "оэб"],
-    "Гепатодистрофия / холестаз": ["гепато", "печен", "печень", "липидоз", "аст", "ггт", "билирубин", "холестаз"],
-    "Гипокальциемия / парез": ["гипокальц", "парез", "молочн", "кальц"],
-    "Гипофосфатемия": ["гипофосф", "фосфор", "остеодистроф"],
+    "Кетоз / ОЭБ": ["кетоз", "бгмк", "bhb", "нэжк", "nefa", "дефицит энерг", "энергодефицит", "оэб", "гипогликем", "гипергликем"],
+    "Гепатодистрофия / холестаз": ["гепато", "печен", "печень", "липидоз", "аст", "алт", "ггт", "билирубин", "холестаз", "холецистит", "холангит", "желчевывод", "де ритиса", "деритиса", "холестерол"],
+    "Гипокальциемия / парез": ["гипокальц", "парез", "молочн", "кальциево-фосфорн", "кальц"],
+    "Гипофосфатемия / остеодистрофия": ["гипофосф", "гиперфосф", "фосфор", "остеодистроф", "рахит"],
     "Гипомагниемия": ["гипомагн", "магн", "тетани"],
     "Ацидоз рубца": ["ацидоз", "рубец", "рубцов", "лактат"],
     "Дефицит IgG (FPT)": ["колострал", "igg", "иммуноглобулин", "молозив"],
-    "Белковый обмен / нефропатия": ["гипопротеин", "гипоальбумин", "мочевин", "креатинин", "нефро"],
+    "Белковый обмен / нефропатия": ["гипопротеин", "гипоальбумин", "гипоглобулин", "мочевин", "креатинин", "нефро", "альбумин-глобулин"],
+    "Панкреопатия": ["панкреопат", "панкреатит", "липаз", "амилаз"],
+    "Смещение сычуга": ["смещение сычуга", "смещению сычуга", "гипокалием"],
+    "Железодефицитная анемия": ["анеми", "гипоферроем", "желез"],
 }
 
 def compute_triple_hashes(proto: Optional[Dict[str, Any]], exp_txt: str) -> Dict[str, str]:
@@ -69,6 +72,36 @@ def log_c1_audit(op: str, details: Dict[str, Any]) -> None:
     finally: cx.close()
 
 def extract_expert_entities_deterministic(expert_text: str) -> Dict[str, Any]:
+    from kb_engine.lifecycle_stages import resolve_customer_group_label
+    _clean_lines, _tbl_findings, _cur_grp, _cur_abbr = [], [], "", ""
+    for _rl in str(expert_text or "").splitlines():
+        _srl = _rl.strip()
+        if "|" in _srl:
+            _cells = [c.strip() for c in _srl.strip("|").split("|") if c.strip() and not set(c.strip()) <= {"-", ":"}]
+            if _cells:
+                _nums = [float(c.replace(",", ".")) for c in _cells[1:] if re.fullmatch(r"\d+(?:[.,]\d+)?", c)]
+                if not _nums:
+                    for _hc in _cells:
+                        if len(_hc) >= 3 and not any(w in _hc.lower() for w in ("показател", "количеств", "таблиц")):
+                            _gr = resolve_customer_group_label(_hc)
+                            _cur_grp = _hc
+                            _cur_abbr = _gr["matched_stage"]["abbr"] if _gr.get("matched_stage") else "UNSET"
+                    _clean_lines.append(_rl)
+                    continue
+                if all(v == 0.0 for v in _nums): continue
+                _ind = _cells[0]
+                _syn_hit = next((s for s, kws in SYNDROMES.items() if any(k in _ind.lower() for k in kws)), _ind)
+                _cnt_v = int(_nums[0]) if len(_nums) >= 1 else None
+                _pct_v = float(_nums[1]) if len(_nums) >= 2 else None
+                _tbl_findings.append({"group_raw": _cur_grp or "Не указана", "stage_abbr": _cur_abbr or "UNSET", "indicator": _ind, "syndrome": _syn_hit, "animals_count": _cnt_v, "pct": _pct_v})
+                _clean_lines.append(f"{_cur_grp}: {_ind} ({_cnt_v} жив., {_pct_v}%)" if _pct_v is not None else f"{_cur_grp}: {_ind} ({_cnt_v} жив.)")
+                continue
+        else:
+            _gr2 = resolve_customer_group_label(_srl)
+            if len(_srl) <= 75 and _gr2.get("matched_stage"):
+                _cur_grp, _cur_abbr = _srl, _gr2["matched_stage"]["abbr"]
+        _clean_lines.append(_rl)
+    expert_text = "\n".join(_clean_lines)
     txt = str(expert_text or "").strip(); low = txt.lower()
     sents = [x.strip() for x in re.split(r'[.\n;]+', txt) if x.strip()]
     has_m = any(m in low for m in ("нарушен", "причин", "следств", "связ", "паттерн", "->", "→"))
@@ -87,7 +120,7 @@ def extract_expert_entities_deterministic(expert_text: str) -> Dict[str, Any]:
     sug = "deterministic_structured" if (has_m and min(sent_cov, dict_cov) >= 70) else "llm_suggested"
     ood_terms = sorted(set(re.findall(r'\b(гаптоглобин\w*|фибриноген\w*|параоксоназ\w*|церулоплазмин\w*|амилоид\w*|селен\w*|кобальт\w*|цинк\w*|медь|меди|йод\w*|витамин\s*[a-eа-е0-9]+|sdh|gldh|ck|кфк|ldh|лдг)\b', low)))
     if ood_terms: sug = "llm_suggested"
-    return {"extraction_mode": "deterministic", "mode_auto_suggested": sug, "sentences_covered": len(cov_sents), "sentences_total": len(sents), "sentence_coverage_pct": sent_cov, "dict_matched": matched_d, "dict_total": len(dict_m), "entity_coverage_pct": dict_cov, "out_of_dictionary_mentions": ood_terms, "violations": viols, "causes": causes, "causal_links": links, "patterns": pats, "raw_text_low": low}
+    return {"extraction_mode": "deterministic", "group_table_findings": _tbl_findings, "mode_auto_suggested": sug, "sentences_covered": len(cov_sents), "sentences_total": len(sents), "sentence_coverage_pct": sent_cov, "dict_matched": matched_d, "dict_total": len(dict_m), "entity_coverage_pct": dict_cov, "out_of_dictionary_mentions": ood_terms, "violations": viols, "causes": causes, "causal_links": links, "patterns": pats, "raw_text_low": low}
 
 def extract_expert_entities_llm(expert_text: str, user_login: str = "vet_specialist") -> Tuple[Dict[str, Any], float]:
     api_key = load_deepseek_api_key()
@@ -137,7 +170,40 @@ def compare_expert_vs_bioexpert(protocol_obj: Optional[Dict[str, Any]], expert_e
     if not only_e or direct_contra or rel < 30: draft_ok, extra_rev = False, False
     elif rel < 70: draft_ok, extra_rev = True, True
     else: draft_ok, extra_rev = True, False
-    return {"completeness_pct": comp, "reliability_pct": rel, "direct_contradiction": direct_contra, "draft_allowed": draft_ok, "needs_extra_review": extra_rev, "matched_both": both, "only_expert_review": review_items, "only_expert_raw": only_e, "only_platform_tagged": plat_extra}
+    from kb_engine.lifecycle_stages import resolve_customer_group_label
+    _grp_totals, _grp_syn_hits = {}, {}
+    for _an in ((protocol_obj or {}).get("animals") or []):
+        _g_res = resolve_customer_group_label(str(_an.get("group") or (protocol_obj.get("metadata") or {}).get("customer_group") or ""))
+        _ab = _g_res["matched_stage"]["abbr"] if _g_res.get("matched_stage") else (stage_obj["abbr"] if stage_obj else "UNSET")
+        _grp_totals[_ab] = _grp_totals.get(_ab, 0) + 1
+        _vals = _an.get("values") or {}
+        if _vals.get("GLU") is not None and float(_vals["GLU"]) < 2.3: _grp_syn_hits[(_ab, "Кетоз / ОЭБ")] = _grp_syn_hits.get((_ab, "Кетоз / ОЭБ"), 0) + 1
+        if (_vals.get("LIPA") is not None and float(_vals["LIPA"]) > 8.0) or (_vals.get("AMYL") is not None and float(_vals["AMYL"]) > 60.0): _grp_syn_hits[(_ab, "Панкреопатия")] = _grp_syn_hits.get((_ab, "Панкреопатия"), 0) + 1
+        if (_vals.get("AST_ALT_RATIO") is not None and float(_vals["AST_ALT_RATIO"]) > 2.0) or (_vals.get("BIL_D") is not None and float(_vals["BIL_D"]) > 2.5): _grp_syn_hits[(_ab, "Гепатодистрофия / холестаз")] = _grp_syn_hits.get((_ab, "Гепатодистрофия / холестаз"), 0) + 1
+        if (_vals.get("CA_P_RATIO") is not None and float(_vals["CA_P_RATIO"]) < 1.3) or (_vals.get("CA") is not None and float(_vals["CA"]) < 2.1): _grp_syn_hits[(_ab, "Гипокальциемия / парез")] = _grp_syn_hits.get((_ab, "Гипокальциемия / парез"), 0) + 1
+    _grp_cmp_rows, _disc_cnt, _unmatched_grps = [], 0, []
+    for _tf in (expert_entities.get("group_table_findings") or []):
+        _sab, _graw, _syn = _tf.get("stage_abbr", "UNSET"), _tf.get("group_raw", ""), _tf.get("syndrome", "")
+        _ec, _ep = _tf.get("animals_count"), _tf.get("pct")
+        _exp_str = f"{_ec} ({_ep}%)" if _ep is not None else str(_ec)
+        if _sab == "UNSET" or _sab not in _grp_totals:
+            if _sab == "UNSET" and _graw and _graw != "Не указана" and _graw not in _unmatched_grps:
+                _unmatched_grps.append(_graw)
+            _grp_cmp_rows.append({"Группа": f"{_graw} [{_sab}]", "Нарушение": _tf.get("indicator", _syn), "Эксперт": _exp_str, "Биоэксперт": "—", "Статус": "❓ Группа не сопоставлена (unmatched)"})
+            continue
+        _ptot = _grp_totals[_sab]
+        _phit = _grp_syn_hits.get((_sab, _syn), 0)
+        _ppct = round((_phit / max(1, _ptot)) * 100, 1)
+        _plat_str = f"{_phit} из {_ptot} ({_ppct}%)"
+        _cnt_ok = (_ec is not None and _ec == _phit)
+        _pct_ok = (_ep is None or abs(float(_ep) - _ppct) <= 0.5)
+        if _cnt_ok and _pct_ok:
+            _st_lbl = "✅ Совпало по поголовью"
+        else:
+            _disc_cnt += 1
+            _st_lbl = "⚠️ Расхождение по числу голов"
+        _grp_cmp_rows.append({"Группа": f"{_graw} [{_sab}]", "Нарушение": _tf.get("indicator", _syn), "Эксперт": _exp_str, "Биоэксперт": _plat_str, "Статус": _st_lbl})
+    return {"completeness_pct": comp, "group_count_comparison": _grp_cmp_rows, "group_count_discrepancy": _disc_cnt, "unmatched_expert_groups": _unmatched_grps, "reliability_pct": rel, "direct_contradiction": direct_contra, "draft_allowed": draft_ok, "needs_extra_review": extra_rev, "matched_both": both, "only_expert_review": review_items, "only_expert_raw": only_e, "only_platform_tagged": plat_extra}
 
 def save_compared_expert_case(protocol_obj: Optional[Dict[str, Any]], expert_text: str, entities: Dict[str, Any], cmp_res: Dict[str, Any], stage_abbr: str, user_login: str) -> Dict[str, Any]:
     hashes = compute_triple_hashes(protocol_obj, expert_text)

@@ -14,7 +14,7 @@ BIO_CORE_DIR = _LOCAL_CORE if _LOCAL_CORE.exists() else _DESKTOP_CORE
 def load_biochem_cases_kb() -> List[Dict[str, Any]]:
     """Загружает накопленные прецеденты (Протокол Excel + Заключение эксперта Word) из JSONL."""
     cases: List[Dict[str, Any]] = []
-    for p_cand in (Path("knowledge_core/expert_cases.jsonl"), KB_CASES_FILE, BIO_CORE_DIR / "data" / "cattle_biochemistry_1_395_group_refs_v4.4.jsonl"):
+    for p_cand in (Path("knowledge_core/expert_biochem_cases.jsonl"), KB_CASES_FILE, BIO_CORE_DIR / "data" / "cattle_biochemistry_1_395_group_refs_v4.4.jsonl"):
         if p_cand.exists():
             for ln in p_cand.read_text(encoding="utf-8", errors="ignore").splitlines():
                 if ln.strip():
@@ -196,6 +196,9 @@ def render_kb_lb_updater_ui(parse_excel_fn=None) -> None:
             c1.markdown("**1. Совпало (оба выявили):**\n" + ("\n".join(f"- {x}" for x in cmp_res["matched_both"]) or "- Совпадений нет"))
             c2.markdown("**2. Назвал эксперт (пропущено платформой):**\n" + ("\n".join(f"- {x}" for x in cmp_res["only_expert_review"]) or "- Расхождений нет"))
             c3.markdown("**3. Дополнительно выявила платформа:**\n" + ("\n".join(f"- {x['label']}" for x in cmp_res["only_platform_extra"]) or "- Нет"))
+            if cmp_res.get("group_count_comparison"):
+                st.markdown(f"**📊 Количественное сравнение по группам (расхождений по поголовью: {cmp_res.get('group_count_discrepancy', 0)}):**")
+                st.dataframe(pd.DataFrame(cmp_res["group_count_comparison"]), use_container_width=True, hide_index=True)
 
             if cmp_res["direct_contradiction"]:
                 st.error("⛔ Прямое противоречие между выводом эксперта («норма») и отклонениями в протоколе: создание draft заблокировано.")
@@ -212,6 +215,8 @@ def render_kb_lb_updater_ui(parse_excel_fn=None) -> None:
             if gres.get("status") in ("ambiguous", "unknown") and gres.get("customer_raw") and stg_obj:
                 _p_sha = hashlib.sha256(json.dumps(proto_obj or {}, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
                 record_stage_alias_draft(gres["customer_raw"], stg_obj, u_login, protocol_sha256=_p_sha)
+            for _ug in (cmp_res.get("unmatched_expert_groups") or []):
+                record_stage_alias_draft(_ug, stg_obj, u_login)
             sv = save_compared_expert_case(proto_obj, exp_text, ent, cmp_res, stg_obj["abbr"] if stg_obj else "UNSET", u_login)
             if not sv["saved"]:
                 dup_n += 1
