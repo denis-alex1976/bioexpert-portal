@@ -99,6 +99,29 @@ def render_stage_alias_drafts_panel(cx: sqlite3.Connection) -> None:
         st.success(f"Утверждено в словарь: {res_b['approved']} · Отклонено: {res_b['rejected']}")
         st.rerun()
 
+
+def render_biochem_alias_drafts_panel(cx: sqlite3.Connection) -> None:
+    from kb_engine.biochem_protocol_loader import review_biochem_alias_drafts_batch
+    from kb_engine.hypothesis_validator import load_clinical_dictionaries
+    cx.execute("CREATE TABLE IF NOT EXISTS biochem_alias_drafts (raw_code TEXT PRIMARY KEY, suggested_canon TEXT, unit_hint TEXT, occurrences INTEGER NOT NULL DEFAULT 1, sample_file TEXT, status TEXT NOT NULL DEFAULT 'pending', updated_at TEXT)")
+    b_rows = cx.execute("SELECT raw_code, suggested_canon, unit_hint, occurrences, sample_file FROM biochem_alias_drafts WHERE status='pending' ORDER BY occurrences DESC").fetchall()
+    if not b_rows: return
+    st.markdown(f"**🧪 Новые лабораторные сокращения показателей из бланков (`biochem_alias_drafts`: {len(b_rows)} шт.):**")
+    d_all = load_clinical_dictionaries()
+    canon_opts = sorted({m.upper() for g in (d_all.get("mandatory_group") or {}).values() for m in (g.get("metrics") or [])} | {"AST", "ALT", "GGT", "AST_ALT_RATIO", "BIL_T", "BIL_D", "AMYL", "LIPA", "CHOL", "TRIG", "CREA", "UREA", "NA", "K", "CA", "CA_ION", "MG", "CL", "P", "CA_P_RATIO", "FE", "GLU", "TP", "AG_RATIO", "ALB", "GLOB"})
+    batch_ba = []
+    for rc, sug_c, uh, occ, sf in b_rows:
+        c1, c2, c3 = st.columns([2.4, 2.4, 1.8])
+        c1.markdown(f"`{rc}` ({uh or '-'} · {occ}x · *{sf or 'blank'}*)")
+        sel_c = c2.selectbox("Canon", canon_opts, index=canon_opts.index(sug_c) if sug_c in canon_opts else 0, key=f"bad_sel_{rc}", label_visibility="collapsed")
+        act_b = c3.selectbox("Action", ["Пропустить", "✅ В словарь", "🚫 Отклонить"], key=f"bad_act_{rc}", label_visibility="collapsed")
+        if act_b != "Пропустить":
+            batch_ba.append({"raw_code": rc, "target_canon": sel_c, "action": ("approve" if "словарь" in act_b else "reject")})
+    if st.button("💾 Применить решения по кодам биохимии (0 токенов)", key="btn_apply_bad") and batch_ba:
+        rb = review_biochem_alias_drafts_batch(batch_ba)
+        st.success(f"Утверждено кодов: {rb['approved']} · Отклонено: {rb['rejected']}")
+        st.rerun()
+
 def render_hypothesis_review_workbench() -> None:
     if not DB_PATH.exists(): return
     cx = sqlite3.connect(DB_PATH, timeout=15)
@@ -110,6 +133,7 @@ def render_hypothesis_review_workbench() -> None:
         with st.expander(f"🧠 Реестр клинических гипотез ({c_dr} draft | {c_nc} без кода | {c_ac} active)", expanded=False):
             render_pending_metrics_queue(cx)
             render_stage_alias_drafts_panel(cx)
+            render_biochem_alias_drafts_panel(cx)
             dicts = load_clinical_dictionaries()
             f1, f2, f3, f4 = st.columns([1.1, 1.1, 1.1, 1.3])
             st_flt = f1.selectbox("Статус:", ["draft", "active", "archived"], index=0, key="hyp_rev_status")

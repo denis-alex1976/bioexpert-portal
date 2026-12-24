@@ -14,7 +14,7 @@ BIO_CORE_DIR = _LOCAL_CORE if _LOCAL_CORE.exists() else _DESKTOP_CORE
 def load_biochem_cases_kb() -> List[Dict[str, Any]]:
     """Загружает накопленные прецеденты (Протокол Excel + Заключение эксперта Word) из JSONL."""
     cases: List[Dict[str, Any]] = []
-    for p_cand in (KB_CASES_FILE, BIO_CORE_DIR / "data" / "cattle_biochemistry_1_395_group_refs_v4.4.jsonl"):
+    for p_cand in (Path("knowledge_core/expert_cases.jsonl"), KB_CASES_FILE, BIO_CORE_DIR / "data" / "cattle_biochemistry_1_395_group_refs_v4.4.jsonl"):
         if p_cand.exists():
             for ln in p_cand.read_text(encoding="utf-8", errors="ignore").splitlines():
                 if ln.strip():

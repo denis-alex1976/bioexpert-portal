@@ -792,19 +792,15 @@ def render_biochem_module() -> None:
         from kb_engine.lifecycle_stages import get_stage_by_title_or_legacy, format_lifecycle_legend_md, resolve_customer_group_label, record_stage_alias_draft
         from kb_engine.biochem_task_builder import build_structured_lab_task, render_sample_size_calculator, render_exclusion_rules_panel
         _EMPTY_GRP = "— Выберите этап технологического цикла КРС —"
-        _grp_choices = [_EMPTY_GRP] + list(TECH_GROUP_SCENARIOS.keys())
-        tech_grp_label = st.selectbox("Этап технологического цикла КРС", _grp_choices, index=0)
+        selected_grp_labels = st.multiselect("Этапы технологического цикла КРС (до 5 групп для задания в лабораторию):", list(TECH_GROUP_SCENARIOS.keys()), default=[], max_selections=5)
+        tech_grp_label = selected_grp_labels[0] if selected_grp_labels else _EMPTY_GRP
         grp_meta = TECH_GROUP_SCENARIOS.get(tech_grp_label) or {"core_group": "Новотельные (раздой)", "problems": {}}
         core_default_group = grp_meta["core_group"]
         stage_obj = get_stage_by_title_or_legacy(tech_grp_label)
-
-        prob_dict = grp_meta["problems"]
-        selected_problems = st.multiselect(
-            "Клинические / производственные проблемы (можно выбрать несколько):",
-            list(prob_dict.keys()),
-            default=[],
-        )
-
+        selected_stage_objs = [(lbl, get_stage_by_title_or_legacy(lbl), (TECH_GROUP_SCENARIOS.get(lbl) or {}).get("problems") or {}) for lbl in selected_grp_labels]
+        prob_dict = {}
+        for _, _, _pd in selected_stage_objs: prob_dict.update(_pd)
+        selected_problems = st.multiselect("Клинические / производственные проблемы (можно выбрать несколько):", list(prob_dict.keys()), default=[])
         st.header("2. Источник протокола крови")
         in_mode = st.radio("Режим ввода данных:", ["Загрузить протокол (Excel / CSV / PDF / фото)", "Обезличенная форма ручного ввода / шаблон API"])
         _last_p = st.session_state.get("biochem_last_proto") or {}
@@ -818,34 +814,32 @@ def render_biochem_module() -> None:
     # --- ШАГ 1: ОБОСНОВАННОЕ ЗАДАНИЕ В ЛАБОРАТОРИЮ ПОД ВЫБРАННУЮ ГРУППУ И ПРОБЛЕМЫ ---
     if has_access("bio_block_task_order"):
         with st.container(border=True):
-            if stage_obj:
-                st.markdown(f"<div class='block-banner-blue'>Обоснованное задание на биохимию крови — {stage_obj['title']} [{stage_obj['abbr']}]</div>", unsafe_allow_html=True)
+            if selected_stage_objs:
+                _g_badges = ", ".join(f"{s['title']} [{s['abbr']}]" for _, s, _ in selected_stage_objs if s)
+                st.markdown(f"<div class='block-banner-blue'>Обоснованное задание на биохимию крови ({len(selected_stage_objs)} гр.) — {_g_badges}</div>", unsafe_allow_html=True)
             else:
-                st.markdown("<div class='block-banner-blue'>Обоснованное задание на биохимию крови</div>", unsafe_allow_html=True)
-
-            if not stage_obj or not selected_problems:
-                st.info("Выберите **этап технологического цикла КРС** и одну или несколько **клинических / производственных проблем** в левой панели, чтобы сформировать перечень основных показателей, ранних предикторов и правило исключения кормового фактора.")
+                st.markdown("<div class='block-banner-blue'>Обоснованное задание на биохимию крови (до 5 технологических групп)</div>", unsafe_allow_html=True)
+            if not selected_stage_objs or not selected_problems:
+                st.info("Выберите от 1 до 5 **этапов технологического цикла КРС** и одну или несколько **клинических / производственных проблем** в левой панели.")
                 render_sample_size_calculator(stage_obj)
             else:
                 all_extra_opts = [c for c in ANALYTE_FULL_NAMES.keys()]
-                manual_extra = st.multiselect("Дополнить задание показателями вручную (не ограничивает выбор врача):", all_extra_opts, format_func=lambda c: f"{ANALYTE_FULL_NAMES.get(c, c)} ({c})", key="bio_manual_extra")
-                task_data = build_structured_lab_task(stage_obj, selected_problems, prob_dict, manual_extra, ANALYTE_FULL_NAMES)
-                c_t1, c_t2 = st.columns([1.2, 1.0])
-                with c_t1:
-                    rows_tbl = [{"Категория": "1. Основной", "Показатель": x["name"], "Код": x["code"], "Назначение": "Прямая диагностика выбранной проблемы"} for x in task_data["primary"]]
-                    rows_tbl += [{"Категория": "2. Ранний предиктор", "Показатель": x["name"], "Код": x["code"], "Назначение": x["why"]} for x in task_data["early"]]
-                    rows_tbl += [{"Категория": "3. Добавлено вручную", "Показатель": x["name"], "Код": x["code"], "Назначение": x["why"]} for x in task_data["manual"]]
-                    _render_bio_table(pd.DataFrame(rows_tbl))
-                with c_t2:
-                    st.markdown("**Обоснование перечня по выбранным проблемам:**")
-                    for wb in task_data["why_blocks"]:
-                        st.markdown(wb)
-                    if task_data["missing_hints_ref"]:
-                        with st.expander("📌 Что понадобится дополнительно при подтверждении конкретной гипотезы", expanded=False):
-                            for m_line in task_data["missing_hints_ref"][:8]:
-                                st.markdown(f"- {m_line}")
-                render_sample_size_calculator(stage_obj)
-
+                manual_extra = st.multiselect("Дополнить задание показателями вручную (для всех выбранных групп):", all_extra_opts, default=[], format_func=lambda c: f"{ANALYTE_FULL_NAMES.get(c, c)} ({c})")
+                for _g_lbl, _g_stg, _g_pdict in selected_stage_objs:
+                    if not _g_stg: continue
+                    _g_probs = [p for p in selected_problems if p in _g_pdict] or list(_g_pdict.keys())[:1]
+                    st.markdown(f"#### Группа: **{_g_stg['title']} `[{_g_stg['abbr']}]`**")
+                    task_data = build_structured_lab_task(_g_stg, _g_probs, _g_pdict, manual_extra, ANALYTE_FULL_NAMES)
+                    c_t1, c_t2 = st.columns([1.2, 1.0])
+                    with c_t1:
+                        rows_tbl = [{"Категория": "1. Основной", "Показатель": x["name"], "Код": x["code"], "Назначение": x["why"]} for x in task_data["primary_analytes"]]
+                        rows_tbl += [{"Категория": "2. Ранний предиктор", "Показатель": x["name"], "Код": x["code"], "Назначение": x["why"]} for x in task_data["predictor_analytes"]]
+                        rows_tbl += [{"Категория": "3. Добавлено вручную", "Показатель": x["name"], "Код": x["code"], "Назначение": x["why"]} for x in task_data["manual_analytes"]]
+                        _render_bio_table(pd.DataFrame(rows_tbl))
+                    with c_t2:
+                        st.markdown("**Обоснование перечня по выбранным проблемам:**")
+                        for wb in task_data["why_blocks"]: st.markdown(wb)
+                    render_sample_size_calculator(_g_stg)
     # --- ШАГ 2: ЗАГРУЗКА МНОГОГРУППОВОГО ПРОТОКОЛА И ЗАПУСК ЯДРА BIO-EXPERT_CORE ---
     st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
     with st.container(border=True):

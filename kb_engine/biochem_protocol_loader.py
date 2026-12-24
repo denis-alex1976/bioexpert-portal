@@ -13,7 +13,7 @@ PLAUSIBLE_BOUNDS: Dict[str, Tuple[float, float]] = {
     "GLU": (0.5, 15.0), "BHB": (0.02, 12.0), "NEFA": (0.01, 4.0), "UREA": (0.5, 35.0),
     "TP": (20.0, 130.0), "ALB": (10.0, 70.0), "GLOB": (10.0, 90.0), "AST": (10.0, 1500.0),
     "GGT": (2.0, 800.0), "BIL_T": (0.2, 150.0), "CA": (0.8, 5.5), "P": (0.4, 5.0),
-    "MG": (0.2, 3.5), "CAROTENE": (0.02, 3.0), "IGG": (0.5, 80.0),
+    "MG": (0.2, 3.5), "CAROTENE": (0.02, 3.0), "IGG": (0.5, 80.0), "ALT": (1.0, 300.0), "AST_ALT_RATIO": (0.3, 15.0), "BIL_D": (0.01, 40.0), "AMYL": (5.0, 500.0), "LIPA": (1.0, 200.0), "CHOL": (0.3, 15.0), "TRIG": (0.01, 5.0), "CREA": (15.0, 600.0), "NA": (100.0, 180.0), "K": (2.0, 9.0), "CA_ION": (0.5, 2.5), "CL": (60.0, 140.0), "CA_P_RATIO": (0.3, 6.0), "FE": (1.0, 80.0), "AG_RATIO": (0.2, 4.0),
 }
 
 ALIAS_TO_CODE: Dict[str, str] = {
@@ -26,12 +26,63 @@ ALIAS_TO_CODE: Dict[str, str] = {
     "каротин": "CAROTENE", "igg": "IGG", "иммуноглобулин": "IGG",
 }
 
+
+CUSTOM_ALIASES_PATH = Path("knowledge_core/biochem_custom_aliases.json")
+
+def _load_custom_aliases() -> Dict[str, str]:
+    if not CUSTOM_ALIASES_PATH.exists(): return {}
+    try:
+        return {str(k).strip().lower(): str(v).strip().upper() for k, v in json.loads(CUSTOM_ALIASES_PATH.read_text(encoding="utf-8")).items() if str(k).strip() and str(v).strip()}
+    except Exception:
+        return {}
+
+ALIAS_TO_CODE.update(_load_custom_aliases())
+
+def record_biochem_alias_draft(raw_code: str, unit_hint: str = "", sample_file: str = "", db_path: str = "knowledge_core/kb.sqlite") -> None:
+    rc = str(raw_code or "").strip()
+    if not rc or len(rc) < 2 or rc.lower() in ALIAS_TO_CODE: return
+    cx = sqlite3.connect(db_path, timeout=10)
+    cx.execute("CREATE TABLE IF NOT EXISTS biochem_alias_drafts (raw_code TEXT PRIMARY KEY, suggested_canon TEXT, unit_hint TEXT, occurrences INTEGER NOT NULL DEFAULT 1, sample_file TEXT, status TEXT NOT NULL DEFAULT 'pending', updated_at TEXT)")
+    now_i = datetime.now().isoformat()
+    row = cx.execute("SELECT occurrences FROM biochem_alias_drafts WHERE LOWER(raw_code)=LOWER(?)", (rc,)).fetchone()
+    if row:
+        cx.execute("UPDATE biochem_alias_drafts SET occurrences=?, sample_file=?, updated_at=? WHERE LOWER(raw_code)=LOWER(?)", (int(row[0]) + 1, sample_file[:80], now_i, rc))
+    else:
+        cx.execute("INSERT INTO biochem_alias_drafts VALUES (?,'',?,1,?,'pending',?)", (rc, unit_hint[:30], sample_file[:80], now_i))
+    cx.commit(); cx.close()
+
+def review_biochem_alias_drafts_batch(decisions: List[Dict[str, str]], db_path: str = "knowledge_core/kb.sqlite") -> Dict[str, int]:
+    if not decisions: return {"approved": 0, "rejected": 0}
+    cx = sqlite3.connect(db_path, timeout=10)
+    now_i = datetime.now().isoformat()
+    cur_map = _load_custom_aliases()
+    app_c, rej_c = 0, 0
+    for d in decisions:
+        rc, act, tgt = str(d.get("raw_code") or "").strip(), d.get("action"), str(d.get("target_canon") or "").strip().upper()
+        if not rc: continue
+        if act == "reject":
+            cx.execute("UPDATE biochem_alias_drafts SET status='rejected', updated_at=? WHERE raw_code=?", (now_i, rc))
+            rej_c += 1
+        elif act == "approve" and tgt:
+            cur_map[rc.lower()] = tgt
+            ALIAS_TO_CODE[rc.lower()] = tgt
+            cx.execute("UPDATE biochem_alias_drafts SET suggested_canon=?, status='approved', updated_at=? WHERE raw_code=?", (tgt, now_i, rc))
+            app_c += 1
+    if app_c > 0:
+        CUSTOM_ALIASES_PATH.parent.mkdir(parents=True, exist_ok=True)
+        CUSTOM_ALIASES_PATH.write_text(json.dumps(cur_map, ensure_ascii=False, indent=2), encoding="utf-8")
+    cx.commit(); cx.close()
+    return {"approved": app_c, "rejected": rej_c}
+
 def audit_protocol_with_confidence(protocol_obj: Dict[str, Any], source_kind: str) -> Dict[str, Any]:
     fallback_base = {"excel": 1.0, "pdf_text": 0.92, "ocr_scan": 0.78}.get(source_kind, 0.85)
     thresh = {"excel": 0.95, "pdf_text": 0.95, "ocr_scan": 0.80}.get(source_kind, 0.85)
     doubtful_cells: List[Dict[str, Any]] = []
     dist = {"ge_095": 0, "btw_080_095": 0, "lt_080": 0}
 
+    for unk in (protocol_obj.get("unknown_analytes") or []):
+        if isinstance(unk, dict): record_biochem_alias_draft(unk.get("raw_code", ""), unk.get("unit", ""), protocol_obj.get("file_name", ""))
+        elif isinstance(unk, str): record_biochem_alias_draft(unk, "", protocol_obj.get("file_name", ""))
     for idx_a, an in enumerate(protocol_obj.get("animals") or []):
         meta = an.setdefault("meta", {})
         vals = an.get("values") or {}
