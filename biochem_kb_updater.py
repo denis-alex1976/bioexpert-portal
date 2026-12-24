@@ -50,6 +50,11 @@ def parse_expert_word_conclusion(docx_file) -> Dict[str, Any]:
             detected_patterns.append(pat_lbl)
 
     recs = [p for p in paras if any(w in p.lower() for w in ["рекоменд", "ввести", "примен", "скоррект", "исключ", "контрол"])][:6]
+    for tbl in getattr(doc, "tables", []):
+        for row in tbl.rows:
+            cells = [c.text.strip().replace("\n", " ") for c in row.cells]
+            if any(cells):
+                paras.append("| " + " | ".join(cells) + " |")
     return {
         "farm": farm_name,
         "raw_text": full_txt,

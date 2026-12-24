@@ -176,3 +176,30 @@ def render_protocol_verification_ui(protocol_obj: Dict[str, Any], u_login: str =
                 if not c_ok:
                     unconf_cnt += 1
     return True, unconf_cnt, resolved_stg
+
+def render_anonymized_manual_or_api_form(stage_obj: Optional[Dict[str, Any]], analyte_names: Dict[str, str]) -> Optional[Dict[str, Any]]:
+    import streamlit as st
+    from kb_engine.lifecycle_stages import load_cattle_stages
+    stages = load_cattle_stages()
+    st_opts = [f"{s['title']} [{s['abbr']}]" for s in stages]
+    def_idx = next((i for i, s in enumerate(stages) if stage_obj and s["abbr"] == stage_obj.get("abbr")), 0)
+    c1, c2 = st.columns([1.2, 1.8])
+    anim_id = c1.text_input("Инв. № животного (обезличено):", value="AN-001", key="bio_man_aid")
+    grp_pick = c2.selectbox("Технологическая группа КРС:", st_opts, index=def_idx, key="bio_man_grp") if st_opts else ""
+    sel_codes = st.multiselect("Показатели для ввода:", list(analyte_names.keys()), default=[k for k in ("GLU", "BHB", "NEFA", "CA", "P", "AST", "TP") if k in analyte_names], format_func=lambda c: f"{analyte_names.get(c, c)} ({c})", key="bio_man_codes")
+    vals = {}
+    cols = st.columns(3)
+    for idx_c, code in enumerate(sel_codes):
+        v = cols[idx_c % 3].number_input(f"{analyte_names.get(code, code)} ({code})", min_value=0.0, value=0.0, step=0.01, key=f"bio_man_v_{code}")
+        if v > 0: vals[code] = float(v)
+    if not vals: return None
+    raw_p = {"metadata": {"customer_group": grp_pick}, "animals": [{"animal_id": anim_id.strip() or "AN-001", "group": grp_pick, "values": vals}]}
+    return audit_protocol_with_confidence(raw_p, "manual")
+
+def _log_c3_audit(event: str, details: Dict[str, Any], db_path: str = "knowledge_core/kb.sqlite") -> None:
+    try:
+        cx = sqlite3.connect(db_path, timeout=5)
+        cx.execute("INSERT INTO audit_log (ts, operation, ruleset_version, details_json) VALUES (?, ?, 'v2.0', ?)", (datetime.now().isoformat(), str(event or "c3_audit"), json.dumps(details or {}, ensure_ascii=False)))
+        cx.commit(); cx.close()
+    except Exception:
+        pass

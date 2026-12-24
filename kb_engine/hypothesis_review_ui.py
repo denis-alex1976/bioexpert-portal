@@ -122,6 +122,31 @@ def render_biochem_alias_drafts_panel(cx: sqlite3.Connection) -> None:
         st.success(f"Утверждено кодов: {rb['approved']} · Отклонено: {rb['rejected']}")
         st.rerun()
 
+
+def render_needs_expert_source_panel() -> None:
+    c_p = Path("knowledge_core/expert_biochem_cases.jsonl")
+    v_p = Path("knowledge_core/expert_verified_patterns.json")
+    if not c_p.exists(): return
+    ver_map = json.loads(v_p.read_text(encoding="utf-8")) if v_p.exists() else {}
+    pending = []
+    for ln in c_p.read_text(encoding="utf-8").splitlines():
+        if not ln.strip(): continue
+        try: obj = json.loads(ln)
+        except Exception: continue
+        for pat in (obj.get("only_expert_raw") or []):
+            if pat and pat not in ver_map:
+                pending.append((pat, obj.get("stage_abbr", "UNSET"), obj.get("case_id", "")))
+    if not pending: return
+    st.markdown(f"**💡 Новые паттерны экспертов без лит. подтверждения (`needs_expert_source`: {len(pending)} шт.):**")
+    for idx_n, (pat, sab, cid) in enumerate(pending[:15]):
+        c1, c2 = st.columns([3.5, 2.0])
+        c1.markdown(f"- **{pat}** (`[{sab}]` · `{cid[:18]}`)")
+        act_n = c2.selectbox("Act", ["Пропустить", "✅ Утвердить (expert_verified)", "🚫 Отклонить"], key=f"nes_act_{idx_n}_{pat[:12]}", label_visibility="collapsed")
+        if act_n != "Пропустить":
+            ver_map[pat] = {"status": ("expert_verified" if "expert_verified" in act_n else "rejected"), "stage_abbr": sab, "updated_at": datetime.now().isoformat()}
+            v_p.write_text(json.dumps(ver_map, ensure_ascii=False, indent=2), encoding="utf-8")
+            st.rerun()
+
 def render_hypothesis_review_workbench() -> None:
     if not DB_PATH.exists(): return
     cx = sqlite3.connect(DB_PATH, timeout=15)
@@ -134,6 +159,7 @@ def render_hypothesis_review_workbench() -> None:
             render_pending_metrics_queue(cx)
             render_stage_alias_drafts_panel(cx)
             render_biochem_alias_drafts_panel(cx)
+            render_needs_expert_source_panel()
             dicts = load_clinical_dictionaries()
             f1, f2, f3, f4 = st.columns([1.1, 1.1, 1.1, 1.3])
             st_flt = f1.selectbox("Статус:", ["draft", "active", "archived"], index=0, key="hyp_rev_status")
