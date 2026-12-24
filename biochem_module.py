@@ -867,6 +867,7 @@ def render_biochem_module() -> None:
         protocol_obj: Optional[Dict[str, Any]] = None
         import importlib, kb_engine.biochem_protocol_loader as _bpl_mod
         importlib.reload(_bpl_mod)
+        from kb_engine.lab_csv_adapter import parse_analyzer_csv
         from kb_engine.biochem_protocol_loader import audit_protocol_with_confidence, parse_pdf_or_image_protocol, render_protocol_verification_ui, render_anonymized_manual_or_api_form, _log_c3_audit
         u_login = str((st.session_state.get("current_user") or {}).get("login", "vet_specialist"))
         if in_mode.startswith("Загрузить"):
@@ -876,7 +877,7 @@ def render_biochem_module() -> None:
                 fkey = f"{up_bio.name}_{up_bio.size}"
                 if st.session_state.get("bio_parsed_fkey") != fkey:
                     ext = up_bio.name.rsplit(".", 1)[-1].lower()
-                    raw_p = parse_uploaded_biochem_excel(up_bio, core_default_group if stage_obj else "") if ext in ("xlsx", "xls", "csv") else parse_pdf_or_image_protocol(up_bio.name, up_bio.getvalue(), stage_obj["title"] if stage_obj else "")
+                    raw_p = parse_analyzer_csv(up_bio.getvalue(), default_group=(core_default_group if stage_obj else "")) if ext == "csv" else (parse_uploaded_biochem_excel(up_bio, core_default_group if stage_obj else "") if ext in ("xlsx", "xls") else parse_pdf_or_image_protocol(up_bio.name, up_bio.getvalue(), stage_obj["title"] if stage_obj else ""))
                     st.session_state["bio_parsed_obj"] = audit_protocol_with_confidence(raw_p, "excel") if ext in ("xlsx", "xls", "csv") else raw_p
                     st.session_state["bio_parsed_fkey"] = fkey
                 protocol_obj = st.session_state.get("bio_parsed_obj")

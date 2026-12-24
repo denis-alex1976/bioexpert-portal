@@ -26,11 +26,12 @@ def save_protocol_template(raw_json: str) -> Dict[str, Any]:
 
 def parse_analyzer_csv(file_bytes: bytes, default_group: str = "") -> Dict[str, Any]:
     txt = ""
-    for enc in ("utf-8-sig", "utf-16", "utf-16-le", "cp1251", "utf-8"):
-        try:
-            cand = file_bytes.decode(enc)
-            if "\x00" not in cand: txt = cand; break
-        except Exception: continue
+    if file_bytes.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in file_bytes[:64]:
+        txt = file_bytes.decode("utf-16", errors="replace")
+    else:
+        for enc in ("utf-8-sig", "cp1251", "utf-8"):
+            try: txt = file_bytes.decode(enc); break
+            except Exception: continue
     lines = [l for l in txt.splitlines() if l.strip()]
     if not lines: return {"animals": [], "flagged_cells": [], "unknown_codes": []}
     delim = "	" if lines[0].count("	") >= 3 else (";" if lines[0].count(";") >= 3 else ",")
