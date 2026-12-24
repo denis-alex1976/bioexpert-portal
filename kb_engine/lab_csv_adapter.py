@@ -1,0 +1,153 @@
+import csv, json, re
+from pathlib import Path
+from typing import Any, Dict, List
+from kb_engine.biochem_protocol_loader import ALIAS_TO_CODE
+
+TPL_DIR = Path("knowledge_core/protocol_templates")
+
+def list_protocol_templates() -> List[Dict[str, Any]]:
+    TPL_DIR.mkdir(parents=True, exist_ok=True)
+    out = []
+    for p in sorted(TPL_DIR.glob("*.json")):
+        try:
+            obj = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(obj, dict) and obj.get("template_id"): out.append(obj)
+        except Exception: pass
+    return out
+
+def save_protocol_template(raw_json: str) -> Dict[str, Any]:
+    obj = json.loads(raw_json)
+    tid = re.sub(r"[^a-zA-Z0-9_-]", "_", str(obj.get("template_id") or "custom_tpl")).strip("_")
+    if not tid: raise ValueError("Missing template_id")
+    obj["template_id"] = tid
+    TPL_DIR.mkdir(parents=True, exist_ok=True)
+    (TPL_DIR / f"{tid}.json").write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+    return obj
+
+def parse_analyzer_csv(file_bytes: bytes, default_group: str = "") -> Dict[str, Any]:
+    txt = ""
+    for enc in ("utf-8-sig", "cp1251", "utf-8"):
+        try: txt = file_bytes.decode(enc); break
+        except Exception: continue
+    lines = [l for l in txt.splitlines() if l.strip()]
+    if not lines: return {"animals": [], "flagged_cells": [], "unknown_codes": []}
+    delim = "	" if lines[0].count("	") >= 3 else (";" if lines[0].count(";") >= 3 else ",")
+    rows = list(csv.reader(lines, delimiter=delim))
+    hdr = [c.strip().lower() for c in rows[0]]
+    animals_map: Dict[str, Dict[str, Any]] = {}
+    flagged, unk = [], set()
+    id_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?? ?????", "sample id", "?????", "?????"))), 1)
+    bc_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("????????", "barcode"))), 2)
+    an_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?????????", "item", "????", "??????????"))), -1)
+    val_col = next((i for i, h in enumerate(hdr) if any(k in h for k in ("?????", "result", "????"))), -1)
+    flg_col = next((i for i, h in enumerate(hdr) if "????" in h or "flag" in h), -1)
+    if an_col >= 0 and val_col >= 0:
+        for r in rows[1:]:
+            if len(r) <= max(an_col, val_col): continue
+            sid = str(r[id_col] if id_col < len(r) else "").strip() or "1"
+            bc = str(r[bc_col] if bc_col < len(r) else "").strip()
+            raw_test = str(r[an_col]).strip()
+            raw_val = str(r[val_col]).strip().replace(",", ".")
+            flg = str(r[flg_col]).strip() if (flg_col >= 0 and flg_col < len(r)) else ""
+            if not raw_test or not raw_val: continue
+            an_rec = animals_map.setdefault(sid, {"sample_no": sid, "animal_id": sid, "barcode": bc, "group": default_group, "values": {}, "text_overrides": {}, "cai_is_calc": False})
+            canon = ALIAS_TO_CODE.get(raw_test.lower()) or ALIAS_TO_CODE.get(raw_test.replace("Ⅱ", "II").lower())
+            if not canon: unk.add(raw_test); continue
+            try: v_num = float(raw_val)
+            except Exception: continue
+            an_rec["values"][canon] = v_num
+            if v_num < 0 or "<" in flg:
+                flagged.append({"sample_no": sid, "barcode": bc, "raw_test": raw_test, "canon": canon, "value": v_num, "flag": flg})
+    return {"animals": list(animals_map.values()), "flagged_cells": flagged, "unknown_codes": sorted(unk)}
+
+def compute_derived_and_hybrid_cai(animals: List[Dict[str, Any]]) -> None:
+    for a in animals:
+        v = a.setdefault("values", {})
+        if v.get("AST") is not None and v.get("ALT") and float(v["ALT"]) > 0: v["AST_ALT_RATIO"] = round(float(v["AST"]) / float(v["ALT"]), 1)
+        if v.get("CA") is not None and v.get("P") and float(v["P"]) > 0: v["CA_P_RATIO"] = round(float(v["CA"]) / float(v["P"]), 2)
+        if v.get("TP") is not None and v.get("ALB") is not None: v["GLOB"] = round(max(0.0, float(v["TP"]) - float(v["ALB"])), 1)
+        if v.get("ALB") is not None and v.get("GLOB") and float(v["GLOB"]) > 0: v["AG_RATIO"] = round(float(v["ALB"]) / float(v["GLOB"]), 2)
+        if v.get("CHOL") is not None and v.get("HDL") and float(v["HDL"]) > 0: v["ATHERO_INDEX"] = round((float(v["CHOL"]) - float(v["HDL"])) / float(v["HDL"]), 2)
+        if v.get("CA_ION") is None and v.get("CA") is not None:
+            alb_v = float(v["ALB"]) if v.get("ALB") is not None else 34.0
+            v["CA_ION"] = round(max(0.1, float(v["CA"]) * 0.48 - 0.005 * (alb_v - 34.0)), 2)
+            a["cai_is_calc"] = True
+
+def build_protocol_excel_bytes(animals: List[Dict[str, Any]], meta: Dict[str, str], tpl_spec: Dict[str, Any], group_refs_map: Dict[str, Dict[str, tuple]]) -> bytes:
+    import io, math
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+    from openpyxl.utils import get_column_letter
+    wb = Workbook(); ws = wb.active; ws.title = "Protocol"
+    step = int(tpl_spec.get("page_step_rows") or 63)
+    per_pg = int(tpl_spec.get("animals_per_page") or 15)
+    tot_pg = max(1, math.ceil(max(1, len(animals)) / per_pg))
+    thin = Side(style="thin", color="000000"); thick = Side(style="medium", color="000000")
+    b_thin = Border(left=thin, right=thin, top=thin, bottom=thin)
+    fill_gray5 = PatternFill("solid", fgColor="F2F2F2"); fill_gray15 = PatternFill("solid", fgColor="D9D9D9")
+    f_hdr = Font(name="Times New Roman", size=14, bold=True); f_lbl = Font(name="Times New Roman", size=10, bold=True)
+    f_val = Font(name="Times New Roman", size=11, bold=False); f_low = Font(name="Times New Roman", size=11, bold=True, color="0000FF")
+    f_high = Font(name="Times New Roman", size=11, bold=True, color="C00000"); f_note = Font(name="Times New Roman", size=8, italic=True)
+    std_list = tpl_spec.get("standard_analytes") or []
+    add_list = tpl_spec.get("additional_analytes") or []
+    for pg in range(tot_pg):
+        off = pg * step
+        chunk = animals[pg * per_pg : (pg + 1) * per_pg]
+        ws.merge_cells(start_row=2+off, start_column=11, end_row=2+off, end_column=21)
+        ws.cell(2+off, 11, "?????????? ???????????? ???????? ?????").font = f_hdr
+        ws.merge_cells(start_row=3+off, start_column=11, end_row=3+off, end_column=21)
+        ws.cell(3+off, 11, "???????? ???????? ?????").font = f_hdr
+        reqs = [("????????:", meta.get("customer", "??? ?????????-?????")), ("?????????:", meta.get("applicant", "")), ("??? ??????:", meta.get("act_no", "")), ("???? ?????? ????????????:", meta.get("sample_date", "")), ("???? ????????????:", meta.get("test_date", ""))]
+        for idx_r, (rl, rv) in enumerate(reqs):
+            ws.merge_cells(start_row=4+idx_r+off, start_column=2, end_row=4+idx_r+off, end_column=3)
+            ws.cell(4+idx_r+off, 2, rl).font = f_lbl
+            ws.merge_cells(start_row=4+idx_r+off, start_column=4, end_row=4+idx_r+off, end_column=10)
+            ws.cell(4+idx_r+off, 4, rv).font = f_val
+        ws.cell(4+off, 21, f"???.{pg+1}/{tot_pg}").font = f_lbl
+        ws.merge_cells(start_row=5+off, start_column=11, end_row=5+off, end_column=21)
+        ws.cell(5+off, 11, f"???????? ????????? {meta.get('protocol_no', '?___-?')}").font = f_hdr
+        ws.merge_cells(start_row=6+off, start_column=11, end_row=6+off, end_column=21)
+        ws.cell(6+off, 11, f"?? {meta.get('protocol_date', '')}").font = f_lbl
+        for r_idx, title_r in [(10, "?????????????? ????? ?????????"), (11, "???-??? ?????"), (12, "??????????????? ?????? / ???????")]:
+            ws.merge_cells(start_row=r_idx+off, start_column=2, end_row=r_idx+off, end_column=6)
+            ws.cell(r_idx+off, 2, title_r).font = f_lbl
+        ws.cell(13+off, 2, "?????? ???????????? ??????????").font = f_lbl; ws.cell(13+off, 3, "???").font = f_lbl
+        ws.cell(13+off, 4, "???. ???.").font = f_lbl; ws.cell(13+off, 5, "????. ???.").font = f_lbl; ws.cell(13+off, 6, "??. ???.").font = f_lbl
+        for j in range(per_pg):
+            col = 7 + j
+            ws.cell(14+off, col, pg * per_pg + j + 1 if j < len(chunk) else None).font = f_lbl
+            if j < len(chunk):
+                an = chunk[j]
+                for r_i, val_h in [(10, an.get("animal_id")), (11, an.get("barcode")), (12, an.get("group"))]:
+                    c_h = ws.cell(r_i+off, col, val_h); c_h.fill = fill_gray5; c_h.border = b_thin; c_h.alignment = Alignment(horizontal="center")
+        for item in (std_list + add_list):
+            rr = int(item["row"]) + off
+            canon = item["canon"]
+            ws.cell(rr, 2, item["full"]).font = f_val; ws.cell(rr, 3, item["short"]).font = f_val
+            ws.cell(rr, 4, item.get("min")).font = f_lbl; ws.cell(rr, 5, item.get("max")).font = f_lbl; ws.cell(rr, 6, item.get("unit")).font = f_val
+            has_any = False
+            for j in range(per_pg):
+                col = 7 + j; cell = ws.cell(rr, col); cell.border = b_thin; cell.alignment = Alignment(horizontal="center")
+                if j >= len(chunk): cell.fill = fill_gray15; continue
+                an = chunk[j]
+                t_ov = (an.get("text_overrides") or {}).get(canon)
+                val_f = (an.get("values") or {}).get(canon)
+                if t_ov:
+                    cell.value = t_ov; cell.font = f_val; has_any = True
+                elif val_f is not None:
+                    cell.value = round(float(val_f), int(item.get("digits", 2))) if int(item.get("digits", 2)) > 0 else int(round(float(val_f)))
+                    has_any = True
+                    g_refs = group_refs_map.get(str(an.get("group") or ""), {})
+                    r_pair = g_refs.get(canon) or (item.get("min"), item.get("max"))
+                    r_lo, r_hi = r_pair[0], r_pair[1]
+                    if r_lo is not None and float(val_f) < float(r_lo): cell.font = f_low
+                    elif r_hi is not None and float(val_f) > float(r_hi): cell.font = f_high
+                    else: cell.font = f_val
+                else:
+                    cell.fill = fill_gray15
+            if int(item["row"]) >= 41 and not has_any:
+                ws.row_dimensions[rr].hidden = True
+        ws.merge_cells(start_row=62+off, start_column=2, end_row=62+off, end_column=21)
+        ws.cell(62+off, 2, tpl_spec.get("footer_note", "")).font = f_note
+        ws.cell(63+off, 4, "?????????").font = f_lbl; ws.cell(63+off, 10, "???????, ??").font = f_lbl; ws.cell(63+off, 15, "???").font = f_lbl
+    bio = io.BytesIO(); wb.save(bio); return bio.getvalue()
