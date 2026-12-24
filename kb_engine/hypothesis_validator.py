@@ -304,3 +304,32 @@ def save_extracted_hypotheses_to_kb(
     finally:
         cx.close()
     return added, rejected
+
+def auto_extract_metrics_from_cards(cards: List[Dict[str, Any]], db_path: Path = DB_PATH) -> int:
+    if not cards or not db_path.exists(): return 0
+    _rx = re.compile(r"\b(NEFA|BHBA|BHB|Ca|Calcium|Mg|Magnesium|Glucose|GLU|AST|ALT|GGT|Bilirubin|Cholesterol|Triglycerides|Urea|Creatinine|TP|Albumin|Globulin|IgG|P|Phosphorus)\b[^.;\n]{0,35}?(?:([<>]=?|\u2265|\u2264)\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*[\u2013\u2014-]\s*(\d+(?:[.,]\d+)?))\s*(mmol/L|mEq/L|umol/L|\u03bcmol/L|mg/dL|g/L|U/L|IU/L)", re.I)
+    _cmap = {"bhba": "bhb", "calcium": "ca", "magnesium": "mg", "glucose": "glu", "phosphorus": "p", "total protein": "tp", "bilirubin": "bilirubin_total", "triglycerides": "triglycerides"}
+    cx = sqlite3.connect(str(db_path), timeout=10)
+    added = 0
+    for c in cards:
+        mf = str(c.get("mf_id") or "").strip()
+        txt = f"{c.get('fact_summary') or ''} {c.get('exact_quote') or ''}"
+        if not mf or not txt.strip(): continue
+        for m in _rx.finditer(txt):
+            raw_a = m.group(1).lower()
+            ac = _cmap.get(raw_a, raw_a)
+            op, v_s, v1, v2, un = m.group(2), m.group(3), m.group(4), m.group(5), m.group(6).replace("μ", "u")
+            mn, mx = None, None
+            if v1 and v2:
+                mn, mx = float(v1.replace(",", ".")), float(v2.replace(",", "."))
+            elif v_s:
+                val = float(v_s.replace(",", "."))
+                if op in ("<", "<=", "≤"): mx = val
+                else: mn = val
+            if mn is None and mx is None: continue
+            ex = cx.execute("SELECT 1 FROM metrics WHERE mf_id=? AND analyte_canon=? AND unit=? AND IFNULL(min_val,-1)=IFNULL(?,-1) AND IFNULL(max_val,-1)=IFNULL(?,-1)", (mf, ac, un, mn, mx)).fetchone()
+            if not ex:
+                cx.execute("INSERT INTO metrics (mf_id, analyte_canon, species, age_group, condition, unit, min_val, max_val, exact_val, source_table, status, source_tier) VALUES (?,?,'cattle','adult','card_auto_extracted',?,?,?,NULL,'card_text','unverified',?)", (mf, ac, un, mn, mx, str(c.get("source_tier") or "tier_2")))
+                added += 1
+    cx.commit(); cx.close()
+    return added

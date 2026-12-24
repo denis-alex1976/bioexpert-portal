@@ -52,7 +52,7 @@ DEEPSEEK_STATIC_SYSTEM_PROMPT = """Ты — главный научный ред
    - "modern_standard_note": если приведён устаревший стандарт/протокол (до 2005 г.), укажи "⚠️ Устаревший стандарт: ... | ✅ Действующий стандарт (NASEM 2021 / актуальная ветеринария): ..."; иначе ""
 6. Определи библиографию в "detected_citation": {"authors": "...", "year": "...", "title": "...", "journal": "..."}.
 7. Если в тексте есть [REFERENCES], выдели ТОП-5 самых ценных первоисточников в "recommended_sources": [{"citation": "...", "why_valuable": "...", "search_query": "..."}].
-8. ОПЦИОНАЛЬНО (ПРОМПТ v1.5, словарь v1.0.8): если фрагмент содержит чёткую клинико-патогенетическую модель лабораторного биохимического синдрома крови/сыворотки (с числовым или направленным сдвигом), добавь её в массив "hypotheses" (иначе верни "hypotheses": []). Правила для каждой гипотезы:
+8. ОБЯЗАТЕЛЬНО ПРИ НАЛИЧИИ ЧИСЛА (ПРОМПТ v1.5, словарь v1.0.9 — если есть маркер + числовой порог с единицей + клинический исход, сформируй гипотезу; если числового порога нет — верни hypotheses: [], не придумывай числа!): если фрагмент содержит чёткую клинико-патогенетическую модель лабораторного биохимического синдрома крови/сыворотки (с числовым или направленным сдвигом), добавь её в массив "hypotheses" (иначе верни "hypotheses": []). Правила для каждой гипотезы:
    - "code": уникальный осмысленный код с префиксом 'hyp_' (например hyp_prepartum_neb_ketosis_risk, hyp_dry_cow_subclinical_hypocalcemia); запрещено использовать sig_* в code;
    - "title": {"ru": "...", "en": "..."};
    - "species_shard": одно из ["cattle","swine","poultry","small_ruminants","equine","pets"]; "age_group": например "adult", "dry_cow" или "calf";
@@ -709,6 +709,12 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
             deduplicate_semantic_kb("", _auto_mode=True)
         else:
             KB_MAINT_FILE.write_text(json.dumps(ms, ensure_ascii=False, indent=2), encoding="utf-8")
+    if not is_dedup_rewrite and cards:
+        try:
+            from kb_engine.hypothesis_validator import auto_extract_metrics_from_cards
+            auto_extract_metrics_from_cards(cards)
+        except Exception:
+            pass
     if not is_dedup_rewrite and isinstance(scan_meta, dict) and scan_meta.get("_extracted_hypotheses"):
         try:
             from kb_engine.hypothesis_validator import save_extracted_hypotheses_to_kb
