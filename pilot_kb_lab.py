@@ -711,7 +711,23 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
             KB_MAINT_FILE.write_text(json.dumps(ms, ensure_ascii=False, indent=2), encoding="utf-8")
     if not is_dedup_rewrite and cards:
         try:
-            from kb_engine.hypothesis_validator import auto_extract_metrics_from_cards
+            from kb_engine.hypothesis_validator import auto_extract_metrics_from_cards, load_clinical_dictionaries
+            from kb_engine.kb_storage import get_kb_conn as _gkc_sm
+            _d_sm = load_clinical_dictionaries()
+            _amap = {str(k).strip().lower(): str(v).strip().lower() for k, v in (_d_sm.get("aliases") or {}).items()}
+            _scx = _gkc_sm()
+            for _c_sm in cards:
+                _mf = str(_c_sm.get("mf_id") or "AUTO-CARD").strip()
+                _st = str(_c_sm.get("source_tier") or "tier_2").strip()
+                for _item in (_c_sm.get("structured_metrics") or []):
+                    if not isinstance(_item, dict): continue
+                    _ra = str(_item.get("analyte") or "").strip()
+                    _mn, _mx, _ex = _item.get("min"), _item.get("max"), _item.get("exact")
+                    if not _ra or (_mn is None and _mx is None and _ex is None): continue
+                    _ac = _amap.get(_ra.lower(), _ra.lower())
+                    if not _scx.execute("SELECT 1 FROM metrics WHERE mf_id=? AND analyte_canon=? AND IFNULL(condition,'')=?", (_mf, _ac, str(_item.get("condition") or ""))).fetchone():
+                        _scx.execute("INSERT INTO metrics (mf_id, analyte_canon, species, age_group, condition, unit, min_val, max_val, exact_val, source_table, status, source_tier) VALUES (?,?,?,?,?,?,?,?,?,?,'unverified',?)", (_mf, _ac, str(_item.get("species") or ""), str(_item.get("age_group") or ""), str(_item.get("condition") or ""), str(_item.get("unit") or ""), _mn, _mx, _ex, str(_item.get("source_table") or ""), _st))
+            _scx.commit()
             auto_extract_metrics_from_cards(cards)
         except Exception:
             pass
