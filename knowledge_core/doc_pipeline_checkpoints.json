@@ -150,5 +150,41 @@
     "saved_cards": 1718,
     "spent_usd": 0.55786,
     "inherited_source": "Nasem 2021.pdf"
+  },
+  "a712b69afd1411dd001834b59d675ff76ddc03062fdc3fe66e3066caab69d12f": {
+    "file_name": "2017_Abdelli_Theriogenology_1.pdf",
+    "done_vols": [
+      1,
+      2
+    ],
+    "saved_cards": 39,
+    "spent_usd": 0.01541,
+    "inherited_source": "Ospina et al., 2010 — «Evaluation of nonesterified fatty acids and β-hydroxybutyrate in transition dairy cattle...» (J. Dairy Sci.)"
+  },
+  "12c8f5e5f0bd0c0520e62dbfe73f215cd38d55e750309f592a6311b94b38d2b9": {
+    "file_name": "10.-Ян-Гулсен-Сигналы-коров.pdf",
+    "done_vols": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "saved_cards": 238,
+    "spent_usd": 0.07022,
+    "inherited_source": "Практическое руководство по менеджменту в молочном животноводстве Ян Гулсен СИГНАЛЫ коров"
+  },
+  "6c1b5554ff150c5d06173d16473aa845bfe6ad575b3def250090af9cc5319e09": {
+    "file_name": "!-Биохимия в схемах и таблицах.pdf",
+    "done_vols": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "saved_cards": 123,
+    "spent_usd": 0.03545,
+    "inherited_source": "Биохимия в схемах и таблицах: пособие для студентов биол. фак., И.В. Семак и др., Минск 2011"
   }
 }
