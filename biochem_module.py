@@ -660,8 +660,20 @@ def render_biochem_module() -> None:
         "Сквозная система: выбор технологической группы и проблемы стада → задание на биохимию крови → "
         "анализ протокола (ядро v6.4 + референсы 13 групп + BMDB) → коррекция рациона или направление на ПЦР/ИФА."
     )
+    _contours = ["🩺 Кабинет ветврача (диагностика и интерпретация)"]
+    if has_access("bio_block_lab_gateway"):
+        _contours.append("🔬 Кабинет лаборатории (импорт CSV, бланк, ручной ввод)")
     if has_access("bio_block_kb_upload"):
+        _contours.append("🧠 Пополнение экспертной базы (Контур 1)")
+    _active_contour = st.radio("Рабочий контур модуля:", _contours, horizontal=True, key="bio_active_contour_sel") if len(_contours) > 1 else _contours[0]
+    if _active_contour.startswith("🧠"):
         render_kb_lb_updater_ui(parse_excel_fn=parse_uploaded_biochem_excel)
+        return
+    if _active_contour.startswith("🔬"):
+        from kb_engine.lab_gateway_ui import render_lab_gateway_ui
+        _g_refs = {g_lbl: g_cfg.get("refs", {}) for g_lbl, g_cfg in TECH_GROUPS.items()}
+        render_lab_gateway_ui(_g_refs, can_gen_tpl=has_access("bio_func_lab_template_gen"), on_send_to_interp=lambda p_obj: st.session_state.update({"lab_injected_protocol": p_obj, "bio_active_contour_sel": _contours[0]}))
+        return
 
     if "colostrum_to_zcm_bridge" in st.session_state:
         cb_br = st.session_state["colostrum_to_zcm_bridge"]
