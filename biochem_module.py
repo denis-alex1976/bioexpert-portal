@@ -846,6 +846,8 @@ def render_biochem_module() -> None:
         st.markdown("<div class='block-banner-green'>2️⃣ Загрузка протокола лаборатории и расчёт на ядре bio-expert_core</div>", unsafe_allow_html=True)
 
         protocol_obj: Optional[Dict[str, Any]] = None
+        import importlib, kb_engine.biochem_protocol_loader as _bpl_mod
+        importlib.reload(_bpl_mod)
         from kb_engine.biochem_protocol_loader import audit_protocol_with_confidence, parse_pdf_or_image_protocol, render_protocol_verification_ui, render_anonymized_manual_or_api_form, _log_c3_audit
         u_login = str((st.session_state.get("current_user") or {}).get("login", "vet_specialist"))
         if in_mode.startswith("Загрузить"):
