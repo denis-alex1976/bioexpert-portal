@@ -79,7 +79,7 @@ def _resolve_metric_ref(m_name: str, al: Dict[str, Any], core_refs: Dict[str, Tu
     if (str(al.get("reference_source") or "").startswith("biochem_") or str(al.get("reference_source") or "").startswith("MF-")) and b_code in core_refs:
         return core_refs[b_code][0], core_refs[b_code][1], "v6.4_main"
     for ac in (al.get("kb_analytes") or [m_name]):
-        r = cx.execute("SELECT MIN(min_val), MAX(max_val) FROM metrics WHERE LOWER(analyte_canon)=LOWER(?) AND min_val IS NOT NULL AND max_val IS NOT NULL", (ac,)).fetchone()
+        r = cx.execute("SELECT MIN(min_val), MAX(max_val) FROM metrics WHERE LOWER(analyte_canon)=LOWER(?) AND status IN ('verified','confirmed','partially_confirmed') AND (LOWER(IFNULL(species,'')) LIKE '%???%' OR LOWER(IFNULL(species,'')) LIKE '%cattle%' OR LOWER(IFNULL(species,'')) LIKE '%?????%' OR TRIM(IFNULL(species,''))='')", (ac,)).fetchone()
         if r and r[0] is not None and r[1] is not None and float(r[1]) > float(r[0]):
             return float(r[0]), float(r[1]), "kb_metrics"
     fb = al.get("fallback_ref")
