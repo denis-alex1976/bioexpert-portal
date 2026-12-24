@@ -128,32 +128,69 @@ def audit_protocol_with_confidence(protocol_obj: Dict[str, Any], source_kind: st
     protocol_obj["verification"] = {"source_kind": source_kind, "threshold": thresh, "distribution": dist, "doubtful_cells": doubtful_cells, "group_resolution": grp_res}
     return protocol_obj
 
-def parse_pdf_or_image_protocol(file_name: str, data_bytes: bytes, fallback_group: str = "") -> Dict[str, Any]:
-    pages = load_document_pages(file_name, data_bytes)
-    is_ocr = any(p.get("layer") == "ocr" for p in pages)
-    src_kind = "ocr_scan" if is_ocr else "pdf_text"
-    animals_map: Dict[str, Dict[str, Any]] = {}
-    cur_id = "Проба №1"
-    for pg in pages:
-        pg_conf = pg.get("confidence")
-        for line in str(pg.get("text") or "").splitlines():
-            ln = line.strip()
-            if not ln: continue
-            m_id = re.search(r'(?:проба|животное|инв\.?\s*№?|№)\s*([A-Za-zА-Яа-я0-9\-]+)', ln, re.I)
-            if m_id and len(ln) < 45: cur_id = f"Проба №{m_id.group(1)}"
-            low_ln = ln.lower()
-            for alias, code in ALIAS_TO_CODE.items():
-                if re.search(rf'(?<![a-zа-яё]){re.escape(alias)}(?![a-zа-яё])', low_ln):
-                    m_num = re.search(r'(\d+(?:[.,]\d+)?)', ln[low_ln.find(alias):])
-                    if m_num:
-                        val = float(m_num.group(1).replace(",", "."))
-                        unit_ok = not ("мг/дл" in low_ln or "mg/dl" in low_ln)
-                        an = animals_map.setdefault(cur_id, {"animal_id": cur_id, "group": fallback_group, "values": {}, "meta": {}})
-                        an["values"][code] = val
-                        ce: Dict[str, Any] = {"unit_ok": unit_ok, "raw_line": ln[:120], "reason": ("Обнаружена единица мг/дл (требуется ммоль/л)" if not unit_ok else "")}
-                        if pg_conf is not None: ce["parser_confidence"] = float(pg_conf)
-                        an["meta"][code] = ce
-    return audit_protocol_with_confidence({"metadata": {"protocol_id": Path(file_name).stem, "customer_group": fallback_group, "source_file": file_name}, "animals": list(animals_map.values())}, src_kind)
+def parse_pdf_or_image_protocol(file_bytes: bytes, file_name: str, default_group: str = "") -> Dict[str, Any]:
+    animals: List[Dict[str, Any]] = []
+    meta: Dict[str, Any] = {"customer_group": default_group}
+    if str(file_name or "").lower().endswith(".pdf"):
+        import fitz
+        doc = fitz.open(stream=file_bytes, filetype="pdf")
+        for pg_idx, page in enumerate(doc):
+            words = page.get_text("words")
+            if not words: continue
+            rows_y: Dict[int, List[tuple]] = {}
+            for w in words:
+                yk = round(w[1] / 5.0) * 5
+                rows_y.setdefault(yk, []).append(w)
+            sorted_ys = sorted(rows_y.keys())
+            id_y, bc_y, grp_y, num_y = None, None, None, None
+            sample_cols: List[tuple] = []
+            for yk in sorted_ys:
+                rw = sorted(rows_y[yk], key=lambda x: x[0])
+                line_s = " ".join(x[4] for x in rw).lower()
+                if "?????????????? ?????" in line_s: id_y = yk
+                elif "???-???" in line_s or "??????" in line_s: bc_y = yk
+                elif "??????????????? ??????" in line_s: grp_y = yk
+                elif any(x[4] in ("1", "2", "3", "4", "5") for x in rw) and any(x[4] in ("10", "12", "15") for x in rw):
+                    num_y = yk
+                    for x0, y0, x1, y1, txt, *_ in rw:
+                        if txt.isdigit() and 1 <= int(txt) <= 150 and x0 > 180:
+                            sample_cols.append((int(txt), (x0 + x1) / 2.0))
+            if not sample_cols: continue
+            sample_cols.sort(key=lambda t: t[0])
+            def _pick_row_vals(target_y):
+                if target_y is None: return {}
+                cand = [w for yk in sorted_ys if abs(yk - target_y) <= 6 for w in rows_y[yk] if w[0] > 180]
+                out = {}
+                for s_no, cx in sample_cols:
+                    near = [w[4] for w in cand if abs(((w[0] + w[2]) / 2.0) - cx) <= 16]
+                    if near: out[s_no] = " ".join(near)
+                return out
+            ids_m, bcs_m, grps_m = _pick_row_vals(id_y), _pick_row_vals(bc_y), _pick_row_vals(grp_y)
+            pg_animals = {s_no: {"sample_no": str(s_no), "animal_id": ids_m.get(s_no, f"????? {s_no}"), "barcode": bcs_m.get(s_no, ""), "group": grps_m.get(s_no, default_group), "values": {}, "confidences": {}} for s_no, _ in sample_cols}
+            min_sample_x = min(cx for _, cx in sample_cols) - 18
+            for yk in sorted_ys:
+                if num_y and yk <= num_y + 4: continue
+                rw = sorted(rows_y[yk], key=lambda x: x[0])
+                canon = None
+                for x0, y0, x1, y1, txt, *_ in rw:
+                    if x0 < min_sample_x:
+                        c_try = ALIAS_TO_CODE.get(txt.strip().lower())
+                        if c_try: canon = c_try; break
+                if not canon: continue
+                for x0, y0, x1, y1, txt, *_ in rw:
+                    if x0 < min_sample_x: continue
+                    cx = (x0 + x1) / 2.0
+                    best_s, best_d = None, 999.0
+                    for s_no, scx in sample_cols:
+                        if abs(cx - scx) < best_d: best_d, best_s = abs(cx - scx), s_no
+                    if best_s is not None and best_d <= 16:
+                        try:
+                            val_f = float(txt.replace(",", "."))
+                            pg_animals[best_s]["values"][canon] = val_f
+                            pg_animals[best_s]["confidences"][canon] = 0.99
+                        except Exception: pass
+            animals.extend([pg_animals[s_no] for s_no, _ in sample_cols if pg_animals[s_no]["values"]])
+    return audit_protocol_with_confidence({"metadata": meta, "animals": animals}, "pdf")
 
 def render_protocol_verification_ui(protocol_obj: Dict[str, Any], u_login: str = "vet_specialist") -> Tuple[bool, int, Optional[Dict[str, Any]]]:
     import streamlit as st

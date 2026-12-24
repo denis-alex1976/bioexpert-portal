@@ -153,26 +153,44 @@ def build_structured_lab_task(stage_obj: Dict[str, Any], selected_problems: List
     manual_items = [{"code": mc, "name": analyte_names.get(mc, mc), "why": "Добавлено врачом вручную"} for mc in manual_extra_codes if mc not in seen_early]
     return {"primary": [{"code": c, "name": analyte_names.get(c, c)} for c in primary_codes], "early": early_items, "manual": manual_items, "why_blocks": why_blocks, "missing_hints_ref": miss_refs}
 
+def _student_t_95(df: int) -> float:
+    _t = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 12: 2.179, 15: 2.131, 20: 2.086, 25: 2.060, 30: 2.042}
+    for k in sorted(_t.keys()):
+        if df <= k: return _t[k]
+    return 1.96
+
+def _calc_student_sample(n_total: int, n_sample: int) -> Dict[str, Any]:
+    import math
+    N = max(2, int(n_total)); cv, delta, n_rec = 0.18, 0.10, 12
+    for cand in range(2, N + 1):
+        t = _student_t_95(cand - 1)
+        if cand >= math.ceil((N * (t ** 2) * (cv ** 2)) / ((delta ** 2) * (N - 1) + (t ** 2) * (cv ** 2))):
+            n_rec = cand; break
+    n_rec = min(N, max(2, n_rec)); n_cur = max(1, min(N, int(n_sample)))
+    if n_cur == 1:
+        return {"n_rec": n_rec, "n_cur": 1, "conf_pct": round(min(25.0, 100.0 / N + 8.0), 1), "ci_half_pct": 100.0}
+    se_rel = (cv / math.sqrt(n_cur)) * math.sqrt(max(0.0, (N - n_cur) / max(1, N - 1)))
+    ci_half = round(_student_t_95(n_cur - 1) * se_rel * 100.0, 1)
+    conf_p = round(min(99.9, math.erf((delta / max(1e-6, se_rel)) / math.sqrt(2.0)) * 100.0), 1)
+    return {"n_rec": n_rec, "n_cur": n_cur, "conf_pct": conf_p, "ci_half_pct": ci_half}
+
 def render_sample_size_calculator(stage_obj: Optional[Dict[str, Any]] = None) -> None:
-    with st.expander("📐 Как правильно отобрать кровь и сколько голов исследовать (достоверность 95%)", expanded=False):
-        st.markdown("**Зачем и как отбирать пробы:** по 1–2 животным нельзя судить о рационе всей группы. Отбирайте кровь утром до кормления у клинически типичных животных одной технологической группы (не смешивая сухостой, новотельных и раздой).")
-        if stage_obj and stage_obj.get("sampling_regimen"):
-            st.info(f"🩸 **Регламент для группы «{stage_obj['title']}»:** {stage_obj['sampling_regimen']}")
-        c1, c2, c3 = st.columns(3)
-        n_grp = c1.number_input("Поголовье в группе (гол.):", min_value=5, max_value=5000, value=100, step=5, key="btb_ngrp")
-        p0_in = c2.slider("Ожидаемая доля нарушений (%):", min_value=5, max_value=60, value=20, step=5, key="btb_p0")
-        auto_rec = calc_sample_representativeness(int(n_grp), 10, float(p0_in), 95.0)["recommended_min_n"]
-        last_sig = (int(n_grp), int(p0_in))
-        if st.session_state.get("_btb_last_sig") != last_sig:
-            st.session_state["_btb_last_sig"] = last_sig
-            st.session_state["btb_nsmp"] = int(auto_rec)
-        n_smp = c3.number_input("Планируемое число проб (гол.):", min_value=1, max_value=int(n_grp), value=int(st.session_state.get("btb_nsmp", auto_rec)), step=1, key="btb_nsmp")
-        res = calc_sample_representativeness(int(n_grp), int(n_smp), float(p0_in), 95.0)
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Нужно отобрать (для 95% достоверности)", f"{res['recommended_min_n']} гол.")
-        m2.metric("Шанс выявить проблему при вашем числе проб", f"{res['detection_prob_pct']}%")
-        m3.metric("Доверительный интервал (ДИ 95%)", f"{res['wilson_ci_95'][0]}% – {res['wilson_ci_95'][1]}%")
-        st.caption("ℹ️ **Что означают цифры:** уровень достоверности **95%** — принятый стандарт для биологических и ветеринарных исследований. **Доверительный интервал (ДИ 95%)** — это разброс значений, в котором с вероятностью 95% находится реальный процент животных с отклонениями во всей группе.")
+    with st.expander("📐 Регламент отбора проб крови и расчёт достоверности (критерий Стьюдента)", expanded=False):
+        st.markdown("**Назначение:** оценка метаболического статуса каждого животного и всей группы.")
+        st.markdown("**Правила:** кровь берут утром до кормления внутри одной технологической группы.")
+        if stage_obj and stage_obj.get("sampling_regimen"): st.info(f"🩸 **{stage_obj['title']}:** {stage_obj['sampling_regimen']}")
+        c1, c2 = st.columns(2)
+        n_grp = c1.number_input("Поголовье в группе (гол.):", min_value=2, max_value=5000, value=100, step=5, key="btb_ngrp")
+        auto_rec = _calc_student_sample(int(n_grp), 1)["n_rec"]
+        if st.session_state.get("_btb_last_n") != int(n_grp): st.session_state["_btb_last_n"], st.session_state["btb_nsmp"] = int(n_grp), int(auto_rec)
+        n_smp = c2.number_input("Планируемое / факт. число проб (гол.):", min_value=1, max_value=int(n_grp), value=int(st.session_state.get("btb_nsmp", auto_rec)), step=1, key="btb_nsmp")
+        res = _calc_student_sample(int(n_grp), int(n_smp))
+        st.success(f"✅ Рекомендован отбор проб: **{res['n_rec']} гол.** (достоверность **95%** для экстраполяции на группу **{int(n_grp)} гол.**).")
+        m1, m2 = st.columns(2)
+        m1.metric("Достоверность переноса на группу", f"{res['conf_pct']}%")
+        m2.metric("Доверительный интервал (ДИ 95%)", f"±{res['ci_half_pct']}% от среднего")
+        if res["n_cur"] == 1: st.warning("⚠️ 1 проба характеризует только одну особь и не переносится на группу.")
+        st.caption("Достоверность по t-критерию Стьюдента (стандарт ≥95%). ДИ 95% — коридор истинного среднего всей группы.")
 
 def render_exclusion_rules_panel(protocol_obj: Dict[str, Any], tech_grp_label: str, stage_abbr: str) -> None:
     res_list = evaluate_exclusion_rules_on_protocol(protocol_obj, tech_grp_label, stage_abbr)
