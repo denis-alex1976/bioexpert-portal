@@ -859,7 +859,6 @@ def search_pilot_kb(query: str, species_filter: str = "Все", level_filter: st
     scored.sort(key=lambda x: -x[0])
     return [x[1] for x in scored]
 
-@st.cache_data(ttl=120, show_spinner=False)
 def fetch_deepseek_account_balance(api_key: str) -> Optional[Dict[str, Any]]:
     """Запрашивает актуальный баланс счёта DeepSeek API (/user/balance) по всем активным кошелькам."""
     if not api_key:
