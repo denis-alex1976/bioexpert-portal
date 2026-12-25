@@ -1,4 +1,4 @@
-from datetime import datetime
+﻿from datetime import datetime
 import re
 import json
 import os
@@ -653,30 +653,33 @@ def build_expert_biochem_report(animals_raw: List[Dict[str, Any]]) -> Dict[str, 
 
 
 def render_biochem_module() -> None:
-    """Модуль «Биоэксперт: Биохимия крови, диагностика кормления и дифференциальный анализ» с боковой фильтрацией и многогрупповым анализом."""
-    st.markdown("<div class='top-sticky-module-title'>🩸 Модуль «Биоэксперт: Биохимия крови и диагностика кормления»</div>", unsafe_allow_html=True)
-    log_activity(module_name="Биохимия крови")
-    st.caption(
-        "Сквозная система: выбор технологической группы и проблемы стада → задание на биохимию крови → "
-        "анализ протокола исследований → коррекция рациона или направление на ПЦР/ИФА."
-    )
-    _contours = ["🩺 Кабинет ветврача (диагностика и интерпретация)"]
-    if has_access("bio_block_lab_gateway"):
-        _contours.append("🔬 Кабинет лаборатории (импорт CSV, бланк, ручной ввод)")
-    if has_access("bio_block_kb_upload"):
-        _contours.append("🧠 Пополнение экспертной базы (Контур 1)")
-    if st.session_state.pop("_switch_to_doctor", False):
-        st.session_state["bio_active_contour_sel"] = _contours[0]
-    _active_contour = st.radio("Рабочий контур модуля:", _contours, horizontal=True, key="bio_active_contour_sel") if len(_contours) > 1 else _contours[0]
-    if _active_contour.startswith("🧠"):
-        render_kb_lb_updater_ui(parse_excel_fn=parse_uploaded_biochem_excel)
-        return
-    if _active_contour.startswith("🔬"):
+    st.markdown("<div class='module-banner'>🩸 МОДУЛЬ «БИОЭКСПЕРТ: БИОХИМИЯ КРОВИ И ДИАГНОСТИКА КОРМЛЕНИЯ»</div>", unsafe_allow_html=True)
+    st.markdown("**Биохимический профиль крови и метаболический аудит стада:**")
+    st.markdown("- **Оценка метаболического статуса** — анализ биохимических показателей крови каждого животного и технологической группы в целом.")
+    st.markdown("- **Выявление причин и механизмов сдвигов** — определение первичных метаболических, кормовых, органных и системных причин выявленных отклонений.")
+    st.markdown("- **Прогноз развития нарушений** — оценка рисков для продуктивности, воспроизводства и сохранности поголовья при сохранении текущего состояния.")
+    st.markdown("- **Адресные рекомендации** — план коррекции рациона, восстановления гомеостаза и дифференциальной диагностики (например, ПЦР/ИФА при исключении в этиологии выявленного отклонения кормового фактора).")
+    st.markdown("<style>div[data-testid='stButton']>button[kind='primary']{background:#8B1E24!important;border-color:#8B1E24!important;color:#fff!important;font-weight:700!important;}div[data-testid='stButton']>button[kind='secondary']{background:rgba(255,255,255,0.55)!important;border:1px solid #D1D5DB!important;color:#4B5563!important;}</style>", unsafe_allow_html=True)
+    _tabs = [("doc", "🩺 Кабинет специалиста")]
+    if has_access("bio_block_lab_gateway"): _tabs.append(("lab", "🔬 Кабинет лаборатории"))
+    if has_access("bio_block_kb_upload"): _tabs.append(("kb", "🧠 Пополнение экспертной базы"))
+    _cur_t = st.session_state.get("bio_tab_key", "doc")
+    if len(_tabs) > 1:
+        _bcols = st.columns(len(_tabs))
+        for _idx, (_tk, _tl) in enumerate(_tabs):
+            if _bcols[_idx].button(_tl, key=f"bio_nav_{_tk}", type=("primary" if _cur_t == _tk else "secondary"), use_container_width=True):
+                st.session_state["bio_tab_key"] = _tk; _cur_t = _tk; st.rerun()
+    if _cur_t == "kb" and has_access("bio_block_kb_upload"):
+        render_kb_lb_updater_ui(parse_excel_fn=parse_uploaded_biochem_excel); return
+    if _cur_t == "lab" and has_access("bio_block_lab_gateway"):
         import importlib, kb_engine.lab_csv_adapter as _lca_m, kb_engine.lab_gateway_ui as _lgu_m
         importlib.reload(_lca_m); importlib.reload(_lgu_m)
-        import importlib, kb_engine.lab_csv_adapter as _lca_m, kb_engine.lab_gateway_ui as _lgu_m
-        importlib.reload(_lca_m); importlib.reload(_lgu_m)
-        from kb_engine.lab_gateway_ui import render_lab_gateway_ui
+        from kb_engine.lifecycle_stages import load_cattle_stages
+        from kb_engine.doubt_matrix_engine import load_verified_v64_refs
+        _g_refs = {s["title"]: {k: (v[0], v[1]) for k, v in load_verified_v64_refs(s["title"]).items()} for s in load_cattle_stages()}
+        _lgu_m.render_lab_gateway_ui(_g_refs, can_gen_tpl=has_access("bio_func_lab_template_gen")); return
+        _g_refs = {s["title"]: {k: (v[0], v[1]) for k, v in load_verified_v64_refs(s["title"]).items()} for s in load_cattle_stages()}
+        _lgu_m.render_lab_gateway_ui(_g_refs, can_gen_tpl=has_access("bio_func_lab_template_gen")); return
         from kb_engine.lifecycle_stages import load_cattle_stages
         from kb_engine.doubt_matrix_engine import load_verified_v64_refs
         _g_refs = {s["title"]: {k: (v[0], v[1]) for k, v in load_verified_v64_refs(s["title"]).items()} for s in load_cattle_stages()}

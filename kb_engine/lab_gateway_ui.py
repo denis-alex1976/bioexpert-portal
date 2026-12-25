@@ -11,10 +11,12 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
     tpl_map = {t["template_id"]: t for t in tpls}
     c_t1, c_t2 = st.columns([2.5, 2.0], vertical_alignment="bottom")
     sel_tid = c_t1.selectbox("Шаблон бланка протокола:", list(tpl_map.keys()), key="lab_tpl_pick") if tpl_map else ""
-    with c_t2.expander("➕ Загрузить новый JSON-шаблон бланка"):
-        up_tpl = st.file_uploader("JSON-спецификация:", type=["json"], key="lab_up_tpl")
-        if up_tpl and st.button("Сохранить шаблон", key="lab_sv_tpl"):
-            save_protocol_template(up_tpl.getvalue().decode("utf-8")); st.rerun()
+    with c_t2.expander("➕ Загрузить новый шаблон (Excel + JSON)", expanded=False):
+        up_x = st.file_uploader("1. Эталонный бланк Excel (.xlsx):", type=["xlsx"], key="lab_up_tpl_xlsx")
+        up_j = st.file_uploader("2. JSON-описание структуры (.json):", type=["json"], key="lab_up_tpl_json")
+        if up_j and st.button("Сохранить шаблон", key="lab_sv_tpl"):
+            tid = save_protocol_template(up_j.getvalue().decode("utf-8"), excel_bytes=(up_x.getvalue() if up_x else b""))
+            st.success(f"Шаблон `{tid}` сохранён!"); st.rerun()
     m1, m2, m3, m4 = st.columns(4)
     meta = {
         "customer": m1.text_input("Заказчик:", value="ООО «Альгимед-Агро»", key="lab_m_cust"),
@@ -74,8 +76,42 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
                 if pd.notna(r_ser.get(ec)) and str(r_ser.get(ec)).strip() != "": animals[idx_r]["values"][ec] = float(r_ser[ec])
     compute_derived_and_hybrid_cai(animals)
     if any(a.get("cai_is_calc") for a in animals): st.caption("ℹ️ CAI рассчитан по Ca и альбумину.")
+    _u_obj = st.session_state.get("auth_user") or {}
+    _u_login = str(_u_obj.get("username") or st.session_state.get("username") or "guest")
+    _is_sa = (str(_u_obj.get("role") or "").lower() == "superadmin" or _u_login == "superadmin")
+    _c_type = "legal" if (str(_u_obj.get("account_type") or _u_obj.get("org_type") or "").lower() == "legal" or bool(_u_obj.get("org_name") or _u_obj.get("unp"))) else "individual"
+    _doc3_lbl = "Акт выполненных работ для юрлиц (PDF)" if _c_type == "legal" else "Отчёт о проделанной работе (PDF)"
+    _xls_bytes = build_protocol_excel_bytes(animals, meta, tpl_map[sel_tid], group_refs_map) if (can_gen_tpl and sel_tid in tpl_map) else b""
     b1, b2 = st.columns(2)
-    if can_gen_tpl and sel_tid in tpl_map:
-        b1.download_button("📥 Скачать Excel-протокол (.xlsx)", data=build_protocol_excel_bytes(animals, meta, tpl_map[sel_tid], group_refs_map), file_name=f"Protocol_{meta.get('protocol_no', 'lab')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="lab_dl_xlsx")
-    if on_send_to_interp and b2.button("🧠 Передать в интерпретацию", key="lab_to_interp"):
-        on_send_to_interp({"metadata": meta, "animals": animals})
+    if _xls_bytes: b1.download_button("📥 Скачать Excel-протокол (.xlsx)", data=_xls_bytes, file_name=f"Protocol_{meta.get('protocol_no', 'lab')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="lab_dl_xlsx", use_container_width=True)
+    if b2.button("📄 Сформировать документы", key="lab_make_docs", type="primary", use_container_width=True):
+        st.session_state["lab_docs_proto"] = {"metadata": meta, "animals": animals}; st.session_state.pop("lab_arch_id", None)
+    b2.markdown(f"<div style='color:#4B5563;font-size:0.86rem;font-style:italic;line-height:1.45;'>1. Краткое резюме (отклонения и выводы — PDF)<br/>2. Полная интерпретация (таблицы, графики, причины, прогноз, рекомендации — PDF)<br/>3. {_doc3_lbl}</div>", unsafe_allow_html=True)
+    if st.session_state.get("lab_docs_proto"):
+        from biochem_module import build_expert_biochem_report
+        from kb_engine.biochem_docs_generator import generate_three_biochem_pdfs
+        from kb_engine.biochem_archive_manager import save_archive_package, append_archive_delivery
+        _lp = st.session_state["lab_docs_proto"]; _rep = build_expert_biochem_report(_lp["animals"])
+        with st.container(border=True):
+            st.markdown("#### 📤 Отправка и скачивание сформированных документов")
+            _ch_sel = st.multiselect("Каналы отправки клиенту:", ["E-mail", "Viber", "Telegram"], default=st.session_state.get("lab_ch_sel", ["E-mail"]), key="lab_ch_sel")
+            _deliv = {}
+            if _ch_sel:
+                _cc = st.columns(len(_ch_sel))
+                for _ci, _cn in enumerate(_ch_sel):
+                    _v = _cc[_ci].text_input(f"{_cn} получателя:", key=f"lab_dst_{_cn}")
+                    if _v.strip(): _deliv[_cn] = _v.strip()
+            _dp = generate_three_biochem_pdfs(_lp, _rep, client_type=_c_type, delivery_channels=_deliv)
+            if "lab_arch_id" not in st.session_state:
+                st.session_state["lab_arch_id"] = save_archive_package(_u_login, str(_u_obj.get("org_name") or meta.get("applicant") or ""), _c_type, _lp, _dp, excel_bytes=_xls_bytes, delivery_info=_deliv)
+            if _deliv and st.button("✉️ Зафиксировать отправку в аккаунте и архиве", key="lab_log_deliv"):
+                append_archive_delivery(st.session_state["lab_arch_id"], _deliv); st.success("Отправка зафиксирована в архиве аккаунта!")
+            d1, d2, d3 = st.columns(3)
+            d1.download_button(f"📋 1. Резюме ({_dp['summary_pages']} стр., PDF)", data=_dp["summary_pdf"], file_name=f"{_dp['summary_no']}.pdf", mime="application/pdf", key="lab_dl_sum", use_container_width=True)
+            d2.download_button(f"📑 2. Полная интерпретация ({_dp['full_pages']} стр., PDF)", data=_dp["full_pdf"], file_name=f"{_dp['full_no']}.pdf", mime="application/pdf", key="lab_dl_full", use_container_width=True)
+            d3.download_button(f"💼 3. {_dp['act_no']} ({_dp['act_pages']} стр., PDF)", data=_dp["act_pdf"], file_name=f"{_dp['act_no']}.pdf", mime="application/pdf", key="lab_dl_act", use_container_width=True)
+    with st.expander("🗄️ Архив документов и отпечатков SHA-256" + (" (все аккаунты)" if _is_sa else " (мой аккаунт)"), expanded=False):
+        from kb_engine.biochem_archive_manager import list_archive_records
+        _recs = list_archive_records(_u_login, is_superadmin=_is_sa)
+        if _recs: st.dataframe(pd.DataFrame(_recs)[["id", "created_at", "owner_user", "org_name", "protocol_no", "samples_cnt", "sum_doc_no", "int_doc_no", "act_doc_no", "sha256_act", "delivery_channels_json"]], use_container_width=True, hide_index=True)
+        else: st.info("В архиве пока нет сформированных пакетов документов.")
