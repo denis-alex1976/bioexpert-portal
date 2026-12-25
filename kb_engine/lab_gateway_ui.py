@@ -12,37 +12,40 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
     tpls = list_protocol_templates()
     tpl_map = {t["template_id"]: t for t in tpls}
     sel_tid = "cattle_biochemistry_protocol_v1" if "cattle_biochemistry_protocol_v1" in tpl_map else (list(tpl_map.keys())[0] if tpl_map else "")
-    if opts.get("tpl_select") and tpl_map:
-        sel_tid = st.selectbox("Шаблон бланка протокола:", list(tpl_map.keys()), index=list(tpl_map.keys()).index(sel_tid), format_func=lambda x: f"{x} — {tpl_map[x].get('template_name', '')}", key="lab_tpl_sel")
-    if opts.get("tpl_clone") or opts.get("tpl_upload"):
-        t_cols = st.columns(2 if (opts.get("tpl_clone") and opts.get("tpl_upload")) else 1)
-        ci = 0
-        if opts.get("tpl_clone"):
-            with t_cols[ci].expander("🧬 Изменить / клонировать шаблон под другой вид", expanded=False):
-                sp_new = st.text_input("Название вида в шапке (напр. СВИНЕЙ):", key="lab_clone_sp")
-                id_new = st.text_input("Код шаблона (напр. swine_biochem_v1):", key="lab_clone_id")
-                if sp_new.strip() and id_new.strip() and st.button("Создать копию шаблона", key="lab_clone_btn"):
-                    import copy, json; _cl = copy.deepcopy(tpl_map[sel_tid]); _cl["template_id"] = id_new.strip(); _cl["template_name"] = f"Протокол ({sp_new.strip()})"; _cl["species_title"] = sp_new.strip().upper()
-                    save_protocol_template(json.dumps(_cl, ensure_ascii=False)); st.success(f"Шаблон `{id_new.strip()}` создан!"); st.rerun()
-            ci += 1
-        if opts.get("tpl_upload"):
-            with t_cols[ci].expander("➕ Загрузить новый шаблон (Excel + JSON)", expanded=False):
-                up_x = st.file_uploader("1. Эталонный бланк Excel (.xlsx):", type=["xlsx"], key="lab_up_tpl_xlsx")
-                up_j = st.file_uploader("2. JSON-описание (.json):", type=["json"], key="lab_up_tpl_json")
-                if up_j and st.button("Сохранить шаблон", key="lab_sv_tpl"):
-                    tid = save_protocol_template(up_j.getvalue().decode("utf-8"), excel_bytes=(up_x.getvalue() if up_x else b"")); st.success(f"Шаблон `{tid}` сохранён!"); st.rerun()
-    meta = {"customer": "ООО «Альгимед-Агро»", "applicant": "", "protocol_no": "№401-Б", "protocol_date": "", "act_no": "", "act_date": "", "sample_date": "", "test_date": ""}
+    if opts.get("tpl_select") or opts.get("tpl_clone") or opts.get("tpl_upload"):
+        with st.container(border=True):
+            if opts.get("tpl_select") and tpl_map:
+                sel_tid = st.selectbox("Шаблон бланка протокола:", list(tpl_map.keys()), index=list(tpl_map.keys()).index(sel_tid), format_func=lambda x: f"{x} — {tpl_map[x].get('template_name', '')}", key="lab_tpl_sel")
+            if opts.get("tpl_clone") or opts.get("tpl_upload"):
+                t_cols = st.columns(2 if (opts.get("tpl_clone") and opts.get("tpl_upload")) else 1); ci = 0
+                if opts.get("tpl_clone"):
+                    with t_cols[ci].expander("🧬 Изменить / клонировать шаблон под другой вид", expanded=False):
+                        sp_new = st.text_input("Название вида в шапке (напр. СВИНЕЙ):", key="lab_clone_sp")
+                        id_new = st.text_input("Код шаблона (напр. swine_biochem_v1):", key="lab_clone_id")
+                        if sp_new.strip() and id_new.strip() and st.button("Создать копию шаблона", key="lab_clone_btn"):
+                            import copy, json; _cl = copy.deepcopy(tpl_map[sel_tid]); _cl["template_id"] = id_new.strip(); _cl["template_name"] = f"Протокол ({sp_new.strip()})"; _cl["species_title"] = sp_new.strip().upper()
+                            save_protocol_template(json.dumps(_cl, ensure_ascii=False)); st.success(f"Шаблон `{id_new.strip()}` создан!"); st.rerun()
+                    ci += 1
+                if opts.get("tpl_upload"):
+                    with t_cols[ci].expander("➕ Загрузить новый шаблон (Excel + JSON)", expanded=False):
+                        up_x = st.file_uploader("1. Эталонный бланк Excel (.xlsx):", type=["xlsx"], key="lab_up_tpl_xlsx")
+                        up_j = st.file_uploader("2. JSON-описание (.json):", type=["json"], key="lab_up_tpl_json")
+                        if up_j and st.button("Сохранить шаблон", key="lab_sv_tpl"):
+                            tid = save_protocol_template(up_j.getvalue().decode("utf-8"), excel_bytes=(up_x.getvalue() if up_x else b"")); st.success(f"Шаблон `{tid}` сохранён!"); st.rerun()
+    meta = {"party_role": "Заказчик", "customer": "ООО «Альгимед-Агро»", "applicant": "", "protocol_no": "№401-Б", "protocol_date": "", "act_no": "", "act_date": "", "sample_date": "", "test_date": ""}
     if opts.get("header_fields"):
-        r1, r2, r3, r4 = st.columns(4)
-        meta["customer"] = r1.text_input("Заказчик:", value=meta["customer"], key="lab_m_cust")
-        meta["applicant"] = r2.text_input("Заявитель (хозяйство):", value="", key="lab_m_app")
-        meta["protocol_no"] = r3.text_input("№ протокола:", value=meta["protocol_no"], key="lab_m_pno")
-        meta["protocol_date"] = r4.text_input("Дата протокола:", value="", key="lab_m_pdt")
-        d0, d1, d2, d3 = st.columns(4)
-        meta["act_no"] = d0.text_input("Акт отбора (№):", value="", key="lab_m_act")
-        meta["act_date"] = d1.text_input("Дата акта отбора:", value="", key="lab_m_ad")
-        meta["sample_date"] = d2.text_input("Дата получения биоматериала:", value="", key="lab_m_sd")
-        meta["test_date"] = d3.text_input("Дата исследования:", value="", key="lab_m_td")
+        with st.container(border=True):
+            meta["party_role"] = st.radio("Сторона в первой строке шапки:", ["Заказчик", "Исполнитель"], horizontal=True, key="lab_party_role")
+            r1, r2, r3, r4 = st.columns(4)
+            meta["customer"] = r1.text_input(f"{meta['party_role']}:", value=meta["customer"], key="lab_m_cust")
+            meta["applicant"] = r2.text_input("Заявитель (хозяйство):", value="", key="lab_m_app")
+            meta["protocol_no"] = r3.text_input("№ протокола:", value=meta["protocol_no"], key="lab_m_pno")
+            meta["protocol_date"] = r4.text_input("Дата протокола:", value="", key="lab_m_pdt")
+            d0, d1, d2, d3 = st.columns(4)
+            meta["act_no"] = d0.text_input("Акт отбора (№):", value="", key="lab_m_act")
+            meta["act_date"] = d1.text_input("Дата акта отбора:", value="", key="lab_m_ad")
+            meta["sample_date"] = d2.text_input("Дата получения биоматериала:", value="", key="lab_m_sd")
+            meta["test_date"] = d3.text_input("Дата исследования:", value="", key="lab_m_td")
     sel_grp, grp_names = "", (list(group_refs_map.keys()) or ["Общая группа КРС"])
     src_mode = st.radio("Источник данных:", ["Выгрузка CSV анализатора", "Ручное заполнение"], horizontal=True, key="lab_src_m") if opts.get("input_mode") else "Выгрузка CSV анализатора"
     animals, flagged = [], []

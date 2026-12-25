@@ -121,7 +121,7 @@ def build_protocol_excel_bytes(animals: List[Dict[str, Any]], meta: Dict[str, st
         off = pg * step; chunk = animals[pg * per_pg : (pg + 1) * per_pg]
         ws.merge_cells(start_row=2+off, start_column=11, end_row=2+off, end_column=21); ws.cell(2+off, 11, "РЕЗУЛЬТАТЫ ИССЛЕДОВАНИЙ БИОХИМИИ КРОВИ").font = f_hdr
         ws.merge_cells(start_row=3+off, start_column=11, end_row=3+off, end_column=21); ws.cell(3+off, 11, str(tpl_spec.get("species_title") or "КРУПНОГО РОГАТОГО СКОТА").upper()).font = f_hdr
-        reqs = [("Заказчик:", meta.get("customer", "")), ("Заявитель:", meta.get("applicant", "")), ("Акт отбора:", act_str), ("Дата отбора биоматериала:", meta.get("sample_date", "")), ("Дата исследования:", meta.get("test_date", ""))]
+        reqs = [(f"{meta.get('party_role') or 'Заказчик'}:", meta.get("customer", "")), ("Заявитель:", meta.get("applicant", "")), ("Акт отбора:", act_str), ("Дата отбора биоматериала:", meta.get("sample_date", "")), ("Дата исследования:", meta.get("test_date", ""))]
         for idx_r, (rl, rv) in enumerate(reqs):
             ws.merge_cells(start_row=4+idx_r+off, start_column=2, end_row=4+idx_r+off, end_column=3); ws.cell(4+idx_r+off, 2, rl).font = f_lbl
             ws.merge_cells(start_row=4+idx_r+off, start_column=4, end_row=4+idx_r+off, end_column=10); ws.cell(4+idx_r+off, 4, rv).font = f_val
