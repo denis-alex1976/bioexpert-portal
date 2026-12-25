@@ -673,8 +673,8 @@ def render_biochem_module() -> None:
         importlib.reload(_lca_m); importlib.reload(_lgu_m)
         from kb_engine.lifecycle_stages import load_cattle_stages
         from kb_engine.doubt_matrix_engine import load_verified_v64_refs
-        _g_refs = {s["title"]: {k: (v[0], v[1]) for k, v in load_verified_v64_refs(s["title"]).items()} for s in load_cattle_stages()}
-        _lgu_m.render_lab_gateway_ui(_g_refs, can_gen_tpl=has_access("bio_func_lab_template_gen"), lab_opts={"tpl_select": has_access("bio_func_lab_tpl_select"), "tpl_clone": has_access("bio_func_lab_tpl_clone"), "tpl_upload": has_access("bio_func_lab_tpl_upload"), "header_fields": has_access("bio_func_lab_header_fields"), "input_mode": has_access("bio_func_lab_input_mode")}); return
+        _g_refs = {s["title"]: dict(load_verified_v64_refs(s["title"])) for s in load_cattle_stages()}
+        _lgu_m.render_lab_gateway_ui(_g_refs, can_gen_tpl=has_access("bio_func_lab_template_gen"), lab_opts={"tpl_select": has_access("bio_func_lab_tpl_select"), "tpl_clone": has_access("bio_func_lab_tpl_clone"), "tpl_upload": has_access("bio_func_lab_tpl_upload"), "header_fields": has_access("bio_func_lab_header_fields"), "input_mode": has_access("bio_func_lab_input_mode"), "profiles": has_access("bio_func_lab_profiles"), "custom_groups": has_access("bio_func_lab_custom_groups")}); return
         _g_refs = {s["title"]: {k: (v[0], v[1]) for k, v in load_verified_v64_refs(s["title"]).items()} for s in load_cattle_stages()}
         _lgu_m.render_lab_gateway_ui(_g_refs, can_gen_tpl=has_access("bio_func_lab_template_gen")); return
         from kb_engine.lifecycle_stages import load_cattle_stages

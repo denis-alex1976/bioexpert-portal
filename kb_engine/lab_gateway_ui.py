@@ -48,37 +48,49 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
             meta["act_date"] = d1.text_input("Дата акта отбора:", value="", key="lab_m_ad")
             meta["sample_date"] = d2.text_input("Дата получения биоматериала:", value="", key="lab_m_sd")
             meta["test_date"] = d3.text_input("Дата испытания:", value="", key="lab_m_td")
-    sel_grp, grp_names = "", (list(group_refs_map.keys()) or ["Общая группа КРС"])
+    _u_obj = st.session_state.get("auth_user") or {}
+    _u_login = str(_u_obj.get("username") or st.session_state.get("username") or "guest")
+    _org_name = str(_u_obj.get("org_name") or meta.get("applicant") or "")
+    _client_lbl = _org_name or str(_u_obj.get("full_name") or _u_login)
+    from kb_engine.lab_profiles_and_groups import get_full_analyte_catalog, list_custom_tech_groups
+    from kb_engine.lab_libraries_ui import render_profiles_and_groups_panels
+    all_group_refs = dict(group_refs_map)
+    for _cg in list_custom_tech_groups(_u_login, _org_name): all_group_refs[_cg["group_name"]] = _cg["refs"]
+    grp_names = list(all_group_refs.keys()) or ["Общая группа КРС"]
+    sel_grp = st.session_state.get("lab_grp_sel") or grp_names[0]
+    _man_codes = render_profiles_and_groups_panels(all_group_refs, sel_grp, _u_login, _org_name, _client_lbl, show_profiles=opts.get("profiles", True), show_groups=opts.get("custom_groups", True))
+    _cat_map = {x["canon"]: x for x in get_full_analyte_catalog()}
+    if not _man_codes: _man_codes = list(_cat_map.keys())[:21]
     src_mode = st.radio("Источник данных:", ["Выгрузка CSV анализатора", "Ручное заполнение"], horizontal=True, key="lab_src_m") if opts.get("input_mode") else "Выгрузка CSV анализатора"
     animals, flagged = [], []
     if src_mode.startswith("Выгрузка"):
         up_csv = st.file_uploader("CSV / TXT файл с прибора:", type=["csv", "txt", "tsv"], key="lab_up_csv")
         if up_csv:
-            parsed = parse_analyzer_csv(up_csv.getvalue(), default_group=def_grp)
-            animals, flagged = parsed["animals"], parsed["flagged_cells"]
-            if parsed.get("unknown_codes"): st.warning(f"⚠️ Новые коды вне словаря: `{', '.join(parsed['unknown_codes'])}`")
+            parsed = parse_analyzer_csv(up_csv.getvalue(), default_group="")
+            animals, flagged = parsed.get("animals", []), parsed.get("flagged_cells", [])
     else:
-        mg1, mg2 = st.columns([2.2, 1.0])
-        sel_grp = mg1.selectbox("Технологическая группа животных (для ручного ввода):", grp_names, key="lab_grp_sel")
-        n_rows = mg2.number_input("Количество проб:", min_value=1, max_value=150, value=5, key="lab_man_cnt")
-        _man_codes = [it["canon"] for it in (tpl_map.get(sel_tid, {}).get("standard_analytes") or [])[:16]] or ["AST", "ALT", "GGT", "BIL_T", "CHOL", "TRIG", "CREA", "UREA", "CA", "P", "MG", "FE", "GLU", "TP", "ALB", "GLOB"]
-        base_df = pd.DataFrame([{"№": i+1, "Инв. номер": f"{i+1:03d}", "Бар-код": f"{i+1:03d}", "Группа": sel_grp, **{c: None for c in _man_codes}} for i in range(int(n_rows))])
-        ed_df = st.data_editor(base_df, use_container_width=True, hide_index=True, key="lab_man_ed")
-        g_r = group_refs_map.get(sel_grp, {})
-        def _hl_cell(val, col):
-            if col not in g_r or val is None or pd.isna(val): return ""
-            try: vf = float(val)
-            except Exception: return "background-color:#FEE2E2;color:#991B1B;font-weight:700;"
-            if vf < 0: return "background-color:#FEE2E2;color:#991B1B;font-weight:700;"
-            lo, hi = g_r[col][0], g_r[col][1]
-            if lo is not None and vf < float(lo): return "background-color:#DBEAFE;color:#1E40AF;font-weight:700;"
-            if hi is not None and vf > float(hi): return "background-color:#FEE2E2;color:#991B1B;font-weight:700;"
-            return ""
-        st.caption("Контроль значений (красный фон — < 0 или выше нормы, синий — ниже нормы):")
-        st.dataframe(ed_df.style.apply(lambda s: [_hl_cell(v, s.name) for v in s], axis=0), use_container_width=True, hide_index=True)
-        for _, r in ed_df.iterrows():
-            vals = {c: float(r[c]) for c in _man_codes if pd.notna(r.get(c))}
-            if vals: animals.append({"sample_no": str(r["№"]), "animal_id": str(r["Инв. номер"]), "barcode": str(r["Бар-код"]), "group": str(r.get("Группа") or sel_grp), "values": vals, "text_overrides": {}, "cai_is_calc": False})
+        with st.container(border=True):
+            mg1, mg2 = st.columns([2.2, 1.0])
+            sel_grp = mg1.selectbox("Технологическая группа животных (включая библиотеку аккаунта):", grp_names, key="lab_grp_sel")
+            n_rows = mg2.number_input("Количество проб:", min_value=1, max_value=150, value=5, key="lab_man_cnt")
+            col_cfg = {c: st.column_config.NumberColumn(_cat_map[c]["short"], help=_cat_map[c]["full"]) for c in _man_codes if c in _cat_map}
+            base_df = pd.DataFrame([{"№": i+1, "Инв. номер": f"{i+1:03d}", "Бар-код": f"{i+1:03d}", "Группа": sel_grp, **{c: None for c in _man_codes if c in _cat_map}} for i in range(int(n_rows))])
+            ed_df = st.data_editor(base_df, column_config=col_cfg, use_container_width=True, hide_index=True, key="lab_man_ed")
+            g_r = all_group_refs.get(sel_grp, {})
+            def _hl_cell(val, col):
+                if col not in g_r or val is None or pd.isna(val): return ""
+                try: vf = float(val)
+                except Exception: return "background-color:#FEE2E2;color:#991B1B;font-weight:700;"
+                if vf < 0: return "background-color:#FEE2E2;color:#991B1B;font-weight:700;"
+                lo, hi = g_r[col][0], g_r[col][1]
+                if lo is not None and vf < float(lo): return "background-color:#DBEAFE;color:#1E40AF;font-weight:700;"
+                if hi is not None and vf > float(hi): return "background-color:#FEE2E2;color:#991B1B;font-weight:700;"
+                return ""
+            st.caption("Контроль значений (красный — < 0 или выше нормы, синий — ниже нормы):")
+            st.dataframe(ed_df.style.apply(lambda s: [_hl_cell(v, s.name) for v in s], axis=0), column_config=col_cfg, use_container_width=True, hide_index=True)
+            for _, r in ed_df.iterrows():
+                vals = {c: float(r[c]) for c in _man_codes if c in _cat_map and pd.notna(r.get(c))}
+                if vals: animals.append({"sample_no": str(r["№"]), "animal_id": str(r["Инв. номер"]), "barcode": str(r["Бар-код"]), "group": str(r.get("Группа") or sel_grp), "values": vals, "text_overrides": {}, "cai_is_calc": False})
     if not animals:
         if src_mode.startswith("Выгрузка") and up_csv: st.warning("⚠️ Не удалось распознать пробы в CSV. Проверьте структуру колонок файла.")
         return
