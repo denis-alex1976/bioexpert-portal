@@ -1303,7 +1303,7 @@ def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20, 
     done_v = ck.get("done_vols", [])
     done_set = set(done_v)
     rem_pages = sum((pe - ps + 1) for idx_v, (ps, pe) in enumerate(vols, 1) if idx_v not in done_set)
-    sec_pg = (6.5 * ocr_ratio) + (18.0 * dens_k) + (14.0 * (1.0 + 0.5 * tbl_ratio)) + (16.0 if ai_audit else 0.0)
+    sec_pg = ((8.5 * ocr_ratio) + (18.0 * dens_k) + (14.0 * (1.0 + 0.5 * tbl_ratio)) + (16.0 if ai_audit else 0.0)) / 6.0
     try:
         from kb_engine.kb_storage import get_kb_conn
         _hrow = get_kb_conn().execute("SELECT SUM(elapsed_sec), SUM(pages) FROM ingest_runs WHERE pages > 0 AND elapsed_sec > 0").fetchone()
