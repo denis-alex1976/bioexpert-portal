@@ -655,12 +655,8 @@ def build_expert_biochem_report(animals_raw: List[Dict[str, Any]]) -> Dict[str, 
 def render_biochem_module() -> None:
     st.markdown("<div class='top-sticky-module-title'>🩸 Модуль «Биоэксперт: Биохимия крови и диагностика кормления»</div>", unsafe_allow_html=True)
     log_activity(module_name="Биохимия крови")
-    st.markdown("**Биохимический профиль крови и метаболический аудит стада:**")
-    st.markdown("- **Оценка метаболического статуса** — анализ биохимических показателей крови каждого животного и технологической группы в целом.")
-    st.markdown("- **Выявление причин и механизмов сдвигов** — определение первичных метаболических, кормовых, органных и системных причин выявленных отклонений.")
-    st.markdown("- **Прогноз развития нарушений** — оценка рисков для продуктивности, воспроизводства и сохранности поголовья при сохранении текущего состояния.")
-    st.markdown("- **Адресные рекомендации** — план коррекции рациона, восстановления гомеостаза и дифференциальной диагностики (например, ПЦР/ИФА при исключении в этиологии выявленного отклонения кормового фактора).")
-    st.markdown("<style>div[data-testid='stButton']>button[kind='primary']{background:#8B1E24!important;border-color:#8B1E24!important;color:#fff!important;font-weight:700!important;}div[data-testid='stButton']>button[kind='secondary']{background:rgba(255,255,255,0.55)!important;border:1px solid #D1D5DB!important;color:#4B5563!important;}</style>", unsafe_allow_html=True)
+    st.markdown("<div style='line-height:1.42;font-size:0.95rem;margin-bottom:8px;'><b>Биохимический профиль крови и метаболический аудит стада:</b><br/>• <b>Оценка метаболического статуса</b> — анализ биохимических показателей крови каждого животного и технологической группы в целом.<br/>• <b>Выявление причин и механизмов сдвигов</b> — определение первичных метаболических, кормовых, органных и системных причин выявленных отклонений.<br/>• <b>Прогноз развития нарушений</b> — оценка рисков для продуктивности, воспроизводства и сохранности поголовья при сохранении текущего состояния.<br/>• <b>Адресные рекомендации</b> — план коррекции рациона, восстановления гомеостаза и дифференциальной диагностики<br/>(например, ПЦР/ИФА при исключении в этиологии выявленного отклонения кормового фактора).</div>", unsafe_allow_html=True)
+    st.markdown("<style>div[data-testid='stButton']>button[kind='primary']{background:#8B1E24!important;border-color:#8B1E24!important;color:#fff!important;font-weight:700!important;}div[data-testid='stButton']>button[kind='secondary']{background:#F3F4F6!important;border:1px solid #9CA3AF!important;color:#374151!important;font-weight:500!important;}</style>", unsafe_allow_html=True)
     _tabs = [("doc", "🩺 Кабинет специалиста")]
     if has_access("bio_block_lab_gateway"): _tabs.append(("lab", "🔬 Кабинет лаборатории"))
     if has_access("bio_block_kb_upload"): _tabs.append(("kb", "🧠 Пополнение экспертной базы"))

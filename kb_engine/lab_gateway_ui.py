@@ -11,26 +11,29 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
     tpl_map = {t["template_id"]: t for t in tpls}
     c_t1, c_t2 = st.columns([2.5, 2.0], vertical_alignment="bottom")
     sel_tid = c_t1.selectbox("Шаблон бланка протокола:", list(tpl_map.keys()), key="lab_tpl_pick") if tpl_map else ""
-    with c_t2.expander("➕ Загрузить новый шаблон (Excel + JSON)", expanded=False):
-        up_x = st.file_uploader("1. Эталонный бланк Excel (.xlsx):", type=["xlsx"], key="lab_up_tpl_xlsx")
-        up_j = st.file_uploader("2. JSON-описание структуры (.json):", type=["json"], key="lab_up_tpl_json")
-        if up_j and st.button("Сохранить шаблон", key="lab_sv_tpl"):
-            tid = save_protocol_template(up_j.getvalue().decode("utf-8"), excel_bytes=(up_x.getvalue() if up_x else b""))
-            st.success(f"Шаблон `{tid}` сохранён!"); st.rerun()
-    m1, m2, m3, m4 = st.columns(4)
-    meta = {
-        "customer": m1.text_input("Заказчик:", value="ООО «Альгимед-Агро»", key="lab_m_cust"),
-        "applicant": m2.text_input("Заявитель (хозяйство):", value="", key="lab_m_app"),
-        "protocol_no": m3.text_input("№ протокола:", value="№401-Б", key="lab_m_pno"),
-        "act_no": m4.text_input("Акт отбора:", value="", key="lab_m_act"),
-    }
+    with c_t2.expander("➕ Шаблон под другой вид животных / загрузка", expanded=False):
+        st.caption("Клонируйте действующий бланк под новый вид животных (свиньи, птица, лошади) или загрузите пару Excel + JSON:")
+        sp_new = st.text_input("Название вида в шапке (напр. СВИНЕЙ):", key="lab_clone_sp")
+        id_new = st.text_input("Код шаблона (латиницей, напр. swine_biochem_v1):", key="lab_clone_id")
+        if sp_new.strip() and id_new.strip() and st.button("🧬 Создать копию шаблона", key="lab_clone_btn"):
+            import copy, json; _cl = copy.deepcopy(tpl_map[sel_tid]); _cl["template_id"] = id_new.strip(); _cl["template_name"] = f"Протокол ({sp_new.strip()})"; _cl["species_title"] = sp_new.strip().upper()
+            save_protocol_template(json.dumps(_cl, ensure_ascii=False)); st.success(f"Шаблон `{id_new.strip()}` создан!"); st.rerun()
+        up_x = st.file_uploader("Или загрузите Excel (.xlsx):", type=["xlsx"], key="lab_up_tpl_xlsx")
+        up_j = st.file_uploader("И JSON-описание (.json):", type=["json"], key="lab_up_tpl_json")
+        if up_j and st.button("Сохранить загруженный шаблон", key="lab_sv_tpl"):
+            tid = save_protocol_template(up_j.getvalue().decode("utf-8"), excel_bytes=(up_x.getvalue() if up_x else b"")); st.success(f"Шаблон `{tid}` сохранён!"); st.rerun()
+    meta = {}
+    r1, r2, r3, r4 = st.columns(4)
+    meta["customer"] = r1.text_input("Заказчик:", value="ООО «Альгимед-Агро»", key="lab_m_cust")
+    meta["applicant"] = r2.text_input("Заявитель (хозяйство):", value="", key="lab_m_app")
+    meta["protocol_no"] = r3.text_input("№ протокола:", value="№401-Б", key="lab_m_pno")
+    meta["protocol_date"] = r4.text_input("Дата протокола:", value="", key="lab_m_pdt")
     d0, d1, d2, d3 = st.columns(4)
-    meta["act_date"] = d0.text_input("Дата акта отбора:", value="", key="lab_m_ad")
-    meta["sample_date"] = d1.text_input("Дата отбора:", value="", key="lab_m_sd")
-    meta["test_date"] = d2.text_input("Дата исследования:", value="", key="lab_m_td")
-    meta["protocol_date"] = meta["test_date"]
-    def_grp = d3.selectbox("Технологическая группа КРС:", list(group_refs_map.keys()) or ["Новотельные коровы"], key="lab_def_grp")
-
+    meta["act_no"] = d0.text_input("Акт отбора (№):", value="", key="lab_m_act")
+    meta["act_date"] = d1.text_input("Дата акта отбора:", value="", key="lab_m_ad")
+    meta["sample_date"] = d2.text_input("Дата отбора:", value="", key="lab_m_sd")
+    meta["test_date"] = d3.text_input("Дата исследования:", value="", key="lab_m_td")
+    sel_grp = ""
     src_mode = st.radio("Источник данных:", ["Выгрузка CSV анализатора", "Ручное заполнение"], horizontal=True, key="lab_src_m")
     animals, flagged = [], []
     if src_mode.startswith("Выгрузка"):
@@ -40,13 +43,26 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
             animals, flagged = parsed["animals"], parsed["flagged_cells"]
             if parsed.get("unknown_codes"): st.warning(f"⚠️ Новые коды вне словаря: `{', '.join(parsed['unknown_codes'])}`")
     else:
-        n_man = st.number_input("Количество проб:", min_value=1, max_value=150, value=5, key="lab_man_n")
-        animals = [{"sample_no": str(i+1), "animal_id": f"AN-{i+1:03d}", "barcode": f"{i+1:03d}", "group": def_grp, "values": {}, "text_overrides": {}, "cai_is_calc": False} for i in range(int(n_man))]
-    with st.expander("➕ Добавить новый показатель (AI-черновик на ревью Суперадмина)"):
-        nc1, nc2, nc3 = st.columns([1.2, 2.0, 1.0])
-        n_code, n_name, n_unit = nc1.text_input("Код:", key="lab_new_c"), nc2.text_input("Название:", key="lab_new_n"), nc3.text_input("Ед. изм.:", key="lab_new_u")
-        if st.button("🤖 Сформировать AI-черновик", key="lab_new_ai") and n_code.strip():
-            draft_new_analyte_with_llm(n_code.strip(), n_name.strip(), n_unit.strip()); st.success("Отправлено на ревью Суперадмину!")
+        mg1, mg2 = st.columns([2.2, 1.0])
+        sel_grp = mg1.selectbox("Технологическая группа животных (для ручного ввода):", grp_names, key="lab_grp_sel")
+        n_rows = mg2.number_input("Количество проб:", min_value=1, max_value=150, value=5, key="lab_man_cnt")
+        base_df = pd.DataFrame([{"№": i+1, "Инв. номер": f"{i+1:03d}", "Бар-код": f"{i+1:03d}", "Группа": sel_grp, **{c: None for c in BASE_CODES[:16]}} for i in range(int(n_rows))])
+        ed_df = st.data_editor(base_df, use_container_width=True, hide_index=True, key="lab_man_ed")
+        g_r = group_refs_map.get(sel_grp, {})
+        def _hl_cell(val, col):
+            if col not in g_r or val is None or pd.isna(val): return ""
+            try: vf = float(val)
+            except Exception: return "background-color:#FEE2E2;color:#991B1B;font-weight:700;"
+            if vf < 0: return "background-color:#FEE2E2;color:#991B1B;font-weight:700;"
+            lo, hi = g_r[col][0], g_r[col][1]
+            if lo is not None and vf < float(lo): return "background-color:#DBEAFE;color:#1E40AF;font-weight:700;"
+            if hi is not None and vf > float(hi): return "background-color:#FEE2E2;color:#991B1B;font-weight:700;"
+            return ""
+        st.caption("Контроль значений (красный фон — < 0 или выше нормы, синий — ниже нормы):")
+        st.dataframe(ed_df.style.apply(lambda s: [_hl_cell(v, s.name) for v in s], axis=0), use_container_width=True, hide_index=True)
+        for _, r in ed_df.iterrows():
+            vals = {c: float(r[c]) for c in BASE_CODES[:16] if pd.notna(r.get(c))}
+            if vals: animals.append({"sample_no": str(r["№"]), "animal_id": str(r["Инв. номер"]), "barcode": str(r["Бар-код"]), "group": str(r.get("Группа") or sel_grp), "values": vals, "text_overrides": {}, "cai_is_calc": False})
     if not animals:
         if src_mode.startswith("Выгрузка") and up_csv: st.warning("⚠️ Не удалось распознать пробы в CSV. Проверьте структуру колонок файла.")
         return

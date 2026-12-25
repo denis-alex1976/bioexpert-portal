@@ -120,14 +120,14 @@ def build_protocol_excel_bytes(animals: List[Dict[str, Any]], meta: Dict[str, st
     for pg in range(tot_pg):
         off = pg * step; chunk = animals[pg * per_pg : (pg + 1) * per_pg]
         ws.merge_cells(start_row=2+off, start_column=11, end_row=2+off, end_column=21); ws.cell(2+off, 11, "РЕЗУЛЬТАТЫ ИССЛЕДОВАНИЙ БИОХИМИИ КРОВИ").font = f_hdr
-        ws.merge_cells(start_row=3+off, start_column=11, end_row=3+off, end_column=21); ws.cell(3+off, 11, "КРУПНОГО РОГАТОГО СКОТА").font = f_hdr
+        ws.merge_cells(start_row=3+off, start_column=11, end_row=3+off, end_column=21); ws.cell(3+off, 11, str(tpl_spec.get("species_title") or "КРУПНОГО РОГАТОГО СКОТА").upper()).font = f_hdr
         reqs = [("Заказчик:", meta.get("customer", "")), ("Заявитель:", meta.get("applicant", "")), ("Акт отбора:", act_str), ("Дата отбора биоматериала:", meta.get("sample_date", "")), ("Дата исследования:", meta.get("test_date", ""))]
         for idx_r, (rl, rv) in enumerate(reqs):
             ws.merge_cells(start_row=4+idx_r+off, start_column=2, end_row=4+idx_r+off, end_column=3); ws.cell(4+idx_r+off, 2, rl).font = f_lbl
             ws.merge_cells(start_row=4+idx_r+off, start_column=4, end_row=4+idx_r+off, end_column=10); ws.cell(4+idx_r+off, 4, rv).font = f_val
         ws.cell(4+off, 21, f"стр.{pg+1}/{tot_pg}").font = f_lbl
         ws.merge_cells(start_row=5+off, start_column=11, end_row=5+off, end_column=21); ws.cell(5+off, 11, f"Протокол испытаний {meta.get('protocol_no', '')}").font = f_hdr
-        ws.merge_cells(start_row=6+off, start_column=11, end_row=6+off, end_column=21); ws.cell(6+off, 11, f"от {meta.get('protocol_date', '')}").font = f_lbl
+        ws.merge_cells(start_row=6+off, start_column=11, end_row=6+off, end_column=21); ws.cell(6+off, 11, f"от {(meta.get('protocol_date') or meta.get('test_date') or '')}").font = f_lbl
         for r_idx, title_r in [(10, "Индивидуальный номер животного"), (11, "Бар-код пробы"), (12, "Технологическая группа / возраст")]:
             ws.merge_cells(start_row=r_idx+off, start_column=2, end_row=r_idx+off, end_column=6); ws.cell(r_idx+off, 2, title_r).font = f_lbl
         ws.cell(13+off, 2, "Полное наименование показателя").font = f_lbl; ws.cell(13+off, 3, "Код").font = f_lbl
