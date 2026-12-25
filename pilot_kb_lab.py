@@ -607,16 +607,30 @@ def _card_token_set(c: Dict[str, Any]) -> set:
     return stem_token_set(txt)
 
 def verify_all_yellow_cards_batch(yellow_cards: List[Dict[str, Any]], api_key: str, max_workers: int = 4) -> List[Dict[str, Any]]:
-    """Пакетно уточняет все спорные (🟡) карточки через deepseek-reasoner в несколько потоков."""
-    if not yellow_cards:
-        return []
-    out_map: Dict[int, Dict[str, Any]] = {}
-    with ThreadPoolExecutor(max_workers=max(1, min(6, int(max_workers)))) as pool:
-        futs = {pool.submit(verify_yellow_card_with_reasoner, yc, api_key): idx for idx, yc in enumerate(yellow_cards)}
-        for fut in as_completed(futs):
-            idx = futs[fut]
-            out_map[idx] = fut.result()
-    return [out_map[i] for i in range(len(yellow_cards))]
+    """??????????? ??????? ?? 5 ??????? ???????? ? deepseek-reasoner (3 ?????? + 1-by-1 ??????)."""
+    if not yellow_cards: return []
+    chunks = [yellow_cards[i:i+5] for i in range(0, len(yellow_cards), 5)]
+    def _verify_group(grp):
+        if len(grp) == 1: return [verify_yellow_card_with_reasoner(grp[0], api_key)]
+        payload = [{"mf_id": c.get("mf_id"), "species": c.get("species"), "fact_summary": c.get("fact_summary"), "pathogenesis_chain": c.get("pathogenesis_chain"), "metrics_extracted": c.get("metrics_extracted"), "exact_quote": c.get("exact_quote"), "sources": c.get("sources")} for c in grp]
+        sys_p = "?? ??????? ???????-?????? ????????? ??????????. ??????? ?????? ?? 2-5 ??????? ???????? ? ?????? ????????? ?? ???????? ????, ?????? ?????????, ??????????????? ?????????? ????? ? ?????????? ???????????? ????? ??????????. ????? ?????? JSON: {\"cards\": [{\"mf_id\": \"...\", \"verified\": true, \"fact_summary\": \"...\", \"pathogenesis_chain\": \"...\", \"modern_standard_note\": \"...\"}]}. ?? ????????? ?????, ????????????? ? ?????????."
+        res, _ = _call_deepseek_single_batch(json.dumps(payload, ensure_ascii=False), api_key, "deepseek-reasoner", sys_p)
+        rmap = {str(x.get("mf_id")): x for x in (res.get("cards") or []) if isinstance(x, dict) and x.get("mf_id")}
+        out = []
+        for c in grp:
+            upd = rmap.get(str(c.get("mf_id")))
+            if upd and upd.get("fact_summary"):
+                nc = dict(c); nc["fact_summary"] = upd["fact_summary"]
+                if upd.get("pathogenesis_chain"): nc["pathogenesis_chain"] = upd["pathogenesis_chain"]
+                if upd.get("modern_standard_note"): nc["modern_standard_note"] = upd["modern_standard_note"]
+                nc["traffic_light"] = "green"; out.append(nc)
+            else: out.append(verify_yellow_card_with_reasoner(c, api_key))
+        return out
+    res_chunks = [None] * len(chunks)
+    with ThreadPoolExecutor(max_workers=max(1, min(3, int(max_workers)))) as pool:
+        futs = {pool.submit(_verify_group, ch): idx for idx, ch in enumerate(chunks)}
+        for fut in as_completed(futs): res_chunks[futs[fut]] = fut.result()
+    return [item for sub in res_chunks for item in (sub or [])]
 
 KB_MAINT_FILE = KC_DIR / "kb_maintenance_state.json"
 
