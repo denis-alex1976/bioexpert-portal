@@ -57,8 +57,8 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
     all_group_refs = dict(group_refs_map)
     for _cg in list_custom_tech_groups(_u_login, _org_name): all_group_refs[_cg["group_name"]] = _cg["refs"]
     grp_names = list(all_group_refs.keys()) or ["Общая группа КРС"]
-    sel_grp = st.session_state.get("lab_grp_sel") or grp_names[0]
-    _man_codes = render_profiles_and_groups_panels(all_group_refs, sel_grp, _u_login, _org_name, _client_lbl, show_profiles=opts.get("profiles", True), show_groups=opts.get("custom_groups", True))
+    _picked_grp, _man_codes = render_profiles_and_groups_panels(all_group_refs, _u_login, _org_name, _client_lbl, show_profiles=opts.get("profiles", True), show_groups=opts.get("custom_groups", True))
+    sel_grp = grp_names[0] if _picked_grp.startswith("—") else _picked_grp
     _cat_map = {x["canon"]: x for x in get_full_analyte_catalog()}
     if not _man_codes: _man_codes = list(_cat_map.keys())[:21]
     src_mode = st.radio("Источник данных:", ["Выгрузка CSV анализатора", "Ручное заполнение"], horizontal=True, key="lab_src_m") if opts.get("input_mode") else "Выгрузка CSV анализатора"

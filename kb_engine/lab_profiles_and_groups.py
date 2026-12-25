@@ -10,7 +10,9 @@ ANALYTE_CATALOG = [('AST', 'GOT', 'Аспартатаминотрасфераз�
 def _conn():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     cx = sqlite3.connect(str(DB_PATH))
-    cx.execute("CREATE TABLE IF NOT EXISTS lab_analyte_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, owner_user TEXT, org_name TEXT, profile_name TEXT, codes_json TEXT)")
+    cx.execute("CREATE TABLE IF NOT EXISTS lab_analyte_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, owner_user TEXT, org_name TEXT, profile_name TEXT, target_group TEXT, codes_json TEXT)")
+    cols = [r[1] for r in cx.execute("PRAGMA table_info(lab_analyte_profiles)").fetchall()]
+    if "target_group" not in cols: cx.execute("ALTER TABLE lab_analyte_profiles ADD COLUMN target_group TEXT DEFAULT ''")
     cx.execute("CREATE TABLE IF NOT EXISTS lab_custom_groups (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, owner_user TEXT, org_name TEXT, client_label TEXT, group_name TEXT, base_group TEXT, refs_json TEXT)")
     return cx
 
@@ -30,19 +32,21 @@ def get_full_analyte_catalog():
 def explain_profile_metabolic_coverage(selected_codes, group_name=""):
     cat = {x["canon"]: x for x in get_full_analyte_catalog()}
     sel = [cat[c] for c in selected_codes if c in cat]
-    if not sel: return "<i>Выберите показатели выше — здесь в реальном времени отобразится оценка охваченных звеньев обмена веществ и их значимость для выбранной технологической группы.</i>"
-    gl = group_name or "выбранной технологической группы"
-    out = [f"<i><b>Охваченные показатели и стороны обмена ({len(sel)} пок.):</b></i>", "<i>• " + ", ".join(x["full"] for x in sel) + "</i>"]
-    out.append(f"<i><b>Значимость для группы «{gl}»:</b> оценка белково-энергетического, минерального и органного гомеостаза, раннее выявление субклинических сдвигов и контроль кормления.</i>")
+    if not sel: return "<i>Выберите показатели выше — здесь отобразятся охваченные стороны обмена и их значимость для выбранной технологической группы.</i>"
+    out = [f"<i><b>Охваченные показатели ({len(sel)} пок.):</b> " + ", ".join(x["short"] for x in sel) + "</i>"]
+    if group_name and not group_name.startswith("—"):
+        out.append(f"<i><b>Значимость для группы «{group_name}»:</b> контроль белково-энергетического, минерального и органного гомеостаза, раннее выявление субклинических нарушений и оценка сбалансированности рациона для данной фазы.</i>")
+    else:
+        out.append("<i><b>Режим профиля:</b> универсальный (без привязки к конкретной технологической группе).</i>")
     return "<br/>".join(out)
 
-def save_lab_profile(owner_user, org_name, profile_name, codes):
+def save_lab_profile(owner_user, org_name, profile_name, codes, target_group=""):
     cx = _conn(); cx.execute("DELETE FROM lab_analyte_profiles WHERE owner_user=? AND profile_name=?", (owner_user or "guest", profile_name.strip()))
-    cx.execute("INSERT INTO lab_analyte_profiles (created_at, owner_user, org_name, profile_name, codes_json) VALUES (?,?,?,?,?)", (datetime.now().strftime("%d.%m.%Y %H:%M"), owner_user or "guest", org_name or "", profile_name.strip(), json.dumps(codes, ensure_ascii=False))); cx.commit(); cx.close()
+    cx.execute("INSERT INTO lab_analyte_profiles (created_at, owner_user, org_name, profile_name, target_group, codes_json) VALUES (?,?,?,?,?,?)", (datetime.now().strftime("%d.%m.%Y %H:%M"), owner_user or "guest", org_name or "", profile_name.strip(), target_group or "", json.dumps(codes, ensure_ascii=False))); cx.commit(); cx.close()
 
 def list_lab_profiles(owner_user, org_name=""):
-    cx = _conn(); rows = cx.execute("SELECT id, created_at, owner_user, org_name, profile_name, codes_json FROM lab_analyte_profiles WHERE owner_user=? OR (org_name<>'' AND org_name=?) ORDER BY id DESC", (owner_user or "guest", org_name or "")).fetchall(); cx.close()
-    return [{"id": r[0], "created_at": r[1], "owner_user": r[2], "org_name": r[3], "profile_name": r[4], "codes": json.loads(r[5] or "[]")} for r in rows]
+    cx = _conn(); rows = cx.execute("SELECT id, created_at, owner_user, org_name, profile_name, target_group, codes_json FROM lab_analyte_profiles WHERE owner_user=? OR (org_name<>'' AND org_name=?) ORDER BY id DESC", (owner_user or "guest", org_name or "")).fetchall(); cx.close()
+    return [{"id": r[0], "created_at": r[1], "owner_user": r[2], "org_name": r[3], "profile_name": r[4], "target_group": r[5] or "", "codes": json.loads(r[6] or "[]")} for r in rows]
 
 def save_custom_tech_group(owner_user, org_name, client_label, group_name, base_group, refs_dict):
     cx = _conn(); cx.execute("DELETE FROM lab_custom_groups WHERE owner_user=? AND group_name=?", (owner_user or "guest", group_name.strip()))
