@@ -61,7 +61,8 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
         mg1, mg2 = st.columns([2.2, 1.0])
         sel_grp = mg1.selectbox("Технологическая группа животных (для ручного ввода):", grp_names, key="lab_grp_sel")
         n_rows = mg2.number_input("Количество проб:", min_value=1, max_value=150, value=5, key="lab_man_cnt")
-        base_df = pd.DataFrame([{"№": i+1, "Инв. номер": f"{i+1:03d}", "Бар-код": f"{i+1:03d}", "Группа": sel_grp, **{c: None for c in BASE_CODES[:16]}} for i in range(int(n_rows))])
+        _man_codes = [it["canon"] for it in (tpl_map.get(sel_tid, {}).get("standard_analytes") or [])[:16]] or ["AST", "ALT", "GGT", "BIL_T", "CHOL", "TRIG", "CREA", "UREA", "CA", "P", "MG", "FE", "GLU", "TP", "ALB", "GLOB"]
+        base_df = pd.DataFrame([{"№": i+1, "Инв. номер": f"{i+1:03d}", "Бар-код": f"{i+1:03d}", "Группа": sel_grp, **{c: None for c in _man_codes}} for i in range(int(n_rows))])
         ed_df = st.data_editor(base_df, use_container_width=True, hide_index=True, key="lab_man_ed")
         g_r = group_refs_map.get(sel_grp, {})
         def _hl_cell(val, col):
@@ -76,7 +77,7 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
         st.caption("Контроль значений (красный фон — < 0 или выше нормы, синий — ниже нормы):")
         st.dataframe(ed_df.style.apply(lambda s: [_hl_cell(v, s.name) for v in s], axis=0), use_container_width=True, hide_index=True)
         for _, r in ed_df.iterrows():
-            vals = {c: float(r[c]) for c in BASE_CODES[:16] if pd.notna(r.get(c))}
+            vals = {c: float(r[c]) for c in _man_codes if pd.notna(r.get(c))}
             if vals: animals.append({"sample_no": str(r["№"]), "animal_id": str(r["Инв. номер"]), "barcode": str(r["Бар-код"]), "group": str(r.get("Группа") or sel_grp), "values": vals, "text_overrides": {}, "cai_is_calc": False})
     if not animals:
         if src_mode.startswith("Выгрузка") and up_csv: st.warning("⚠️ Не удалось распознать пробы в CSV. Проверьте структуру колонок файла.")
