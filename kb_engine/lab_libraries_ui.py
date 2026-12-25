@@ -11,8 +11,7 @@ def render_profiles_and_groups_panels(group_refs_map: Dict[str, Dict[str, Any]],
     cur_grp = st.session_state.get("lab_active_group") or all_grps[0]
     if cur_grp not in all_grps: cur_grp = all_grps[0]
     if show_groups:
-        with st.container(border=True):
-            st.markdown("#### 🗂️ Технологическая группа и референсные интервалы (библиотека аккаунта / юрлица)")
+        with st.expander("🗂️ Технологическая группа и референсные интервалы (библиотека аккаунта / юрлица)", expanded=False):
             cur_grp = st.selectbox("Выберите технологическую группу (из живой линейки или библиотеки аккаунта):", all_grps, index=all_grps.index(cur_grp), key="lab_grp_top_sel")
             st.session_state["lab_active_group"] = cur_grp
             with st.expander("➕ Сформировать пользовательскую группу и настроить референсы", expanded=False):

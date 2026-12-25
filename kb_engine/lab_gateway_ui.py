@@ -67,7 +67,9 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
         up_csv = st.file_uploader("CSV / TXT файл с прибора:", type=["csv", "txt", "tsv"], key="lab_up_csv")
         if up_csv:
             parsed = parse_analyzer_csv(up_csv.getvalue(), default_group="")
-            animals, flagged = parsed.get("animals", []), parsed.get("flagged_cells", [])
+            animals = [a for a in (parsed.get("animals") or []) if any(v is not None and not pd.isna(v) for v in (a.get("values") or {}).values())]
+            for _idx_a, _a in enumerate(animals, 1): _a["sample_no"] = str(_idx_a)
+            flagged = parsed.get("flagged_cells", [])
     else:
         with st.container(border=True):
             mg1, mg2 = st.columns([2.2, 1.0])
