@@ -1472,7 +1472,12 @@ def render_superadmin_cabinet() -> None:
                         _is_busy = bool(st.session_state.get("vol_pipe_running", False)) or bool(_ejs().execute("SELECT 1 FROM jobs WHERE file_hash=? AND status IN (?,?)", (_plan["file_hash"], "queued", "running")).fetchone())
                         if 0 < len(_done_set) < _tot_v:
                             st.warning(f"⏸️ **Источник частично обработан:** готово **{len(_done_set)} из {_tot_v} томов**, в базе сохранено **{_plan['saved_cards']} карт.** Доступно продолжение с места прерывания (**Том {min(set(range(1, _tot_v+1)) - _done_set)}/{_tot_v}**).")
-                            st.caption(f"⏱️ Прогноз остатка: ~{_plan['est_total_min']:.1f} мин | 💰 Смета остатка (с Context Caching 24/7): ~{_plan['est_total_usd']:.2f} USD (~{_plan['est_total_byn']:.2f} BYN) | Без кэша: ~{_plan['est_off_usd']:.2f} USD (~{_plan['est_off_byn']:.2f} BYN).")
+                            _rem_cnt = max(0, _tot_v - len(_done_set))
+                            _v_times = [float(m) for lg in st.session_state.get("vol_run_log", []) for m in re.findall(r"время\s+([0-9.]+)\s+мин", str(lg)) if float(m) > 4.0]
+                            _v_usds = [float(u) for lg in st.session_state.get("vol_run_log", []) for u in re.findall(r"расход\s+([0-9.]+)\s+USD", str(lg)) if float(u) > 0]
+                            _live_min = round(_rem_cnt * min(sum(_v_times)/len(_v_times), 16.5), 1) if _v_times else _plan["est_total_min"]
+                            _live_usd = round(_rem_cnt * (sum(_v_usds)/len(_v_usds)), 3) if _v_usds else _plan["est_total_usd"]
+                            st.caption(f"⏱️ Прогноз остатка (адаптивно): ~{_live_min:.1f} мин | 💰 Смета остатка (DeepSeek 24/7 + Cache): ~{_live_usd:.3f} USD (~{_live_usd*3.25:.2f} BYN) | Без кэша: ~{_plan['est_off_usd']:.2f} USD (~{_plan['est_off_byn']:.2f} BYN).")
                         else:
                             _t_tag = f"⚡ Единый тариф DeepSeek 24/7 с Context Caching (без кэша: ~{_plan.get('est_off_usd', _plan['est_off_byn']/3.25):.2f} USD / {_plan['est_off_byn']:.2f} BYN)"
                             st.info(f"📦 **Автономный конвейер крупного PDF `{file_items[0][0]}` ({_plan['total_pages']} стр. -> {_tot_v} томов, OCR: {_plan.get('ocr_pct',0)}%):** готово: **{len(_done_set)}/{_tot_v}** | По этому файлу в БД: **{_plan['saved_cards']} карт.** | Время: **~{_plan.get('est_total_min',0)} мин** | Полная смета: **~{_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.3f} USD ({_plan['est_total_byn']:.2f} BYN)** — {_t_tag}")

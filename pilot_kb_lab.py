@@ -1303,11 +1303,14 @@ def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20, 
     done_v = ck.get("done_vols", [])
     done_set = set(done_v)
     rem_pages = sum((pe - ps + 1) for idx_v, (ps, pe) in enumerate(vols, 1) if idx_v not in done_set)
-    sec_pg = ((8.5 * ocr_ratio) + (18.0 * dens_k) + (14.0 * (1.0 + 0.5 * tbl_ratio)) + (16.0 if ai_audit else 0.0)) / 6.0
+    doc_cls = "scan" if ocr_ratio >= 0.5 else ("tables" if tbl_ratio >= 0.35 else "text")
+    sec_pg = (42.0 if doc_cls == "scan" else (14.5 if doc_cls == "tables" else 7.5)) * (0.85 + 0.15 * dens_k)
+    usd_pg_hist = None
     try:
         from kb_engine.kb_storage import get_kb_conn
-        _hrow = get_kb_conn().execute("SELECT SUM(elapsed_sec), SUM(pages) FROM ingest_runs WHERE pages > 0 AND elapsed_sec > 0").fetchone()
-        if _hrow and _hrow[0] and _hrow[1] >= 40: sec_pg = 0.5 * sec_pg + 0.5 * (float(_hrow[0]) / float(_hrow[1]))
+        _hrows = get_kb_conn().execute("SELECT pages, elapsed_sec, cards_added FROM ingest_runs WHERE pages >= 10 AND elapsed_sec > 0 ORDER BY rowid DESC LIMIT 30").fetchall()
+        _filt = [float(r[1])/float(r[0]) for r in _hrows if (doc_cls == "scan" and float(r[1])/float(r[0]) >= 20.0) or (doc_cls != "scan" and float(r[1])/float(r[0]) < 20.0)]
+        if len(_filt) >= 2: sec_pg = 0.4 * sec_pg + 0.6 * (sum(_filt) / len(_filt))
     except Exception: pass
     from kb_engine.deepseek_pricing import estimate_batch_cache_economics
     est_batches = max(1, (max(1, rem_pages) + 4) // 5)
@@ -1329,16 +1332,24 @@ def process_pdf_volume_with_audit(
     from kb_engine.text_sanitizer import sanitize_extracted_text
     doc = fitz.open(stream=file_bytes, filetype="pdf")
     if step_cb: step_cb(1, 4, 'Чтение и Tesseract 5 OCR страниц тома...')
-    vol_pages = []
+    from concurrent.futures import ThreadPoolExecutor
+    raw_items, ocr_tasks = [], []
     for pno in range(p_start - 1, p_end):
         pg = doc[pno]
         raw = sanitize_extracted_text(pg.get_text("text", sort=True) or "")
-        layer = "text"
         if _is_corrupted_pdf_text(raw):
             pix = pg.get_pixmap(dpi=200)
-            raw = sanitize_extracted_text(run_ocr_bytes(pix.tobytes("png")) or "")
-            layer = "ocr" if len(raw.strip()) >= 40 else "scan_no_ocr"
-        vol_pages.append({"page": pno + 1, "text": raw, "layer": layer})
+            ocr_tasks.append((len(raw_items), pno + 1, pix.tobytes("png")))
+            raw_items.append({"page": pno + 1, "text": "", "layer": "ocr"})
+        else:
+            raw_items.append({"page": pno + 1, "text": raw, "layer": "text"})
+    if ocr_tasks:
+        def _ocr_one(t): return t[0], sanitize_extracted_text(run_ocr_bytes(t[2]) or "")
+        with ThreadPoolExecutor(max_workers=min(6, len(ocr_tasks))) as _ex:
+            for _idx_o, _tx_o in _ex.map(_ocr_one, ocr_tasks):
+                raw_items[_idx_o]["text"] = _tx_o
+                raw_items[_idx_o]["layer"] = "ocr" if len(_tx_o.strip()) >= 40 else "scan_no_ocr"
+    vol_pages = raw_items
     scan = prescan_document_value_and_cost(vol_pages, file_name=fallback_source or file_name, workers=workers)
     if step_cb: step_cb(2, 4, 'Извлечение фактов и схем (DeepSeek Chat)...')
     res = run_deepseek_multithreaded_extraction(scan, api_key, routing_mode, workers, fallback_source or file_name, save_brands=save_brands)
@@ -1365,7 +1376,7 @@ def process_pdf_volume_with_audit(
                 cards.extend(m_res.get("cards", []))
     if step_cb: step_cb(4, 4, 'Аудит полноты и запись в SQLite-индекс...')
     saved, dupes = save_verified_cards_to_kb(cards, scan)
-    rebuild_kb_metrics_sqlite_index()
+    if vol_idx % 4 == 0 or p_end >= len(doc): rebuild_kb_metrics_sqlite_index()
     f_hash = hashlib.sha256(file_bytes).hexdigest()
     ck = load_doc_checkpoints().get(f_hash, {"done_vols": [], "saved_cards": 0, "spent_usd": 0.0})
     done_v = sorted(set(ck.get("done_vols", [])) | {vol_idx})
