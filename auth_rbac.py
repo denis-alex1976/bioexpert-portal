@@ -1335,7 +1335,7 @@ def render_superadmin_cabinet() -> None:
                 _frac = min(0.99, max(0.02, _eff_pgs / _pg_tot)) if _rep_d else min(1.0, max(0.02, float(_jcur_t or 0) / max(1, int(_jtot_t or 1))))
                 _lag_s = time.time() - float(_jhb_t or time.time())
                 _st_lbl = "🟢 Воркер активно работает" if _lag_s < 35 else ("🟡 Идёт глубокий анализ документа..." if _lag_s < 150 else "🔴 Процесс приостановлен")
-                _j_logs = json.loads(_jrow_t["log_json"] or "[]") if (_jrow_t and "log_json" in _jrow_t.keys() and _jrow_t["log_json"]) else []
+                _lr = _tj_cx.execute("SELECT log_json FROM jobs WHERE job_id=?", (_jid_t,)).fetchone(); _j_logs = json.loads(_lr[0] or "[]") if (_lr and _lr[0]) else []
                 _v_mins = [float(m) for lg in _j_logs for m in re.findall(r"время\s+([0-9.]+)\s+мин", str(lg)) if float(m) > 3.5]
                 _avg_v = (sum(_v_mins[-3:]) / len(_v_mins[-3:])) if _v_mins else 15.0
                 _rem_min = max(0.5, round(max(0.0, _pg_tot - _eff_pgs) * (_el_min / max(1.0, _eff_pgs)), 1)) if _rep_d else round(max(1.0, (int(_jtot_t or 1) - int(_jcur_t or 0)) * _avg_v), 1)
