@@ -1393,8 +1393,11 @@ def render_superadmin_cabinet() -> None:
             if _runs:
                 st.dataframe([{"Дата": r[0][:16], "Источник": r[1][:45], "Стр.": r[2], "Карт.": r[3], "Время (с)": r[4], "Расход ($)": r[5], "Полнота (%)": r[6]} for r in _runs], use_container_width=True)
                 if _runs[0][7]: st.caption("💾 Последнее изменение файлов БД: " + " | ".join(json.loads(_runs[0][7])))
-            from kb_engine.kb_storage import get_digital_twins_dashboard_data
-            _dt = get_digital_twins_dashboard_data()
+            @st.cache_data(ttl=60, show_spinner=False)
+            def _cached_dt_dash():
+                from kb_engine.kb_storage import get_digital_twins_dashboard_data
+                return get_digital_twins_dashboard_data()
+            _dt = _cached_dt_dash()
             _sh_icons = {"cattle": "🐄", "swine": "🐖", "poultry": "🐔", "small_ruminants": "🐑", "equine": "🐎", "pets": "🐕", "general": "🌐"}
             st.markdown("#### 🧬 Единый дашборд Цифровых двойников (цель: 15 000 карт./вид)")
             for _sk, _sinfo in _dt["shards"].items():
