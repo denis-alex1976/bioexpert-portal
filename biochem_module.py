@@ -653,7 +653,8 @@ def build_expert_biochem_report(animals_raw: List[Dict[str, Any]]) -> Dict[str, 
 
 
 def render_biochem_module() -> None:
-    st.markdown("<div class='module-banner'>🩸 МОДУЛЬ «БИОЭКСПЕРТ: БИОХИМИЯ КРОВИ И ДИАГНОСТИКА КОРМЛЕНИЯ»</div>", unsafe_allow_html=True)
+    st.markdown("<div class='top-sticky-module-title'>🩸 Модуль «Биоэксперт: Биохимия крови и диагностика кормления»</div>", unsafe_allow_html=True)
+    log_activity(module_name="Биохимия крови")
     st.markdown("**Биохимический профиль крови и метаболический аудит стада:**")
     st.markdown("- **Оценка метаболического статуса** — анализ биохимических показателей крови каждого животного и технологической группы в целом.")
     st.markdown("- **Выявление причин и механизмов сдвигов** — определение первичных метаболических, кормовых, органных и системных причин выявленных отклонений.")
