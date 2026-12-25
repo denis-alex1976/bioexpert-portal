@@ -55,3 +55,42 @@ def save_custom_tech_group(owner_user, org_name, client_label, group_name, base_
 def list_custom_tech_groups(owner_user, org_name=""):
     cx = _conn(); rows = cx.execute("SELECT id, created_at, owner_user, org_name, client_label, group_name, base_group, refs_json FROM lab_custom_groups WHERE owner_user=? OR (org_name<>'' AND org_name=?) ORDER BY id DESC", (owner_user or "guest", org_name or "")).fetchall(); cx.close()
     return [{"id": r[0], "created_at": r[1], "owner_user": r[2], "org_name": r[3], "client_label": r[4], "group_name": r[5], "base_group": r[6], "refs": json.loads(r[7] or "{}")} for r in rows]
+
+CODE_ALIASES = {"GOT": "AST", "GPT": "ALT", "BIL": "BIL_T", "BILD": "BIL_D", "TRI": "TRIG", "KREA": "CREA", "HST": "UREA", "CAI": "CA_ION", "PO4": "P", "GE": "TP"}
+
+def resolve_recommended_ref(canon_code: str, base_group: str, group_refs_map: dict):
+    c_up = str(canon_code or "").upper(); c_alt = CODE_ALIASES.get(c_up, c_up)
+    b_refs = group_refs_map.get(base_group, {})
+    for k in (c_up, c_alt):
+        rv = b_refs.get(k)
+        if isinstance(rv, (list, tuple)) and len(rv) >= 2 and (rv[0] is not None or rv[1] is not None):
+            src = rv[3] if len(rv) > 3 and rv[3] else "Научное ядро Биоэксперт (Kaneko / Merck Vet Manual)"
+            return (float(rv[0]) if rv[0] is not None else None, float(rv[1]) if rv[1] is not None else None, src)
+    try:
+        cfg_p = Path("bio-expert_core/config.json")
+        if cfg_p.exists():
+            rr = json.loads(cfg_p.read_text(encoding="utf-8")).get("reference_ranges") or {}
+            for k in (c_up, c_alt, c_up.lower(), c_alt.lower()):
+                v = rr.get(k)
+                if isinstance(v, dict) and ("min" in v or "max" in v):
+                    src = v.get("source") or "Справочник биохимии КРС (Kaneko et al., 2008)"
+                    return (float(v["min"]) if v.get("min") is not None else None, float(v["max"]) if v.get("max") is not None else None, src)
+    except Exception: pass
+    try:
+        tpl_p = Path("knowledge_core/protocol_templates/cattle_biochemistry_protocol_v1.json")
+        if tpl_p.exists():
+            t_obj = json.loads(tpl_p.read_text(encoding="utf-8"))
+            for sec in ("standard_analytes", "additional_analytes"):
+                for it in t_obj.get(sec, []):
+                    if str(it.get("canon", "")).upper() in (c_up, c_alt) and (it.get("ref_min") is not None or it.get("ref_max") is not None):
+                        return (float(it["ref_min"]) if it.get("ref_min") is not None else None, float(it["ref_max"]) if it.get("ref_max") is not None else None, it.get("ref_source") or "Эталонный справочник лаборатории КРС")
+    except Exception: pass
+    try:
+        cx = _conn()
+        if cx.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='custom_analytes_registry'").fetchone():
+            r = cx.execute("SELECT ref_min, ref_max, ref_source FROM custom_analytes_registry WHERE UPPER(canon_code) IN (?,?) AND status='approved'", (c_up, c_alt)).fetchone()
+            if r and (r[0] is not None or r[1] is not None):
+                cx.close(); return (float(r[0]) if r[0] is not None else None, float(r[1]) if r[1] is not None else None, r[2] or "Реестр Суперадмина Биоэксперт")
+        cx.close()
+    except Exception: pass
+    return (None, None, "Требует уточнения для данной группы")
