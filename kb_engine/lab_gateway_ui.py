@@ -35,17 +35,19 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
     meta = {"party_role": "Заказчик", "customer": "ООО «Альгимед-Агро»", "applicant": "", "protocol_no": "№401-Б", "protocol_date": "", "act_no": "", "act_date": "", "sample_date": "", "test_date": ""}
     if opts.get("header_fields"):
         with st.container(border=True):
-            meta["party_role"] = st.radio("Сторона в первой строке шапки:", ["Заказчик", "Исполнитель"], horizontal=True, key="lab_party_role")
+            pr1, pr2 = st.columns(2)
+            meta["party_role"] = pr1.radio("Сторона 1 (поле 1):", ["Заказчик", "Исполнитель"], horizontal=True, key="lab_party_role")
+            meta["app_role"] = pr2.radio("Сторона 2 (поле 2):", ["Заявитель (хозяйство)", "Заказчик"], horizontal=True, key="lab_app_role")
             r1, r2, r3, r4 = st.columns(4)
             meta["customer"] = r1.text_input(f"{meta['party_role']}:", value=meta["customer"], key="lab_m_cust")
-            meta["applicant"] = r2.text_input("Заявитель (хозяйство):", value="", key="lab_m_app")
+            meta["applicant"] = r2.text_input(f"{meta['app_role']}:", value="", key="lab_m_app")
             meta["protocol_no"] = r3.text_input("№ протокола:", value=meta["protocol_no"], key="lab_m_pno")
             meta["protocol_date"] = r4.text_input("Дата протокола:", value="", key="lab_m_pdt")
             d0, d1, d2, d3 = st.columns(4)
             meta["act_no"] = d0.text_input("Акт отбора (№):", value="", key="lab_m_act")
             meta["act_date"] = d1.text_input("Дата акта отбора:", value="", key="lab_m_ad")
             meta["sample_date"] = d2.text_input("Дата получения биоматериала:", value="", key="lab_m_sd")
-            meta["test_date"] = d3.text_input("Дата исследования:", value="", key="lab_m_td")
+            meta["test_date"] = d3.text_input("Дата испытания:", value="", key="lab_m_td")
     sel_grp, grp_names = "", (list(group_refs_map.keys()) or ["Общая группа КРС"])
     src_mode = st.radio("Источник данных:", ["Выгрузка CSV анализатора", "Ручное заполнение"], horizontal=True, key="lab_src_m") if opts.get("input_mode") else "Выгрузка CSV анализатора"
     animals, flagged = [], []

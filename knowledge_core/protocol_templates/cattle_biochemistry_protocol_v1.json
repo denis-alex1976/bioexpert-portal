@@ -1,6 +1,6 @@
 {
   "template_id": "cattle_biochemistry_protocol_v1",
-  "template_name": "Протокол биохимии крови КРС (эталонный бланк 7 секторов, шаг 63)",
+  "template_name": "Протокол биохимии крови КРС (эталонный бланк)",
   "version": "1.1",
   "page_step_rows": 63,
   "animals_per_page": 15,
