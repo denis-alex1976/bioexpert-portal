@@ -99,6 +99,8 @@ def compute_derived_and_hybrid_cai(animals: List[Dict[str, Any]]) -> None:
         if v.get("TP") is not None and v.get("ALB") is not None: v["GLOB"] = round(max(0.0, float(v["TP"]) - float(v["ALB"])), 1)
         if v.get("ALB") is not None and v.get("GLOB") and float(v["GLOB"]) > 0: v["AG_RATIO"] = round(float(v["ALB"]) / float(v["GLOB"]), 2)
         if v.get("CHOL") is not None and v.get("HDL") and float(v["HDL"]) > 0: v["ATHERO_INDEX"] = round((float(v["CHOL"]) - float(v["HDL"])) / float(v["HDL"]), 2)
+        if v.get("BIL_T") is not None and v.get("BIL_D") is not None: v["BIL_I"] = round(max(0.0, float(v["BIL_T"]) - float(v["BIL_D"])), 2)
+        if v.get("UREA") is not None and v.get("CREA") and float(v["CREA"]) > 0: v["UREA_CREA_RATIO"] = round((float(v["UREA"]) * 1000.0) / float(v["CREA"]), 1)
         if v.get("CA_ION") is None and v.get("CA") is not None:
             alb_v = float(v["ALB"]) if v.get("ALB") is not None else 34.0
             v["CA_ION"] = round(max(0.1, float(v["CA"]) * 0.48 - 0.005 * (alb_v - 34.0)), 2)
@@ -108,7 +110,11 @@ def build_protocol_excel_bytes(animals: List[Dict[str, Any]], meta: Dict[str, st
     import io, math
     from openpyxl import Workbook
     from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+    from openpyxl.worksheet.pagebreak import Break
     wb = Workbook(); ws = wb.active; ws.title = "Protocol"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4; ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+    ws.page_setup.fitToWidth = 1; ws.page_setup.fitToHeight = 0; ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_margins.left = 0.35; ws.page_margins.right = 0.35; ws.page_margins.top = 0.4; ws.page_margins.bottom = 0.4
     step = int(tpl_spec.get("page_step_rows") or 63); per_pg = int(tpl_spec.get("animals_per_page") or 15)
     tot_pg = max(1, math.ceil(max(1, len(animals)) / per_pg))
     thin = Side(style="thin", color="000000"); b_thin = Border(left=thin, right=thin, top=thin, bottom=thin)
@@ -158,6 +164,8 @@ def build_protocol_excel_bytes(animals: List[Dict[str, Any]], meta: Dict[str, st
                     else: cell.font = f_val
                 else: cell.fill = fill_g15
             if int(item["row"]) >= 41 and not has_any: ws.row_dimensions[rr].hidden = True
-        ws.merge_cells(start_row=62+off, start_column=2, end_row=62+off, end_column=21); ws.cell(62+off, 2, tpl_spec.get("footer_note", "")).font = f_note
+        _fn_txt = " | ".join(x for x in (str(tpl_spec.get("footer_note") or "").strip(), str(meta.get("indicative_disclaimer") or "").strip()) if x)
+        ws.merge_cells(start_row=62+off, start_column=2, end_row=62+off, end_column=21); ws.cell(62+off, 2, _fn_txt).font = f_note
         ws.cell(63+off, 4, "Должность").font = f_lbl; ws.cell(63+off, 10, "Подпись, МП").font = f_lbl; ws.cell(63+off, 15, "ФИО").font = f_lbl
+        if pg < tot_pg - 1: ws.row_breaks.append(Break(id=off + step))
     bio = io.BytesIO(); wb.save(bio); return bio.getvalue()
