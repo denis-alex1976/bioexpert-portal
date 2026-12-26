@@ -1417,7 +1417,7 @@ def process_pdf_volume_with_audit(
         if "Патогенез" in str(c.get("chain_role") or "") and not any(a in str(c.get("pathogenesis_chain") or "") for a in ("->", "→")): errs.append("incomplete_chain")
         for m in (c.get("structured_metrics") or []):
             vals = [v for v in (m.get("min"), m.get("max"), m.get("exact")) if isinstance(v, (int, float))]
-            if vals and (not str(m.get("unit") or "").strip() or any(v < 0 for v in vals)): errs.append("missing_unit_or_negative_bound")
+            if vals and not any(k in str(m.get("analyte","")).lower() for k in ("ph", "be", "коэффиц", "соотнош", "индекс")) and (not str(m.get("unit") or "").strip() or any(v < 0 for v in vals)): errs.append("missing_unit_or_negative_bound")
             if m.get("min") is not None and m.get("max") is not None and float(m["min"]) > float(m["max"]): errs.append("range_inverted_min_gt_max")
             if any(str(int(v) if float(v).is_integer() else v) not in txt_all for v in vals): errs.append("ungrounded_numeric_metric")
         if errs:
