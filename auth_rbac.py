@@ -61,6 +61,12 @@ FEATURE_CATALOG: Dict[str, Dict[str, str]] = {
 
     # 2. Оформление и брендирование
     "ui_show_sidebar_logo": {"cat": "2. Оформление и брендирование", "label": "Опция: Логотип в верхней части левой панели"},
+    "lab_opt_ref_choice": {"cat": "5. Кабинет лаборатории (Биохимия)", "label": "Опция Лаб: Выбор источника референсов (свои / общие / база)"},
+    "lab_opt_auto_summary": {"cat": "5. Кабинет лаборатории (Биохимия)", "label": "Опция Лаб: Автоматическое формирование резюме по протоколу"},
+    "lab_opt_full_interp": {"cat": "5. Кабинет лаборатории (Биохимия)", "label": "Опция Лаб: Полная биохимическая интерпретация протокола"},
+    "lab_opt_client_db": {"cat": "5. Кабинет лаборатории (Биохимия)", "label": "Опция Лаб: Ведение собственной базы заказчиков"},
+    "lab_opt_multi_profiles": {"cat": "5. Кабинет лаборатории (Биохимия)", "label": "Опция Лаб: Создание множественных профилей исследований"},
+    "lab_opt_custom_groups": {"cat": "5. Кабинет лаборатории (Биохимия)", "label": "Опция Лаб: Редактирование и добавление технологических групп"},
     "ui_show_watermark": {"cat": "2. Оформление и брендирование", "label": "Опция: Фоновый водяной знак на основном поле"},
 
     # 3. Модуль ЗЦМ
@@ -631,6 +637,10 @@ def render_superadmin_cabinet() -> None:
                 elif len(chosen_password) < 4:
                     st.error("Пароль должен содержать минимум 4 символа.")
                 else:
+                    _sub_type = st.session_state.get("sa_new_subj_type", "legal")
+                    _org_key = (st.session_state.get("sa_new_org_id", "") or new_login).strip()
+                    _org_peers = [u for u, r in users_db.items() if str(r.get("org_id","")) == _org_key]
+                    _inh_logo = next((users_db[p].get("sidebar_logo") for p in _org_peers if users_db[p].get("sidebar_logo") and users_db[p].get("sidebar_logo") != "ЛогоДП.png"), "ЛогоДП.png")
                     init_feats = list(dict.fromkeys(["mod_client_cabinet"] + list(DEFAULT_ROLE_FEATURES[new_role])))
                     users_db[new_login] = {
                         "role": new_role,
@@ -640,8 +650,12 @@ def render_superadmin_cabinet() -> None:
                         "contract_paid_active": False,
                         "features": init_feats,
                         "ui_lang": "ru",
-                        "sidebar_logo": "ЛогоДП.png",
+                        "sidebar_logo": _inh_logo,
                         "watermark_logo": "ЛогоДП.png",
+                        "subject_type": _sub_type,
+                        "org_id": _org_key,
+                        "is_org_admin": (_sub_type == "legal" and len(_org_peers) == 0),
+                        "seats_included": (2 if _sub_type == "legal" else 1),
                     }
                     save_users_db(users_db)
                     from audit_logger import add_crm_task, upsert_client_profile
