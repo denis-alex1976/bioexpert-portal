@@ -1298,7 +1298,7 @@ def render_superadmin_cabinet() -> None:
         if set(_new_ready) != {m["key"] for m in _rd["mod_cards"] if m["is_ready"]}:
             save_ready_modules(_new_ready); st.rerun()
         st.markdown("#### 🌍 Сравнительная оценка стоимости на рынках РФ, ЕС и США (Факт + Идея)")
-        st.markdown("&emsp;*Расчёт опирается на реальные аналоги AgTech/VetTech (Herdwatch, DairyComp 305, IDEXX VetConnect, AMTS.Cattle, Simcyp) с учётом степени завершённости и масштаба базы знаний.*")
+        st.markdown("&emsp;*Консервативная оценка ранней стадии MVP (as-is): РФ $28/ч (коэфф. ×1.15, $0.60/факт БД), ЕС $55/ч (коэфф. ×1.25, $1.20/факт БД), США $85/ч (коэфф. ×1.35, $1.80/факт БД). Незавершённые модули учитываются с дисконтом 50%, в БД учтены только факты, прошедшие ИИ-аудит и контроль качества.*")
         mc1, mc2, mc3 = st.columns(3)
         for col, mk in zip((mc1, mc2, mc3), ("ru", "eu", "us")):
             md = _rd["markets"][mk]
@@ -1308,7 +1308,7 @@ def render_superadmin_cabinet() -> None:
             refresh_rd_valuation_with_deepseek(load_deepseek_api_key(), _rd); st.rerun()
         if _rd.get("ai_note"): st.success(f"**Объективное резюме DeepSeek ({_rd.get('updated_at','')}):** {_rd['ai_note']}")
         st.markdown("#### 📈 Линия тренда роста стоимости проекта по неделям")
-        st.markdown("&emsp;*Динамика отражает еженедельный прирост кодовой базы и наполнение верифицированного ядра знаний.*")
+        st.markdown("&emsp;*Динамика отражает еженедельный прирост кодовой базы и наполнение ядра знаний, прошедшего ИИ-аудит и контроль качества.*")
         st.line_chart(pd.DataFrame(_rd["trend"]).set_index("Неделя")[["РФ/СНГ ($)", "Европа ЕС ($)", "США ($)"]])
     elif sa_sec == "🔬 Лаборатория знаний (Пилот RAG)":
         st.markdown("#### 🔬 Научный портал: Боевая фабрика знаний `knowledge_core/`")
