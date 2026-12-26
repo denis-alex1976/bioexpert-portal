@@ -1191,6 +1191,17 @@ def render_superadmin_cabinet() -> None:
 
 
     elif sa_sec == "📚 Шаблоны и Архив бланков":
+        import importlib.util
+        _sp_rs = importlib.util.spec_from_file_location("ref_sources_pdf_reports", "kb_engine/ref_sources_pdf_reports.py")
+        _rs_mod = importlib.util.module_from_spec(_sp_rs); _sp_rs.loader.exec_module(_rs_mod)
+        st.markdown("#### 📚 Динамические PDF-отчёты по фактически используемым источникам референсов")
+        st.markdown("&emsp;*Отчёты формируются исключительно из фактически используемых в интерпретациях источников и автоматически актуализируются при пополнении БД.*")
+        rc1, rc2 = st.columns(2)
+        with rc1:
+            st.download_button("📄 Скачать PDF: Общий список источников (без цифр)", data=_rs_mod.build_general_sources_pdf(), file_name="BioExpert_General_Reference_Sources.pdf", mime="application/pdf", use_container_width=True, key="dl_pdf_gen_src")
+        with rc2:
+            st.download_button("📊 Скачать PDF: Расширенный реестр с цифрами по группам", data=_rs_mod.build_detailed_sources_pdf(), file_name="BioExpert_Detailed_Reference_Registry.pdf", mime="application/pdf", use_container_width=True, key="dl_pdf_det_src")
+        st.divider()
         import pandas as pd
         from audit_logger import archive_document_item, fetch_archived_items, fetch_price_list
         from doc_workflow_engine import build_docx_bytes, build_pdf_bytes, get_effective_price_list, get_templates_library, load_executor_cfg, render_printable_html
