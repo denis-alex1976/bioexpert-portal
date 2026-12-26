@@ -162,7 +162,7 @@ def run_worker_once() -> bool:
             tot_saved += sv
             tot_usd += us
             ic = "🟢" if rc >= 85 else ("🟡" if rc >= 60 else "🔴")
-            logs.append(f"{ic} **Том {vi}/{tot_v} (стр. {ps}-{pe}):** +{sv} карт., полнота {rc}%, время {round((time.time()-_tv0)/60.0, 2)} мин, расход {us:.4f} USD ({us*3.25:.3f} BYN)")
+            logs.append(f"{ic} **Том {vi}/{tot_v} (стр. {ps}-{pe}):** +{sv} карт., полнота {rc}%, {vr.get('qc_summary', 'аудит БД: ОК')}, время {round((time.time()-_tv0)/60.0, 2)} мин, расход {us:.4f} USD ({us*3.25:.3f} BYN)")
             cx.execute(
                 "UPDATE jobs SET log_json=?, heartbeat_at=?, updated_at=? WHERE job_id=?",
                 (json.dumps(logs, ensure_ascii=False), time.time(), datetime.now().isoformat(), jid),

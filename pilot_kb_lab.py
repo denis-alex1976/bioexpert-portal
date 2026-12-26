@@ -1408,7 +1408,14 @@ def process_pdf_volume_with_audit(
     tot_usd = round(float(ck.get("spent_usd", 0.0)) + float(res.get("stats", {}).get("usd", 0.0)), 5)
     inh_src = fallback_source or ck.get("inherited_source") or res.get("citation", file_name)
     save_doc_checkpoint(f_hash, {"file_name": file_name, "done_vols": done_v, "saved_cards": tot_saved, "spent_usd": tot_usd, "inherited_source": inh_src})
-    return {"vol_idx": vol_idx, "saved": saved, "dupes": dupes, "recall_pct": recall, "usd": res.get("stats", {}).get("usd", 0.0), "tot_saved": tot_saved, "tot_usd": tot_usd, "inherited_source": inh_src}
+    bad_sym = sum(1 for c in final_cards if "�" in str(c) or "??" in str(c.get("fact_summary","")))
+    bad_rng = 0
+    for c in final_cards:
+        if any(m.get("min") is not None and m.get("max") is not None and float(m["min"]) > float(m["max"]) for m in (c.get("structured_metrics") or [])):
+            bad_rng += 1; c["status"] = "quarantine_review"; c["quality_notes"] = (str(c.get("quality_notes") or "") + "; range_inverted_min_gt_max").strip("; ")
+    q_pct = round(100 * sum(1 for c in final_cards if len(str(c.get("exact_quote","")).strip()) >= 12) / max(1, len(final_cards)))
+    qc_summary = f"аудит БД: {bad_sym} деф. симв., {bad_rng} сбоев границ, цитат {q_pct}%"
+    return {"vol_idx": vol_idx, "saved": saved, "dupes": dupes, "recall_pct": recall, "qc_summary": qc_summary, "usd": res.get("stats", {}).get("usd", 0.0), "tot_saved": tot_saved, "tot_usd": tot_usd, "inherited_source": inh_src}
 
 def ensure_daily_kb_backup() -> str:
     import zipfile
