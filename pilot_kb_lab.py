@@ -1335,7 +1335,7 @@ def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20, 
     except Exception: pass
     from kb_engine.deepseek_pricing import estimate_batch_cache_economics
     est_batches = max(1, (max(1, rem_pages) + 4) // 5)
-    ec = estimate_batch_cache_economics(est_batches, 950, int(2100 * dens_k), int(1200 * (1.0 + 0.4 * tbl_ratio)), USD_TO_BYN)
+    ec = estimate_batch_cache_economics(est_batches, 950, int(2100 * dens_k), int(1650 * (1.0 + 0.45 * tbl_ratio) * (1.25 if ai_audit else 1.0)), USD_TO_BYN)
     is_offpeak = False
     est_usd = round(ec["with_cache_usd"], 3)
     est_off_usd = round(ec["no_cache_usd"], 3)

@@ -1344,7 +1344,8 @@ def render_superadmin_cabinet() -> None:
                 _revisit_n = sum(1 for _v in _rem_vols if _v in _done_set)
                 _fresh_n = len(_rem_vols) - _revisit_n
                 _fresh_mins = [m for m in _v_mins if m >= 8.0]
-                _fresh_rate = (sum(_fresh_mins[-3:]) / len(_fresh_mins[-3:])) if _fresh_mins else 18.0
+                _def_rate = 18.0 if ("OCR" in str(_jstep_t or "") or any(x > 10.0 for x in _v_mins)) else 5.5
+                _fresh_rate = (sum(_fresh_mins[-3:]) / len(_fresh_mins[-3:])) if _fresh_mins else _def_rate
                 _avg_v = ((_revisit_n * 2.5 + _fresh_n * _fresh_rate) / max(1, len(_rem_vols))) if _rem_vols else 18.0
                 _rem_min = max(0.5, round(max(0.0, _pg_tot - _eff_pgs) * (_el_min / max(1.0, _eff_pgs)), 1)) if _rep_d else round(max(1.0, (int(_jtot_t or 1) - int(_jcur_t or 0)) * _avg_v), 1)
                 _fin_hm = (datetime.now() + timedelta(minutes=_rem_min)).strftime("%H:%M")
