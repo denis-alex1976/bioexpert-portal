@@ -629,6 +629,8 @@ def render_superadmin_cabinet() -> None:
             else:
                 chosen_password = st.text_input("Введите пароль вручную", type="password", key="sa_man_pass")
 
+            st.selectbox("Тип субъекта (лимит рабочих мест)", ["legal", "individual"], format_func=lambda x: "🏢 Юридическое лицо / Лаборатория (2 аккаунта по умолчанию, 1-й Админ)" if x == "legal" else "👤 Физическое лицо (1 аккаунт)", key="sa_new_subj_type")
+            st.text_input("Код организации (org_id, для привязки 2-го и доп. сотрудников юрлица)", key="sa_new_org_id")
             if st.button("Создать пользователя", type="primary", use_container_width=True):
                 if not new_login or " " in new_login:
                     st.error("Укажите корректный логин без пробелов.")
@@ -700,6 +702,10 @@ def render_superadmin_cabinet() -> None:
                     dest_sb = BRANDING_DIR / f"{target_uname}_sidebar_{up_sb.name}"
                     dest_sb.write_bytes(up_sb.read())
                     users_db[target_uname]["sidebar_logo"] = str(dest_sb)
+                    _oid = str(users_db[target_uname].get("org_id") or "")
+                    if _oid:
+                        for _pu, _pr in users_db.items():
+                            if str(_pr.get("org_id") or "") == _oid: _pr["sidebar_logo"] = str(dest_sb)
                     save_users_db(users_db)
                     st.success(f"Логотип панели привязан к `{target_uname}`")
 
