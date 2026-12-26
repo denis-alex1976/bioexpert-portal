@@ -1276,11 +1276,11 @@ def render_superadmin_cabinet() -> None:
         _sp_rd = importlib.util.spec_from_file_location("rd_effort_tracker", "kb_engine/rd_effort_tracker.py")
         _rd_mod = importlib.util.module_from_spec(_sp_rd); _sp_rd.loader.exec_module(_rd_mod)
         compute_live_rd_metrics, save_ready_modules, refresh_rd_valuation_with_deepseek = _rd_mod.compute_live_rd_metrics, _rd_mod.save_ready_modules, _rd_mod.refresh_rd_valuation_with_deepseek
-        from pilot_kb_lab import load_deepseek_api_key
+        from pilot_kb_lab import USD_TO_BYN as _RD_FX
         st.markdown("### ⏱️ Учёт R&D-часов и Рыночная оценка актива «Биоэксперт»")
         st.markdown("&emsp;*Живой трекер учитывает все коммиты, растущую базу знаний, прямые затраты DeepSeek API и разделяет стоимость на фактически работающие модули и идею/архитектуру проекта.*")
         _mod_map = {k: v["label"].replace("Модуль: ", "") for k, v in FEATURE_CATALOG.items() if k.startswith("mod_")}
-        _rd = compute_live_rd_metrics(_mod_map, USD_TO_BYN)
+        _rd = compute_live_rd_metrics(_mod_map, _RD_FX)
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Всего R&D часов", f"{_rd['total_hours']} ч", f"Готово: {_rd['ready_hours']} ч | В работе: {_rd['concept_hours']} ч")
         c2.metric("База знаний (фактов / метрик)", f"{_rd['kb_cards']} / {_rd['kb_metrics']}", f"API: ${_rd['api_usd']:.4f} ({_rd['api_byn']:.2f} BYN)")
