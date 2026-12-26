@@ -19,7 +19,35 @@ def _inc_semver(ver: str) -> str:
     return ".".join(str(x) for x in p)
 
 
+def _render_kb_quarantine_deepseek_box() -> None:
+    import glob
+    from pilot_kb_lab import load_deepseek_api_key, verify_all_yellow_cards_batch, rebuild_kb_metrics_sqlite_index
+    q_cards = []
+    for jf in sorted(glob.glob("knowledge_core/kb_*.jsonl")):
+        for ln in open(jf, encoding="utf-8"):
+            if ln.strip() and '"quarantine_review"' in ln:
+                c = json.loads(ln)
+                if c.get("status") == "quarantine_review": q_cards.append((jf, c))
+    if not q_cards: return
+    with st.expander(f"🛡️ Карантин ядра знаний: {len(q_cards)} карт. (авто-разбор DeepSeek)", expanded=True):
+        st.caption("Карточки изолированы аудитом качества (пустая единица, неполная цепь или несовпадение цифр). Нажмите для авто-проверки и возврата в боевой слой:")
+        if st.button("🤖 Проверить и исправить порцию (25 карт.) через DeepSeek", key="btn_ds_quarantine_fix"):
+            ak = load_deepseek_api_key()
+            batch = [c for _, c in q_cards[:25]]
+            fixed = {x["mf_id"]: x for x in verify_all_yellow_cards_batch(batch, ak, max_workers=3) if x.get("mf_id")}
+            for jf in sorted({j for j, _ in q_cards[:25]}):
+                p = Path(jf); out = []
+                for ln in p.read_text(encoding="utf-8").splitlines():
+                    if not ln.strip(): continue
+                    rec = json.loads(ln)
+                    if rec.get("mf_id") in fixed:
+                        rec = fixed[rec["mf_id"]]; rec["status"] = "confirmed"
+                    out.append(json.dumps(rec, ensure_ascii=False))
+                p.write_text("\n".join(out) + "\n", encoding="utf-8")
+            rebuild_kb_metrics_sqlite_index(); st.rerun()
+
 def render_batch_outcomes_panel(cx: sqlite3.Connection) -> None:
+    _render_kb_quarantine_deepseek_box()
     rej_rows = cx.execute("SELECT ts, details_json FROM audit_log WHERE operation='hypothesis_draft_rejected' ORDER BY id DESC LIMIT 50").fetchall()
     draft_cnt = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft'").fetchone()[0]
     empty_items = []
