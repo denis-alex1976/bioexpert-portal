@@ -1411,8 +1411,17 @@ def process_pdf_volume_with_audit(
     bad_sym = sum(1 for c in final_cards if "�" in str(c) or "??" in str(c.get("fact_summary","")))
     bad_rng = 0
     for c in final_cards:
-        if any(m.get("min") is not None and m.get("max") is not None and float(m["min"]) > float(m["max"]) for m in (c.get("structured_metrics") or [])):
-            bad_rng += 1; c["status"] = "quarantine_review"; c["quality_notes"] = (str(c.get("quality_notes") or "") + "; range_inverted_min_gt_max").strip("; ")
+        errs = []
+        txt_all = f"{c.get('fact_summary','')} {c.get('exact_quote','')} {' '.join(map(str, c.get('metrics_extracted') or []))}".replace(",", ".")
+        if not str(c.get("species") or "").strip(): errs.append("empty_species")
+        if "Патогенез" in str(c.get("chain_role") or "") and not any(a in str(c.get("pathogenesis_chain") or "") for a in ("->", "→")): errs.append("incomplete_chain")
+        for m in (c.get("structured_metrics") or []):
+            vals = [v for v in (m.get("min"), m.get("max"), m.get("exact")) if isinstance(v, (int, float))]
+            if vals and (not str(m.get("unit") or "").strip() or any(v < 0 for v in vals)): errs.append("missing_unit_or_negative_bound")
+            if m.get("min") is not None and m.get("max") is not None and float(m["min"]) > float(m["max"]): errs.append("range_inverted_min_gt_max")
+            if any(str(int(v) if float(v).is_integer() else v) not in txt_all for v in vals): errs.append("ungrounded_numeric_metric")
+        if errs:
+            bad_rng += 1; c["status"] = "quarantine_review"; c["quality_notes"] = (str(c.get("quality_notes") or "") + "; " + ", ".join(sorted(set(errs)))).strip("; ")
     q_pct = round(100 * sum(1 for c in final_cards if len(str(c.get("exact_quote","")).strip()) >= 12) / max(1, len(final_cards)))
     qc_summary = f"аудит БД: {bad_sym} деф. симв., {bad_rng} сбоев границ, цитат {q_pct}%"
     return {"vol_idx": vol_idx, "saved": saved, "dupes": dupes, "recall_pct": recall, "qc_summary": qc_summary, "usd": res.get("stats", {}).get("usd", 0.0), "tot_saved": tot_saved, "tot_usd": tot_usd, "inherited_source": inh_src}
