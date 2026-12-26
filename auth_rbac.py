@@ -1339,7 +1339,7 @@ def render_superadmin_cabinet() -> None:
                 _v_mins = [float(m) for lg in _j_logs for m in re.findall(r"время\s+([0-9.]+)\s+мин", str(lg)) if float(m) > 3.5]
                 from pilot_kb_lab import load_doc_checkpoints
                 _ck_all = load_doc_checkpoints()
-                _done_set = next((set(v.get("done_vols") or []) for v in _ck_all.values() if str(v.get("file_name","")) and str(v.get("file_name","")) in str(aj.get("file_path",""))), set())
+                _done_set = next((set(v.get("done_vols") or []) for v in _ck_all.values() if str(v.get("file_name","")) and str(v.get("file_name","")) in str(_jfp_t or "")), set())
                 _rem_vols = list(range(int(_jcur_t or 1) + 1, int(_jtot_t or 1) + 1))
                 _revisit_n = sum(1 for _v in _rem_vols if _v in _done_set)
                 _fresh_n = len(_rem_vols) - _revisit_n
