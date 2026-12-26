@@ -597,6 +597,7 @@ def render_superadmin_cabinet() -> None:
             "📚 Шаблоны и Архив бланков",
             "📊 Журнал входов и аналитика",
             "🔬 Лаборатория знаний (Пилот RAG)",
+            "⏱️ Учёт R&D и Стоимость актива",
         ],
         key="sa_sidebar_nav_sec",
     )
@@ -1269,6 +1270,43 @@ def render_superadmin_cabinet() -> None:
             st.markdown("**2. Доходность по модулям платформы:**")
             st.dataframe(pd.DataFrame([{"Модуль платформы": k, "Клиентов": v["clients"], f"Выручка {an_ym} (BYN)": round(v["rev_m"], 2), "Всего выручка (BYN)": round(v["rev_all"], 2)} for k, v in mod_rev_map.items()]), use_container_width=True, hide_index=True)
 
+    elif sa_sec == "⏱️ Учёт R&D и Стоимость актива":
+        import pandas as pd
+        from kb_engine.rd_effort_tracker import compute_live_rd_metrics, save_ready_modules, refresh_rd_valuation_with_deepseek
+        from pilot_kb_lab import load_deepseek_api_key
+        st.markdown("### ⏱️ Учёт R&D-часов и Рыночная оценка актива «Биоэксперт»")
+        st.markdown("&emsp;*Живой трекер учитывает все коммиты, растущую базу знаний, прямые затраты DeepSeek API и разделяет стоимость на фактически работающие модули и идею/архитектуру проекта.*")
+        _mod_map = {k: v["label"].replace("Модуль: ", "") for k, v in RBAC_FEATURES_REGISTRY.items() if k.startswith("mod_")}
+        _rd = compute_live_rd_metrics(_mod_map, USD_TO_BYN)
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Всего R&D часов", f"{_rd['total_hours']} ч", f"Готово: {_rd['ready_hours']} ч | В работе: {_rd['concept_hours']} ч")
+        c2.metric("База знаний (фактов / метрик)", f"{_rd['kb_cards']} / {_rd['kb_metrics']}", f"API: ${_rd['api_usd']:.4f} ({_rd['api_byn']:.2f} BYN)")
+        c3.metric("Факт работающего (США / РФ)", f"${_rd['markets']['us']['fact_usd']:,.0f} / ${_rd['markets']['ru']['fact_usd']:,.0f}", "По отмеченным модулям + БД")
+        c4.metric("Идея и архитектура (США / РФ)", f"${_rd['markets']['us']['idea_usd']:,.0f} / ${_rd['markets']['ru']['idea_usd']:,.0f}", "Заложенные модули и IP")
+        st.markdown("#### 🧩 Статус готовности модулей и индивидуальный учёт часов")
+        st.markdown("&emsp;*Отметьте галочкой модули, которые закончены и работают как задумано — они учитываются в фактической стоимости, а остальные в оценке идеи и архитектуры.*")
+        _new_ready = []
+        for idx_r in range(0, len(_rd["mod_cards"]), 3):
+            cols_m = st.columns(3)
+            for c_m, mc in zip(cols_m, _rd["mod_cards"][idx_r:idx_r+3]):
+                with c_m:
+                    chk = st.checkbox(f"{mc['title']} ({mc['hours']} ч)", value=mc["is_ready"], key=f"rd_chk_{mc['key']}")
+                    if chk: _new_ready.append(mc["key"])
+        if set(_new_ready) != {m["key"] for m in _rd["mod_cards"] if m["is_ready"]}:
+            save_ready_modules(_new_ready); st.rerun()
+        st.markdown("#### 🌍 Сравнительная оценка стоимости на рынках РФ, ЕС и США (Факт + Идея)")
+        st.markdown("&emsp;*Расчёт опирается на реальные аналоги AgTech/VetTech (Herdwatch, DairyComp 305, IDEXX VetConnect, AMTS.Cattle, Simcyp) с учётом степени завершённости и масштаба базы знаний.*")
+        mc1, mc2, mc3 = st.columns(3)
+        for col, mk in zip((mc1, mc2, mc3), ("ru", "eu", "us")):
+            md = _rd["markets"][mk]
+            with col:
+                st.info(f"**{md['label']}**\n\n• Факт работающего + БД: **${md['fact_usd']:,.0f}** ({md['fact_byn']:,.0f} BYN)\n\n• Идея, архитектура и R&D: **${md['idea_usd']:,.0f}** ({md['idea_byn']:,.0f} BYN)\n\n• Итого контур: **${md['tot_usd']:,.0f}** ({md['tot_byn']:,.0f} BYN)")
+        if st.button("🤖 Объективная рыночная переоценка через DeepSeek (по аналогам, ~0.002 USD)", key="btn_ds_rd_val"):
+            refresh_rd_valuation_with_deepseek(load_deepseek_api_key(), _rd); st.rerun()
+        if _rd.get("ai_note"): st.success(f"**Объективное резюме DeepSeek ({_rd.get('updated_at','')}):** {_rd['ai_note']}")
+        st.markdown("#### 📈 Линия тренда роста стоимости проекта по неделям")
+        st.markdown("&emsp;*Динамика отражает еженедельный прирост кодовой базы и наполнение верифицированного ядра знаний.*")
+        st.line_chart(pd.DataFrame(_rd["trend"]).set_index("Неделя")[["РФ/СНГ ($)", "Европа ЕС ($)", "США ($)"]])
     elif sa_sec == "🔬 Лаборатория знаний (Пилот RAG)":
         st.markdown("#### 🔬 Научный портал: Боевая фабрика знаний `knowledge_core/`")
         try:
