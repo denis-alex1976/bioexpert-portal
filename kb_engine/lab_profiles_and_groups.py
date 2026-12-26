@@ -94,3 +94,24 @@ def resolve_recommended_ref(canon_code: str, base_group: str, group_refs_map: di
         cx.close()
     except Exception: pass
     return (None, None, "Требует уточнения для данной группы")
+PROTOCOL_INDICATIVE_DISCLAIMER = "Внимание: применены общие ориентировочные референсные интервалы для КРС. Для точной клинической интерпретации рекомендуется использовать референсные интервалы конкретной лаборатории-исполнителя или технологической группы."
+
+CATTLE_GENERAL_INDICATIVE_REFS = {
+    "AST": (45.0, 110.0, "U/L"), "ALT": (11.0, 40.0, "U/L"), "GGT": (6.0, 32.0, "U/L"), "BIL_T": (0.1, 8.6, "umol/L"), "BIL_D": (0.0, 3.4, "umol/L"),
+    "AMYL": (40.0, 160.0, "U/L"), "LIPA": (10.0, 65.0, "U/L"), "CHOL": (2.0, 5.2, "mmol/L"), "TRIG": (0.1, 0.5, "mmol/L"), "CREA": (60.0, 150.0, "umol/L"),
+    "UREA": (2.5, 6.8, "mmol/L"), "NA": (132.0, 152.0, "mmol/L"), "K": (3.9, 5.8, "mmol/L"), "CA": (2.10, 2.75, "mmol/L"), "CA_ION": (1.05, 1.35, "mmol/L"),
+    "MG": (0.75, 1.20, "mmol/L"), "CL": (95.0, 110.0, "mmol/L"), "P": (1.40, 2.30, "mmol/L"), "FE": (15.0, 32.0, "umol/L"), "GLU": (2.3, 4.1, "mmol/L"),
+    "TP": (62.0, 82.0, "g/L"), "ALB": (28.0, 39.0, "g/L"), "CU": (9.0, 20.0, "umol/L"), "ZN": (12.0, 24.0, "umol/L"), "ALK_RES": (46.0, 62.0, "vol% CO2"),
+    "HDL": (1.2, 3.5, "mmol/L"), "LDL": (0.4, 1.8, "mmol/L"), "LDH": (690.0, 1450.0, "U/L"), "ALP": (35.0, 180.0, "U/L"), "NEFA": (0.05, 0.40, "mmol/L"),
+    "CRP": (0.5, 15.0, "mg/L"), "CK": (40.0, 250.0, "U/L"), "CKMB": (5.0, 45.0, "U/L"), "URIC_ACID": (20.0, 85.0, "umol/L"), "PAM": (15.0, 80.0, "U/L"),
+    "CORTISOL": (10.0, 65.0, "nmol/L"), "PROGESTERONE": (0.5, 25.0, "nmol/L"), "PTH": (15.0, 65.0, "pg/mL"), "T4": (45.0, 95.0, "nmol/L"),
+    "ESTRADIOL": (10.0, 90.0, "pmol/L"), "VIT_D": (30.0, 100.0, "ng/mL"), "VIT_B12": (200.0, 900.0, "pg/mL"),
+}
+
+def get_cattle_general_indicative_refs() -> Dict[str, Dict[str, Any]]:
+    return {k: {"min": v[0], "max": v[1], "unit": v[2], "source_label": "Общие ориентировочные референсы КРС"} for k, v in CATTLE_GENERAL_INDICATIVE_REFS.items()}
+
+def get_protocol_header_logo(user_rec: Dict[str, Any]):
+    sb = str((user_rec or {}).get("sidebar_logo") or "")
+    if not sb or "ЛогоДП" in sb or not Path(sb).exists(): return None
+    return sb
