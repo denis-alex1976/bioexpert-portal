@@ -1337,7 +1337,15 @@ def render_superadmin_cabinet() -> None:
                 _st_lbl = "🟢 Воркер активно работает" if _lag_s < 35 else ("🟡 Идёт глубокий анализ документа..." if _lag_s < 150 else "🔴 Процесс приостановлен")
                 _lr = _tj_cx.execute("SELECT log_json FROM jobs WHERE job_id=?", (_jid_t,)).fetchone(); _j_logs = json.loads(_lr[0] or "[]") if (_lr and _lr[0]) else []
                 _v_mins = [float(m) for lg in _j_logs for m in re.findall(r"время\s+([0-9.]+)\s+мин", str(lg)) if float(m) > 3.5]
-                _avg_v = (sum(_v_mins[-3:]) / len(_v_mins[-3:])) if _v_mins else 15.0
+                from pilot_kb_lab import load_doc_checkpoints
+                _ck_all = load_doc_checkpoints()
+                _done_set = next((set(v.get("done_vols") or []) for v in _ck_all.values() if str(v.get("file_name","")) and str(v.get("file_name","")) in str(aj.get("file_path",""))), set())
+                _rem_vols = list(range(int(_jcur_t or 1) + 1, int(_jtot_t or 1) + 1))
+                _revisit_n = sum(1 for _v in _rem_vols if _v in _done_set)
+                _fresh_n = len(_rem_vols) - _revisit_n
+                _fresh_mins = [m for m in _v_mins if m >= 8.0]
+                _fresh_rate = (sum(_fresh_mins[-3:]) / len(_fresh_mins[-3:])) if _fresh_mins else 18.0
+                _avg_v = ((_revisit_n * 2.5 + _fresh_n * _fresh_rate) / max(1, len(_rem_vols))) if _rem_vols else 18.0
                 _rem_min = max(0.5, round(max(0.0, _pg_tot - _eff_pgs) * (_el_min / max(1.0, _eff_pgs)), 1)) if _rep_d else round(max(1.0, (int(_jtot_t or 1) - int(_jcur_t or 0)) * _avg_v), 1)
                 _fin_hm = (datetime.now() + timedelta(minutes=_rem_min)).strftime("%H:%M")
                 _eta_txt = f"Файлов: {_jcur_t}/{_jtot_t} (~{int(_eff_pgs)}/{_pg_tot} стр.) | Прошло: {round(_el_min, 1)} мин | Осталось: ~{_rem_min} мин (финиш ~{_fin_hm} Минск)"
