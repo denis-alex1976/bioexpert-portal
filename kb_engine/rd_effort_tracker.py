@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Dict, Any, List
 
 SNAP_PATH = Path("knowledge_core/rd_valuation_snapshot.json")
+_GIT_CACHE: Dict[str, Any] = {}
 DEF_RATES = {
     "ru": {"label": "🇷🇺 Российский рынок (РФ / СНГ)", "hour_usd": 28.0, "ip_mult": 1.15, "card_usd": 0.60},
     "eu": {"label": "🇪🇺 Европейский рынок (ЕС)", "hour_usd": 55.0, "ip_mult": 1.25, "card_usd": 1.20},
@@ -26,7 +27,11 @@ def _classify_file_module(fp: str) -> str:
     if any(k in f for k in ("pilot_kb_lab", "worker.py", "kb_engine/", "knowledge_core/")): return "core_rag"
     return "core_portal"
 def compute_live_rd_metrics(mod_titles: Dict[str, str], usd_to_byn: float = 3.25) -> Dict[str, Any]:
-    raw = subprocess.check_output(["git", "log", "--reverse", "--pretty=format:COMMIT|%ct|%s", "--numstat"], text=True, encoding="utf-8", errors="replace")
+    _head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    if _GIT_CACHE.get("head") != _head:
+        _GIT_CACHE["head"] = _head
+        _GIT_CACHE["raw"] = subprocess.check_output(["git", "log", "--reverse", "--pretty=format:COMMIT|%ct|%s", "--numstat"], text=True, encoding="utf-8", errors="replace")
+    raw = _GIT_CACHE["raw"]
     commits, cur = [], None
     for ln in raw.splitlines():
         if ln.startswith("COMMIT|"):
@@ -80,7 +85,7 @@ def compute_live_rd_metrics(mod_titles: Dict[str, str], usd_to_byn: float = 3.25
     for idx_w, wk in enumerate(wk_list, 1):
         cum_h = round(cum_h + weekly[wk], 1)
         kb_s = (idx_w / max(1, len(wk_list))) ** 1.35
-        trend_rows.append({"??????": wk, "??/??? ($)": round(cum_h * rates["ru"]["hour_usd"] * rates["ru"]["ip_mult"] + markets["ru"]["fact_usd"] * 0.25 * kb_s), "?????? ?? ($)": round(cum_h * rates["eu"]["hour_usd"] * rates["eu"]["ip_mult"] + markets["eu"]["fact_usd"] * 0.25 * kb_s), "??? ($)": round(cum_h * rates["us"]["hour_usd"] * rates["us"]["ip_mult"] + markets["us"]["fact_usd"] * 0.25 * kb_s)})
+        trend_rows.append({"Неделя": wk, "РФ/СНГ ($)": round(cum_h * rates["ru"]["hour_usd"] * rates["ru"]["ip_mult"] + markets["ru"]["fact_usd"] * 0.25 * kb_s), "Европа ЕС ($)": round(cum_h * rates["eu"]["hour_usd"] * rates["eu"]["ip_mult"] + markets["eu"]["fact_usd"] * 0.25 * kb_s), "США ($)": round(cum_h * rates["us"]["hour_usd"] * rates["us"]["ip_mult"] + markets["us"]["fact_usd"] * 0.25 * kb_s)})
     mod_cards = [{"key": k, "title": titles_full.get(k, k), "hours": mod_hours.get(k, 0.0), "is_ready": k in ready_set} for k in all_keys]
     return {"commits": len(commits), "total_hours": tot_h, "ready_hours": ready_h, "concept_hours": concept_h, "kb_cards": kb_cards, "kb_metrics": kb_metrics, "api_usd": round(api_usd, 4), "api_byn": round(api_usd * usd_to_byn, 2), "mod_cards": mod_cards, "markets": markets, "trend": trend_rows, "ai_note": snap.get("ai_note", ""), "updated_at": snap.get("updated_at", "")}
 
