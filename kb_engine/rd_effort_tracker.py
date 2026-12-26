@@ -5,9 +5,9 @@ from typing import Dict, Any, List
 
 SNAP_PATH = Path("knowledge_core/rd_valuation_snapshot.json")
 DEF_RATES = {
-    "ru": {"label": "🇷🇺 Российский рынок (РФ / СНГ)", "hour_usd": 45.0, "ip_mult": 1.65, "card_usd": 1.8},
-    "eu": {"label": "🇪🇺 Европейский рынок (ЕС)", "hour_usd": 95.0, "ip_mult": 2.15, "card_usd": 3.5},
-    "us": {"label": "🇺🇸 Американский рынок (США)", "hour_usd": 145.0, "ip_mult": 2.60, "card_usd": 5.2},
+    "ru": {"label": "🇷🇺 Российский рынок (РФ / СНГ)", "hour_usd": 28.0, "ip_mult": 1.15, "card_usd": 0.60},
+    "eu": {"label": "🇪🇺 Европейский рынок (ЕС)", "hour_usd": 55.0, "ip_mult": 1.25, "card_usd": 1.20},
+    "us": {"label": "🇺🇸 Американский рынок (США)", "hour_usd": 85.0, "ip_mult": 1.35, "card_usd": 1.80},
 }
 DEFAULT_READY = ["mod_zcm", "core_rag", "core_portal"]
 
@@ -70,9 +70,9 @@ def compute_live_rd_metrics(mod_titles: Dict[str, str], usd_to_byn: float = 3.25
     concept_h = round(max(0.0, tot_h - ready_h), 1)
     markets = {}
     for mk, cfg in rates.items():
-        kb_asset_usd = round(kb_cards * float(cfg.get("card_usd", 2.0)) + kb_metrics * 0.45, 0)
+        kb_asset_usd = round(kb_cards * float(cfg.get("card_usd", 0.6)) + kb_metrics * 0.15, 0)
         fact_usd = round(ready_h * float(cfg["hour_usd"]) + kb_asset_usd + api_usd, 0)
-        idea_usd = round(concept_h * float(cfg["hour_usd"]) + (ready_h + concept_h) * float(cfg["hour_usd"]) * (float(cfg["ip_mult"]) - 1.0), 0)
+        idea_usd = round(concept_h * float(cfg["hour_usd"]) * 0.5 + ready_h * float(cfg["hour_usd"]) * (float(cfg["ip_mult"]) - 1.0), 0)
         tot_usd = fact_usd + idea_usd
         markets[mk] = {"label": cfg["label"], "hour_usd": cfg["hour_usd"], "ip_mult": cfg["ip_mult"], "fact_usd": fact_usd, "fact_byn": round(fact_usd * usd_to_byn, 0), "idea_usd": idea_usd, "idea_byn": round(idea_usd * usd_to_byn, 0), "tot_usd": tot_usd, "tot_byn": round(tot_usd * usd_to_byn, 0)}
     cum_h, trend_rows = 0.0, []
