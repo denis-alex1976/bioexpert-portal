@@ -387,7 +387,10 @@ def verify_yellow_card_with_reasoner(card: Dict[str, Any], api_key: str) -> Dict
         "Верни ТОЛЬКО JSON: {\"fact_summary\": \"...\", \"pathogenesis_chain\": \"...\", \"modern_standard_note\": \"...\", \"verified_ok\": true}"
     )
     q_txt = f"Карточка: {json.dumps(card, ensure_ascii=False)}"
-    res_j, _ = _call_deepseek_single_batch(q_txt, api_key, "deepseek-reasoner", custom_sys=sys_r)
+    try:
+        res_j, _ = _call_deepseek_single_batch(q_txt, api_key, "deepseek-reasoner", custom_sys=sys_r)
+    except Exception:
+        return dict(card)
     upd = dict(card)
     if res_j.get("fact_summary"):
         upd["fact_summary"] = res_j["fact_summary"]
