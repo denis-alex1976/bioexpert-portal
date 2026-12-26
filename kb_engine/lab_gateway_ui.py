@@ -52,12 +52,39 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
     _u_login = str(_u_obj.get("username") or st.session_state.get("username") or "guest")
     _org_name = str(_u_obj.get("org_name") or meta.get("applicant") or "")
     _client_lbl = _org_name or str(_u_obj.get("full_name") or _u_login)
-    from kb_engine.lab_profiles_and_groups import get_full_analyte_catalog, list_custom_tech_groups
+    from kb_engine.lab_profiles_and_groups import get_full_analyte_catalog, list_custom_tech_groups, get_cattle_general_indicative_refs, PROTOCOL_INDICATIVE_DISCLAIMER
     from kb_engine.lab_libraries_ui import render_profiles_and_groups_panels
+    from kb_engine.lab_org_and_clients import list_lab_customers, save_lab_customer, get_org_members, delegate_org_member_features
+    _org_id = str(_u_obj.get("org_id") or _u_login)
     all_group_refs = dict(group_refs_map)
     for _cg in list_custom_tech_groups(_u_login, _org_name): all_group_refs[_cg["group_name"]] = _cg["refs"]
-    grp_names = list(all_group_refs.keys()) or ["Общая группа КРС"]
-    _picked_grp, _man_codes = render_profiles_and_groups_panels(all_group_refs, _u_login, _org_name, _client_lbl, show_profiles=opts.get("profiles", True), show_groups=opts.get("custom_groups", True))
+    with st.expander("⚙️ Настройки лаборатории, профилей, заказчиков, референсов и прав сотрудников", expanded=False):
+        if opts.get("ref_choice", True):
+            _ref_src = st.radio("Источник референсных интервалов:", ["Экспертная база «Биоэксперт» (по группам)", "Общие ориентировочные референсы КРС (с примечанием)"], horizontal=True, key="lab_ref_source_mode")
+            if "Общие" in _ref_src:
+                _ind_m = {k: (v["min"], v["max"]) for k, v in get_cattle_general_indicative_refs().items()}
+                all_group_refs = {g: _ind_m for g in (all_group_refs.keys() or ["Общая группа КРС"])}
+                meta["indicative_disclaimer"] = PROTOCOL_INDICATIVE_DISCLAIMER
+        if opts.get("client_db", True):
+            _custs = list_lab_customers(_org_id)
+            cc1, cc2, cc3, cc4 = st.columns([2, 1.5, 1, 1])
+            _sel_c = cc1.selectbox("База заказчиков (хозяйств):", ["— Выбрать из списка —"] + [c["name"] for c in _custs], key="lab_pick_cust")
+            if _sel_c != "— Выбрать из списка —": meta["customer"] = _sel_c
+            _nc_n = cc2.text_input("Новый заказчик:", key="lab_new_cname")
+            _nc_u = cc3.text_input("УНП:", key="lab_new_cunp")
+            if cc4.button("➕ В базу", key="lab_add_cbtn") and _nc_n.strip():
+                save_lab_customer(_org_id, _nc_n, _nc_u); st.rerun()
+        if _u_obj.get("is_org_admin"):
+            _members = get_org_members(_org_id, _u_login)
+            if _members:
+                _m_pick = st.selectbox("👥 Делегирование прав сотруднику организации:", list(_members.keys()), key="lab_org_mem_sel")
+                _pool = sorted(_u_obj.get("features") or [])
+                _cur_mf = [f for f in (_members[_m_pick].get("features") or []) if f in _pool]
+                _new_mf = st.multiselect("Разрешённые опции сотрудника (в рамках пакета организации):", _pool, default=_cur_mf, key="lab_org_mem_feats")
+                if st.button("Сохранить права сотрудника", key="lab_org_mem_save"):
+                    delegate_org_member_features(_u_login, _m_pick, _new_mf); st.success("Права сотрудника обновлены!")
+        grp_names = list(all_group_refs.keys()) or ["Общая группа КРС"]
+        _picked_grp, _man_codes = render_profiles_and_groups_panels(all_group_refs, _u_login, _org_name, _client_lbl, show_profiles=opts.get("profiles", True), show_groups=opts.get("custom_groups", True))
     sel_grp = grp_names[0] if _picked_grp.startswith("—") else _picked_grp
     _cat_map = {x["canon"]: x for x in get_full_analyte_catalog()}
     if not _man_codes: _man_codes = list(_cat_map.keys())[:21]
@@ -153,8 +180,8 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
             if _deliv and st.button("✉️ Зафиксировать отправку в аккаунте и архиве", key="lab_log_deliv"):
                 append_archive_delivery(st.session_state["lab_arch_id"], _deliv); st.success("Отправка зафиксирована в архиве аккаунта!")
             d1, d2, d3 = st.columns(3)
-            d1.download_button(f"📋 1. Резюме ({_dp['summary_pages']} стр., PDF)", data=_dp["summary_pdf"], file_name=f"{_dp['summary_no']}.pdf", mime="application/pdf", key="lab_dl_sum", use_container_width=True)
-            d2.download_button(f"📑 2. Полная интерпретация ({_dp['full_pages']} стр., PDF)", data=_dp["full_pdf"], file_name=f"{_dp['full_no']}.pdf", mime="application/pdf", key="lab_dl_full", use_container_width=True)
+            if opts.get("auto_summary", True): d1.download_button(f"📋 1. Резюме ({_dp['summary_pages']} стр., PDF)", data=_dp["summary_pdf"], file_name=f"{_dp['summary_no']}.pdf", mime="application/pdf", key="lab_dl_sum", use_container_width=True)
+            if opts.get("full_interp", True): d2.download_button(f"📑 2. Полная интерпретация ({_dp['full_pages']} стр., PDF)", data=_dp["full_pdf"], file_name=f"{_dp['full_no']}.pdf", mime="application/pdf", key="lab_dl_full", use_container_width=True)
             d3.download_button(f"💼 3. {_dp['act_no']} ({_dp['act_pages']} стр., PDF)", data=_dp["act_pdf"], file_name=f"{_dp['act_no']}.pdf", mime="application/pdf", key="lab_dl_act", use_container_width=True)
     with st.expander("🗄️ Архив документов и отпечатков SHA-256" + (" (все аккаунты)" if _is_sa else " (мой аккаунт)"), expanded=False):
         from kb_engine.biochem_archive_manager import list_archive_records
