@@ -616,7 +616,7 @@ def verify_all_yellow_cards_batch(yellow_cards: List[Dict[str, Any]], api_key: s
     def _verify_group(grp):
         if len(grp) == 1: return [verify_yellow_card_with_reasoner(grp[0], api_key)]
         payload = [{"mf_id": c.get("mf_id"), "species": c.get("species"), "fact_summary": c.get("fact_summary"), "pathogenesis_chain": c.get("pathogenesis_chain"), "metrics_extracted": c.get("metrics_extracted"), "exact_quote": c.get("exact_quote"), "sources": c.get("sources")} for c in grp]
-        sys_p = "?? ??????? ???????-?????? ????????? ??????????. ??????? ?????? ?? 2-5 ??????? ???????? ? ?????? ????????? ?? ???????? ????, ?????? ?????????, ??????????????? ?????????? ????? ? ?????????? ???????????? ????? ??????????. ????? ?????? JSON: {\"cards\": [{\"mf_id\": \"...\", \"verified\": true, \"fact_summary\": \"...\", \"pathogenesis_chain\": \"...\", \"modern_standard_note\": \"...\"}]}. ?? ????????? ?????, ????????????? ? ?????????."
+        sys_p = "Ты научный эксперт-арбитр платформы Биоэксперт. Проверь группу из 2-5 смежных карточек с одного разворота на точность цифр, единиц измерения, согласованность возрастных групп и отсутствие противоречий. Верни ТОЛЬКО JSON: {\"cards\": [{\"mf_id\": \"...\", \"verified\": true, \"fact_summary\": \"...\", \"pathogenesis_chain\": \"...\", \"modern_standard_note\": \"...\"}]}. Не выдумывай цифры, отсутствующие в карточках."
         try:
             res, _ = _call_deepseek_single_batch(json.dumps(payload, ensure_ascii=False), api_key, "deepseek-reasoner", sys_p)
             rmap = {str(x.get("mf_id")): x for x in (res.get("cards") or []) if isinstance(x, dict) and x.get("mf_id")}
@@ -1386,7 +1386,10 @@ def process_pdf_volume_with_audit(
         facts_brief = "\n".join(f"- {c.get('fact_summary','')[:120]}" for c in cards[:25])
         pg_brief = "\n".join(f"Стр.{x['page']}: {x['text'][:260]}" for x in scan.get("useful_pages", [])[:12])
         aud_sys = 'Верни ТОЛЬКО JSON: {"missed_pages":, "completeness_pct": 85}. Укажи номера страниц с важными таблицами/нормами, не вошедшими в список фактов.'
-        aud_res, _ = _call_deepseek_single_batch(f"ФАКТЫ:\n{facts_brief}\n\nТЕКСТ:\n{pg_brief}", api_key, "deepseek-chat", aud_sys)
+        try:
+            aud_res, _ = _call_deepseek_single_batch(f"ФАКТЫ:\n{facts_brief}\n\nТЕКСТ:\n{pg_brief}", api_key, "deepseek-chat", aud_sys)
+        except Exception:
+            aud_res = {}
         recall = max(recall, int(aud_res.get("completeness_pct", recall)))
         missed = [m for m in (aud_res.get("missed_pages") or []) if isinstance(m, int) and p_start <= m <= p_end]
         if missed:
