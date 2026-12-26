@@ -1272,7 +1272,10 @@ def render_superadmin_cabinet() -> None:
 
     elif sa_sec == "⏱️ Учёт R&D и Стоимость актива":
         import pandas as pd
-        from kb_engine.rd_effort_tracker import compute_live_rd_metrics, save_ready_modules, refresh_rd_valuation_with_deepseek
+        import importlib.util
+        _sp_rd = importlib.util.spec_from_file_location("rd_effort_tracker", "kb_engine/rd_effort_tracker.py")
+        _rd_mod = importlib.util.module_from_spec(_sp_rd); _sp_rd.loader.exec_module(_rd_mod)
+        compute_live_rd_metrics, save_ready_modules, refresh_rd_valuation_with_deepseek = _rd_mod.compute_live_rd_metrics, _rd_mod.save_ready_modules, _rd_mod.refresh_rd_valuation_with_deepseek
         from pilot_kb_lab import load_deepseek_api_key
         st.markdown("### ⏱️ Учёт R&D-часов и Рыночная оценка актива «Биоэксперт»")
         st.markdown("&emsp;*Живой трекер учитывает все коммиты, растущую базу знаний, прямые затраты DeepSeek API и разделяет стоимость на фактически работающие модули и идею/архитектуру проекта.*")
