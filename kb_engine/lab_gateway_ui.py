@@ -155,8 +155,18 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
     _c_type = "legal" if (str(_u_obj.get("account_type") or _u_obj.get("org_type") or "").lower() == "legal" or bool(_u_obj.get("org_name") or _u_obj.get("unp"))) else "individual"
     _doc3_lbl = "Акт выполненных работ для юрлиц (PDF)" if _c_type == "legal" else "Отчёт о проделанной работе (PDF)"
     _xls_bytes = build_protocol_excel_bytes(animals, meta, tpl_map[sel_tid], group_refs_map) if (can_gen_tpl and sel_tid in tpl_map) else b""
+    _a4_ok, _a4_pages = False, max(1, (len(animals) + 14) // 15)
+    if _xls_bytes:
+        import io as _io_a4
+        from openpyxl import load_workbook as _lw_a4
+        _wb_chk = _lw_a4(_io_a4.BytesIO(_xls_bytes)); _ws_chk = _wb_chk.active
+        _a4_ok = (_ws_chk.page_setup.paperSize == 9 and int(_ws_chk.page_setup.fitToWidth or 0) == 1 and len(_ws_chk.row_breaks.brk) == max(0, _a4_pages - 1))
     b1, b2 = st.columns(2)
-    if _xls_bytes: b1.download_button("📥 Скачать Excel-протокол (.xlsx)", data=_xls_bytes, file_name=f"Protocol_{meta.get('protocol_no', 'lab')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="lab_dl_xlsx", use_container_width=True)
+    if _xls_bytes:
+        with b1:
+            _chk_a4 = st.checkbox(f"✅ Бланк протокола проверен на соответствие формату A4 без разрывов и артефактов ({_a4_pages} лист. A4)", value=_a4_ok, key="lab_chk_a4_verified")
+            if _chk_a4:
+                st.download_button("📥 Скачать Excel-протокол (.xlsx)", data=_xls_bytes, file_name=f"Protocol_{meta.get('protocol_no', 'lab')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="lab_dl_xlsx", use_container_width=True)
     if b2.button("📄 Сформировать документы", key="lab_make_docs", type="primary", use_container_width=True):
         st.session_state["lab_docs_proto"] = {"metadata": meta, "animals": animals}; st.session_state.pop("lab_arch_id", None)
     b2.markdown(f"<div style='color:#4B5563;font-size:0.86rem;font-style:italic;line-height:1.45;'>1. Краткое резюме (отклонения и выводы — PDF)<br/>2. Полная интерпретация (таблицы, графики, причины, прогноз, рекомендации — PDF)<br/>3. {_doc3_lbl}</div>", unsafe_allow_html=True)
