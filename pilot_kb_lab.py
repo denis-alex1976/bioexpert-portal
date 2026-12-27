@@ -1606,7 +1606,7 @@ def extract_module_hypotheses_for_source(source_name: str, api_key: str, target_
     return tot_a, tot_r
 
 
-def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status: str = "conflict", batch_size: int = 12) -> Dict[str, Any]:
+def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status: str = "conflict", batch_size: int = 12, species_shard: str = "Все") -> Dict[str, Any]:
     """Пакетный арбитраж карточек в статусе conflict или unverified через DeepSeek-Reasoner."""
     import sqlite3
     from kb_engine.hypothesis_validator import DB_PATH
@@ -1614,7 +1614,12 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
         return {"checked": 0, "confirmed": 0, "deprecated": 0, "kept": 0}
     cx = sqlite3.connect(DB_PATH, timeout=15)
     cx.row_factory = sqlite3.Row
-    rows = cx.execute("SELECT * FROM cards WHERE status=? ORDER BY rowid ASC LIMIT ?", (target_status, int(batch_size))).fetchall()
+    q_c = "SELECT * FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep:%'"
+    p_c: List[Any] = [target_status]
+    if species_shard and species_shard != "Все":
+        q_c += " AND species_shard=?"
+        p_c.append(species_shard)
+    rows = cx.execute(q_c + " ORDER BY rowid ASC LIMIT ?", p_c + [int(batch_size)]).fetchall()
     if not rows:
         cx.close(); return {"checked": 0, "confirmed": 0, "deprecated": 0, "kept": 0}
     payload = []

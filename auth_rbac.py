@@ -2027,7 +2027,7 @@ def render_superadmin_cabinet() -> None:
                             _done_c, _s_ok, _s_dep, _s_kp, _t0_c = 0, 0, 0, 0, _tm_c.time()
                             while _done_c < _arb_n:
                                 _cs.info(f"⏳ Арбитраж Reasoner: проверено **{_done_c} из {_arb_n}** (✅ {_s_ok} | 🗑️ {_s_dep} | 🟡 {_s_kp})...")
-                                _rc = audit_kb_conflicts_and_unverified_with_reasoner(ds_key, target_status=au_st, batch_size=min(12, _arb_n - _done_c))
+                                _rc = audit_kb_conflicts_and_unverified_with_reasoner(ds_key, target_status=au_st, batch_size=min(12, _arb_n - _done_c), species_shard=au_sh_map[au_sh_lbl])
                                 if _rc["checked"] <= 0: break
                                 _done_c += _rc["checked"]; _s_ok += _rc["confirmed"]; _s_dep += _rc["deprecated"]; _s_kp += _rc["kept"]
                                 _cb.progress(min(1.0, _done_c / max(1, _arb_n)))
