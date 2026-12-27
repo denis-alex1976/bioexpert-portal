@@ -51,8 +51,12 @@ def build_cloud_snapshot() -> Dict[str, Any]:
     dst = sqlite3.connect(str(tmp_db))
     src.backup(dst)
     src.close()
-    for tbl in ("card_embeddings", "instruction_embeddings", "audit_log", "jobs", "ingest_runs"):
+    for tbl in ("card_embeddings", "instruction_embeddings", "audit_log", "jobs", "ingest_runs", "conflicts"):
         dst.execute(f"DROP TABLE IF EXISTS [{tbl}]")
+    try:
+        dst.execute("DELETE FROM hypotheses WHERE status='archived'")
+    except Exception:
+        pass
     for vtbl in ("cards_fts", "instructions_fts"):
         dst.execute(f"DROP TABLE IF EXISTS [{vtbl}]")
     try:
@@ -72,7 +76,7 @@ def build_cloud_snapshot() -> Dict[str, Any]:
 
     raw_mb = round(tmp_db.stat().st_size / 1048576.0, 2)
     h = hashlib.sha256()
-    with open(tmp_db, "rb") as f_in, gzip.open(CLOUD_GZ, "wb", compresslevel=6) as f_out:
+    with open(tmp_db, "rb") as f_in, gzip.open(CLOUD_GZ, "wb", compresslevel=9) as f_out:
         while True:
             chunk = f_in.read(1048576)
             if not chunk:
