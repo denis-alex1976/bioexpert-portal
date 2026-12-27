@@ -46,7 +46,7 @@ DEEPSEEK_STATIC_SYSTEM_PROMPT = """Ты — главный научный ред
    - "metrics_extracted": список точных цифр с единицами измерения из текста
    - "structured_metrics": список объектов [{"analyte": "Белок общий", "species": "КРС", "age_group": "взрослые", "condition": "норма", "min": 72.0, "max": 90.0, "exact": null, "unit": "г/л", "source_table": ""}] (для "до 39" -> min=0.0, max=39.0; для "не менее 13" -> min=13.0, max=null; если точное число -> exact=float). Для таблиц создавай отдельную карточку на вид животного/группу показателей, строго привязывая сноски (*) только к отмеченным строкам.
    - "brand_names": список коммерческих названий препаратов из текста (или [])
-   - "exact_quote": точная дословная цитата-подтверждение из переданного фрагмента (RU или EN, 15–220 символов; для цифр из таблиц ОБЯЗАТЕЛЬНО включай название показателя, вид/группу животных, единицу измерения и значение — никогда не оставляй одинокую цифру без подписи)
+   - "exact_quote": ОБЯЗАТЕЛЬНАЯ дословная цитата-подтверждение из переданного фрагмента НА ЯЗЫКЕ ОРИГИНАЛА (если исходный текст на английском — копируй строго на английском, если на русском — на русском; 20–220 символов, ЗАПРЕЩЕНО оставлять пустым ""; для цифр из таблиц включай название показателя, вид/группу, единицу измерения и значение)
    - "page_num": номер страницы из [PAGE X]
    - "confidence_type": одно из ["Стандарт / Мета-анализ", "Клинический / Экспериментальный факт", "Обзорное положение"]
    - "modern_standard_note": если приведён устаревший стандарт/протокол (до 2005 г.), укажи "⚠️ Устаревший стандарт: ... | ✅ Действующий стандарт (NASEM 2021 / актуальная ветеринария): ..."; иначе ""
@@ -1630,12 +1630,14 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
             for cf in cx.execute("SELECT conflict_with_id, detail FROM conflicts WHERE mf_id=? LIMIT 2", (r["mf_id"],)).fetchall():
                 pr = cx.execute("SELECT mf_id, species, fact_summary, exact_quote FROM cards WHERE mf_id=?", (cf["conflict_with_id"],)).fetchone()
                 if pr: peers.append({"peer_id": pr["mf_id"], "detail": cf["detail"], "peer_fact": pr["fact_summary"], "peer_quote": (pr["exact_quote"] or "")[:240]})
-        payload.append({"mf_id": r["mf_id"], "species": r["species"], "quality_notes": r["quality_notes"], "fact": r["fact_summary"], "quote": (r["exact_quote"] or "")[:320], "peers": peers})
+        payload.append({"mf_id": r["mf_id"], "species": r["species"], "sources": r["sources_json"], "quality_notes": r["quality_notes"], "fact": r["fact_summary"], "mechanism": (r["pathogenesis_chain"] or "")[:200], "quote": (r["exact_quote"] or "")[:320], "peers": peers})
     sys_p = (
-        "Ты главный ветеринарный эксперт-арбитр базы знаний Биоэксперт. Проверь карточки в статусе conflict/unverified строго по их цитатам (quote). "
+        "Ты главный ветеринарный эксперт-арбитр базы знаний Биоэксперт. Проверь карточки в статусе conflict или unverified. "
         "Верни ТОЛЬКО JSON: {\"decisions\":[{\"mf_id\":\"...\",\"action\":\"CONFIRM|DEPRECATE|KEEP\",\"note\":\"краткое пояснение до 140 симв.\"}]}. "
-        "Правила: 1) CONFIRM — если факт точно соответствует цитате, а расхождение с peer объясняется разной стадией, методикой или разными видами; "
-        "2) DEPRECATE — если текст повреждён OCR, пустая цитата или факт искажает цитату; 3) KEEP — если нужно ручное решение суперадмина."
+        "Правила: 1) CONFIRM — если: а) факт точно соответствует цитате (quote), а расхождение с peer объясняется разной стадией, методикой или видом; "
+        "ИЛИ б) quote пустая (реферат англоязычного источника), но факт научно достоверен, непротиворечив, соответствует источнику (sources) и стандартам ветеринарной науки; "
+        "2) DEPRECATE — ТОЛЬКО если текст повреждён OCR (обрывок без смысла/единиц) или содержит явную научную ошибку/искажение цитаты; "
+        "3) KEEP — если факт узкоспецифичен и без цитаты нельзя подтвердить."
     )
     res, _ = _call_deepseek_single_batch(json.dumps(payload, ensure_ascii=False), api_key, "deepseek-reasoner", custom_sys=sys_p)
     dec_map = {str(x.get("mf_id")): x for x in ((res.get("decisions") if isinstance(res, dict) else []) or []) if isinstance(x, dict)}
