@@ -1653,8 +1653,15 @@ def render_superadmin_cabinet() -> None:
                             st.caption(" | ".join([f"Т.{x['vol']:02d}: {x['cards']}к/{x['metrics']}м{'⚠️' if x['low'] else ''}" for x in _cov]))
                         _rem_v = [i + 1 for i in range(_tot_v) if (i + 1) not in _done_set]
                         _c_go, _c_stop, _c_fix = st.columns([2, 1, 2])
-                        _go_lbl = "⏳ Выполняется обработка..." if _is_busy else (f"▶️ Продолжить с Тома {_rem_v[0]}/{_tot_v}" if _rem_v and _done_set else (f"🚀 Запустить полную обработку ({_tot_v} томов)" if _rem_v else "✅ Все тома пройдены"))
-                        if _c_go.button(_go_lbl, type="primary", disabled=(_is_busy or not _rem_v), key="vol_go_btn"):
+                        from pilot_kb_lab import check_source_already_ingested as _csai
+                        _dup_chk = _csai(_plan["file_hash"], _plan["file_name"], _v_src.strip())
+                        _allow_re = False
+                        if _dup_chk["already_processed"] and not _done_set:
+                            st.error(f"🛑 **Источник уже обработан ранее:** {_dup_chk['info']}. Повторная обработка заблокирована во избежание дублей и расхода API.")
+                            _allow_re = st.checkbox("⚠️ Осознанно разрешить повторную обработку этого источника", value=False, key="vol_allow_re_chk")
+                        _block_dup = bool(_dup_chk["already_processed"] and not _done_set and not _allow_re)
+                        _go_lbl = "⏳ Выполняется обработка..." if _is_busy else ("🛑 Уже в базе (заблокировано)" if _block_dup else (f"▶️ Продолжить с Тома {_rem_v[0]}/{_tot_v}" if _rem_v and _done_set else (f"🚀 Запустить полную обработку ({_tot_v} томов)" if _rem_v else "✅ Все тома пройдены")))
+                        if _c_go.button(_go_lbl, type="primary", disabled=(_is_busy or not _rem_v or _block_dup), key="vol_go_btn"):
                             st.session_state.pop("rag_pdf_plan_cache", None)
                             st.session_state["vol_pipe_running"] = False
                             st.session_state["vol_pipe_targets"] = _rem_v

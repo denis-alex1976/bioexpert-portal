@@ -1362,7 +1362,8 @@ def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20, 
     est_off_usd = round(ec["no_cache_usd"], 3)
     est_min = round((rem_pages * sec_pg) / 60.0, 1)
     auto_src = re.sub(r"\s+", " ", (doc[0].get_text("text")[:140] if tot > 0 else file_name)).strip() or file_name
-    return {"file_hash": f_hash, "file_name": file_name, "total_pages": tot, "volumes": vols, "done_vols": done_v, "saved_cards": len(load_pilot_kb()), "is_scan": ocr_ratio >= 0.25, "ocr_pct": round(ocr_ratio*100), "est_total_usd": est_usd, "est_total_byn": round(est_usd*3.25, 2), "est_off_usd": est_off_usd, "est_off_byn": round(est_off_usd*3.25, 2), "is_offpeak": is_offpeak, "est_total_min": est_min, "inherited_source": ck.get("inherited_source") or auto_src}
+    _dup_st = check_source_already_ingested(f_hash, file_name, ck.get("inherited_source") or auto_src)
+    return {"file_hash": f_hash, "file_name": file_name, "total_pages": tot, "volumes": vols, "done_vols": done_v, "saved_cards": _dup_st["saved_cards"], "already_processed": _dup_st["already_processed"], "already_info": _dup_st["info"], "is_scan": ocr_ratio >= 0.25, "ocr_pct": round(ocr_ratio*100), "est_total_usd": est_usd, "est_total_byn": round(est_usd*3.25, 2), "est_off_usd": est_off_usd, "est_off_byn": round(est_off_usd*3.25, 2), "is_offpeak": is_offpeak, "est_total_min": est_min, "inherited_source": ck.get("inherited_source") or auto_src}
 
 def process_pdf_volume_with_audit(
     file_bytes: bytes, file_name: str, vol_idx: int, p_start: int, p_end: int,
@@ -1698,3 +1699,34 @@ def detect_document_biblio_title(file_bytes: bytes, file_name: str, api_key: str
         return bib if len(bib) >= 6 else ""
     except Exception:
         return ""
+
+
+def check_source_already_ingested(file_hash: str, file_name: str, biblio_title: str = "") -> Dict[str, Any]:
+    """Проверяет по ingest_runs, jobs и cards, обрабатывался ли источник ранее, и считает его карточки."""
+    import sqlite3
+    from kb_engine.kb_storage import DB_PATH
+    if not DB_PATH.exists():
+        return {"already_processed": False, "saved_cards": 0, "info": ""}
+    cx = sqlite3.connect(DB_PATH, timeout=5)
+    fn_c = str(file_name or "").strip()
+    bib_c = str(biblio_title or "").strip()
+    c_cnt = 0
+    for q_s in [x for x in (bib_c[:50], fn_c[:50]) if len(x) >= 6]:
+        n = cx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ?", (f"%{q_s}%",)).fetchone()[0]
+        if n > c_cnt: c_cnt = n
+    ir = cx.execute(
+        "SELECT id, ts, source_name, pages, cards_added FROM ingest_runs WHERE (file_name=? AND file_name!='') OR (source_name=? AND source_name!='') OR (source_name=? AND source_name!='') ORDER BY id DESC LIMIT 1",
+        (fn_c, fn_c, bib_c),
+    ).fetchone()
+    jb = cx.execute(
+        "SELECT job_id, updated_at, source_name, tot_vols FROM jobs WHERE status='completed' AND (file_hash=? OR file_name=? OR (source_name=? AND source_name!='')) ORDER BY rowid DESC LIMIT 1",
+        (str(file_hash or ""), fn_c, bib_c),
+    ).fetchone()
+    cx.close()
+    if ir and int(ir[4] or 0) > 0:
+        dt_s = str(ir[1] or "")[:16].replace("T", " ")
+        return {"already_processed": True, "saved_cards": max(c_cnt, int(ir[4] or 0)), "info": f"запись №{ir[0]} от {dt_s} («{ir[2]}», {ir[3]} стр., извлечено {ir[4]} карт.)"}
+    if jb:
+        dt_s = str(jb[1] or "")[:16].replace("T", " ")
+        return {"already_processed": True, "saved_cards": c_cnt, "info": f"задача от {dt_s} («{jb[2]}», {jb[3]} томов, в БД {c_cnt} карт.)"}
+    return {"already_processed": False, "saved_cards": c_cnt, "info": ""}
