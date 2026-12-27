@@ -1657,3 +1657,44 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
             c_kp += 1
     cx.commit(); cx.close()
     return {"checked": len(rows), "confirmed": c_ok, "deprecated": c_dep, "kept": c_kp}
+
+
+def detect_document_biblio_title(file_bytes: bytes, file_name: str, api_key: str = "") -> str:
+    """Извлекает при рентгене точное библиографическое название: Первый автор — Название (Год)."""
+    import pymupdf
+    from kb_engine.multiformat_loader import load_document_pages
+    fn_low = str(file_name or "").lower()
+    raw_txt = ""
+    try:
+        if fn_low.endswith(".pdf"):
+            src = pymupdf.open(stream=file_bytes, filetype="pdf")
+            n_pg = len(src)
+            idx_list = list(range(min(3, n_pg))) + [p for p in range(max(0, n_pg - 2), n_pg) if p >= 3]
+            for p_i in idx_list:
+                raw_txt += f"\n--- Стр.{p_i+1} ---\n" + (src[p_i].get_text("text") or "")
+            if len(raw_txt.strip()) < 120 and n_pg > 0:
+                sub = pymupdf.open()
+                for p_i in idx_list[:4]:
+                    sub.insert_pdf(src, from_page=p_i, to_page=p_i)
+                ocr_pgs = load_document_pages("bib_probe.pdf", sub.tobytes())
+                raw_txt = "\n".join(str(x.get("text") or "") for x in ocr_pgs)
+        else:
+            pgs = load_document_pages(file_name, file_bytes)
+            raw_txt = "\n".join(str(x.get("text") or "") for x in pgs[:3])
+    except Exception:
+        pass
+    raw_txt = raw_txt.strip()[:3200]
+    if len(raw_txt) < 40 or not api_key:
+        return ""
+    sys_p = (
+        "Ты библиограф научной ветеринарной библиотеки. По тексту титульного листа и выходных данных книги/статьи определи точное библиографическое название. "
+        "Формат строго: 'Фамилия И.О. (первого автора) — Полное название издания (Год)'. "
+        "Правила: 1) Укажи только ПЕРВОГО автора (если авторов нет, но есть издатель/организация, напр. NASEM или Vetvice, укажи её); "
+        "2) Если год издания не найден в тексте — не выдумывай его, верни без скобок года; 3) Никаких пояснений, верни JSON: {\"biblio\":\"...\"}."
+    )
+    try:
+        res, _ = _call_deepseek_single_batch(raw_txt, api_key, "deepseek-chat", custom_sys=sys_p)
+        bib = str((res or {}).get("biblio") or "").strip()
+        return bib if len(bib) >= 6 else ""
+    except Exception:
+        return ""

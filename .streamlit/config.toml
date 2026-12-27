@@ -1,3 +1,2 @@
 [server]
-headless = true
-
+headless = false

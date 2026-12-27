@@ -132,10 +132,11 @@ def upsert_card_to_sqlite(cx: sqlite3.Connection, c: Dict[str, Any]) -> None:
         _an_c, _sp_c, _ag_c, _sh_c, _md_c, _sp_r, _mn_v, _mx_v = normalize_metric_fields(
             m.get('analyte_canon'), m.get('species') or c.get('species'), m.get('age_group'), m.get('unit'), m.get('min'), m.get('max')
         )
-        cx.execute('INSERT INTO metrics (mf_id, analyte_canon, species, age_group, condition, unit, min_val, max_val, exact_val, year_from, year_to, source_table, status, source_tier, species_shard, module_code, raw_species) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
+        _src_m = str((c.get('sources') or [''])[0] or '').strip()
+        cx.execute('INSERT INTO metrics (mf_id, analyte_canon, species, age_group, condition, unit, min_val, max_val, exact_val, year_from, year_to, source_table, status, source_tier, species_shard, module_code, raw_species, source_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
             mid, _an_c, _sp_c, _ag_c, str(m.get('condition') or ''), str(m.get('unit') or ''),
             _mn_v, _mx_v, m.get('exact'), m.get('year_from'), m.get('year_to'),
-            str(m.get('source_table') or ''), st, tr, _sh_c, _md_c, _sp_r
+            str(m.get('source_table') or ''), st, tr, _sh_c, _md_c, _sp_r, _src_m
         ))
     cx.execute('UPDATE cards SET species_shard=? WHERE mf_id=?', (detect_species_shard(str(c.get('species') or str())), mid))
     try:

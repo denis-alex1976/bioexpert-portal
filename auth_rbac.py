@@ -1638,7 +1638,12 @@ def render_superadmin_cabinet() -> None:
                             f"• **Прогноз времени (полный конвейер с аудитом и БД):** ~{_plan.get('est_total_min', 0)} мин\n\n"
                             f"• **Ожидаемая стоимость (с учётом аудита и кэша):** ~{_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.3f} USD ({_plan['est_total_byn']:.2f} BYN)"
                         )
-                        _v_src = st.text_input("📚 Название источника для всех томов", value=_plan["inherited_source"] or rag_src_man.strip() or _plan["file_name"], disabled=_is_busy, key="vol_src_inp")
+                        _bib_k = f"bib_title_{batch_sig}"
+                        if _bib_k not in st.session_state and ds_key and not _plan["inherited_source"]:
+                            from pilot_kb_lab import detect_document_biblio_title as _dbt
+                            st.session_state[_bib_k] = _dbt(file_items[0][1], file_items[0][0], ds_key)
+                        _auto_bib = st.session_state.get(_bib_k, "")
+                        _v_src = st.text_input("📚 Название источника для всех томов", value=_plan["inherited_source"] or rag_src_man.strip() or _auto_bib or _plan["file_name"], disabled=_is_busy, key="vol_src_inp")
                         _vc1, _vc2 = st.columns(2)
                         _v_br = _vc1.checkbox("🏷️ Сохранять торговые марки (brand_names)", value=True, disabled=_is_busy, key="vol_br_chk")
                         _v_aud = _vc2.checkbox("🎯 ИИ-аудит полноты с автодобором пропусков", value=True, disabled=_is_busy, key="vol_aud_chk")
@@ -1706,6 +1711,10 @@ def render_superadmin_cabinet() -> None:
                             st.session_state["vol_pipe_stop"] = False; st.session_state["vol_run_log"] = []
                             st.rerun()
                         st.stop()
+                _bib_k = f"bib_title_{batch_sig}"
+                if _bib_k not in st.session_state and ds_key:
+                    from pilot_kb_lab import detect_document_biblio_title as _dbt
+                    st.session_state[_bib_k] = _dbt(file_items[0][1], file_items[0][0], ds_key)
                 raw_b = b"".join(b for _, b in file_items)
                 pbar = st.progress(0, text=f"🔍 Распознавание и санитарный разбор: 0 из {len(file_items)}...")
                 t0 = _tm.time()
@@ -1770,11 +1779,11 @@ def render_superadmin_cabinet() -> None:
                         _fp.write_bytes(_fb)
                         _pg_est = max(1, len(res_lists[_fi])) if _fi < len(res_lists) else 1
                         _man_list.append({"path": str(_fp), "name": _fn, "useful_pages": _pg_est})
-                    (_bdir / "manifest.json").write_text(json.dumps({"files": _man_list, "source_name": rag_src_man.strip() or doc_label, "save_brands": bool(save_brands_opt), "routing_mode": routing_mode, "workers": eff_workers}, ensure_ascii=False), encoding="utf-8")
+                    (_bdir / "manifest.json").write_text(json.dumps({"files": _man_list, "source_name": (rag_src_man.strip() or st.session_state.get(f"bib_title_{batch_sig}", "") or doc_label), "save_brands": bool(save_brands_opt), "routing_mode": routing_mode, "workers": eff_workers}, ensure_ascii=False), encoding="utf-8")
                     from kb_engine.kb_storage import ensure_jobs_schema
                     _jcx = ensure_jobs_schema()
                     _jid = "BATCH_" + batch_sig[:12] + "_" + datetime.now().strftime("%H%M%S")
-                    _jcx.execute("INSERT OR REPLACE INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, save_brands, ai_audit, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (_jid, str(_bdir / "manifest.json"), doc_label, batch_sig[:12], rag_src_man.strip() or doc_label, "[]", int(save_brands_opt), 1, "queued", 0, len(_man_list), f"Пакет из {len(_man_list)} файлов поставлен в очередь...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
+                    _jcx.execute("INSERT OR REPLACE INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, save_brands, ai_audit, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (_jid, str(_bdir / "manifest.json"), doc_label, batch_sig[:12], (rag_src_man.strip() or st.session_state.get(f"bib_title_{batch_sig}", "") or doc_label), "[]", int(save_brands_opt), 1, "queued", 0, len(_man_list), f"Пакет из {len(_man_list)} файлов поставлен в очередь...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
                     _jcx.commit(); _ensure_bg_worker_started()
                     st.session_state["rag_up_gen"] = int(st.session_state.get("rag_up_gen", 0)) + 1
                     st.rerun()
@@ -1784,7 +1793,7 @@ def render_superadmin_cabinet() -> None:
                     st.error("⚠️ Сначала подключите DEEPSEEK_API_KEY!")
                 elif scan["useful_pages"]:
                     with st.spinner(f"Извлекаем знания ({routing_mode}) в {eff_workers} потока..."):
-                        st.session_state["rag_ds_result"] = run_deepseek_multithreaded_extraction(scan, ds_key, routing_mode, eff_workers, rag_src_man.strip() or doc_label, save_brands=save_brands_opt)
+                        st.session_state["rag_ds_result"] = run_deepseek_multithreaded_extraction(scan, ds_key, routing_mode, eff_workers, (rag_src_man.strip() or st.session_state.get(f"bib_title_{batch_sig}", "") or doc_label), save_brands=save_brands_opt)
                         st.rerun()
 
         res_ds = st.session_state.get("rag_ds_result")
