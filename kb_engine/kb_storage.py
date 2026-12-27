@@ -51,6 +51,63 @@ def detect_species_shard(text: str) -> str:
         return "pets"
     return "general"
 
+
+_ANALYTE_NORM_MAP = {
+    "кальций": "calcium", "кальций общий": "calcium", "ca": "calcium", "ca2+": "calcium",
+    "фосфор": "phosphorus_inorg", "фосфор неорганический": "phosphorus_inorg", "p": "phosphorus_inorg",
+    "магний": "magnesium", "mg": "magnesium", "глюкоза": "glucose", "общий белок": "total_protein",
+    "альбумин": "albumin", "альбумины": "albumin", "глобулин": "globulin", "глобулины": "globulin",
+    "мочевина": "urea", "креатинин": "creatinine", "билирубин общий": "bilirubin_total",
+    "аст": "ast", "алт": "alt", "щф": "alp", "ггт": "ggt", "лдг": "ldh", "кфк": "ck",
+    "бета-гидроксибутират": "bhb", "бгб": "bhb", "нэжк": "nefa", "каротин": "carotene",
+    "витамин а": "vitamin_a", "витамин е": "vitamin_e", "селен": "selenium", "медь": "copper", "цинк": "zinc",
+    "лизин": "lysine", "метионин": "methionine", "сырой белок": "crude_protein", "сырой протеин": "crude_protein",
+    "сырой жир": "crude_fat", "сырая клетчатка": "crude_fiber", "ндк": "ndf", "кдк": "adf", "обменная энергия": "metabolizable_energy",
+}
+
+def normalize_metric_fields(analyte: str, species: str, age_group: str, unit: str, min_v, max_v):
+    an_raw = str(analyte or "").strip()
+    an_c = _ANALYTE_NORM_MAP.get(an_raw.lower(), an_raw)
+    sp_raw = str(species or "").strip()
+    sp_low = sp_raw.lower()
+    age_c = str(age_group or "").strip()
+    if any(w in sp_low for w in ("пшениц", "кукуруз", "тимофеев", "злаков", "корм", "трав", "растен", "силос", "сенаж", "жмых", "шрот")):
+        shard, sp_c, mod_c = "feeds_raw", sp_raw, "rations_cattle"
+    else:
+        shard = detect_species_shard(sp_raw)
+        if sp_low in ("крс", "крупный рогатый скот", "крупного рогатого скота") or sp_low.startswith("крс ") or sp_low.startswith("крс(") or sp_low.startswith("крупный рогатый"):
+            shard, sp_c = "cattle", "КРС"
+        elif any(w in sp_low for w in ("телят", "телк", "тёлк", "бычк", "нетел")):
+            shard, sp_c = "cattle", "КРС"
+            if not age_c: age_c = sp_raw
+        elif shard == "swine":
+            sp_c = "Свиньи"
+            if "порос" in sp_low and not age_c: age_c = "поросята"
+        elif shard == "poultry":
+            sp_c = "Птица"
+            if any(w in sp_low for w in ("бройлер", "цыпл", "несуш", "молодняк")) and not age_c: age_c = sp_raw
+        elif shard == "small_ruminants":
+            sp_c = "МРС"
+        elif shard == "equine":
+            sp_c = "Лошади"
+        elif shard == "pets":
+            sp_c = "Собаки и кошки" if ("собак" in sp_low and "кош" in sp_low) else ("Собаки" if "собак" in sp_low else ("Кошки" if "кош" in sp_low else sp_raw))
+        else:
+            sp_c = sp_raw
+        if an_c in ("lysine", "methionine", "crude_protein", "crude_fat", "crude_fiber", "ndf", "adf", "metabolizable_energy"):
+            mod_c = "rations_cattle"
+        elif "молозив" in sp_low or "colostrum" in an_c.lower():
+            mod_c = "colostrum_krs"
+        elif "молок" in sp_low or "milk" in an_c.lower():
+            mod_c = "lactation_milk"
+        elif shard == "cattle":
+            mod_c = "biochem_cattle"
+        else:
+            mod_c = "general_norms"
+    if min_v is not None and max_v is not None and float(min_v) > float(max_v):
+        min_v, max_v = max_v, min_v
+    return an_c, sp_c, age_c, shard, mod_c, sp_raw, min_v, max_v
+
 def upsert_card_to_sqlite(cx: sqlite3.Connection, c: Dict[str, Any]) -> None:
     mid = str(c.get('mf_id') or '')
     if not mid: return
@@ -72,11 +129,13 @@ def upsert_card_to_sqlite(cx: sqlite3.Connection, c: Dict[str, Any]) -> None:
     cx.execute('DELETE FROM metrics WHERE mf_id = ?', (mid,))
     for m in (c.get('structured_metrics') or []):
         if not isinstance(m, dict): continue
-        cx.execute('INSERT INTO metrics (mf_id, analyte_canon, species, age_group, condition, unit, min_val, max_val, exact_val, year_from, year_to, source_table, status, source_tier) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
-            mid, str(m.get('analyte_canon') or ''), str(m.get('species') or c.get('species') or ''),
-            str(m.get('age_group') or ''), str(m.get('condition') or ''), str(m.get('unit') or ''),
-            m.get('min'), m.get('max'), m.get('exact'), m.get('year_from'), m.get('year_to'),
-            str(m.get('source_table') or ''), st, tr
+        _an_c, _sp_c, _ag_c, _sh_c, _md_c, _sp_r, _mn_v, _mx_v = normalize_metric_fields(
+            m.get('analyte_canon'), m.get('species') or c.get('species'), m.get('age_group'), m.get('unit'), m.get('min'), m.get('max')
+        )
+        cx.execute('INSERT INTO metrics (mf_id, analyte_canon, species, age_group, condition, unit, min_val, max_val, exact_val, year_from, year_to, source_table, status, source_tier, species_shard, module_code, raw_species) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
+            mid, _an_c, _sp_c, _ag_c, str(m.get('condition') or ''), str(m.get('unit') or ''),
+            _mn_v, _mx_v, m.get('exact'), m.get('year_from'), m.get('year_to'),
+            str(m.get('source_table') or ''), st, tr, _sh_c, _md_c, _sp_r
         ))
     cx.execute('UPDATE cards SET species_shard=? WHERE mf_id=?', (detect_species_shard(str(c.get('species') or str())), mid))
     try:
