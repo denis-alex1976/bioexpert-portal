@@ -794,7 +794,7 @@ def render_superadmin_cabinet() -> None:
         try:
             from kb_engine.concierge_engine import ensure_concierge_schema
             _ccx = ensure_concierge_schema()
-            _cev = _ccx.execute("SELECT ts, user_login, rule_id, target_mod, event_type, lang, query_preview FROM concierge_funnel_events ORDER BY id DESC LIMIT 30").fetchall()
+            _cev = _ccx.execute("SELECT ts, user_login, rule_id, target_mod, event_type, lang, query_preview FROM concierge_funnel_events WHERE source_name NOT LIKE 'PILOT_%' ORDER BY id DESC LIMIT 30").fetchall()
             if _cev: st.dataframe([{"Дата": r[0][:16], "Пользователь": r[1], "Мост": r[2], "Модуль": r[3], "Событие": r[4], "Язык": r[5], "Запрос": r[6]} for r in _cev], use_container_width=True, hide_index=True)
             else: st.caption("Событий ИИ-Консьержа пока нет — появятся автоматически при консультациях пользователей.")
         except Exception: pass
@@ -1469,51 +1469,84 @@ def render_superadmin_cabinet() -> None:
             _st_rows = _dcx.execute("SELECT status, COUNT(*) cnt FROM cards GROUP BY status").fetchall()
             _tr_rows = _dcx.execute("SELECT source_tier, COUNT(*) cnt FROM cards GROUP BY source_tier").fetchall()
             _c1, _c2 = st.columns(2)
-            _c1.markdown("**Качество карточек (status):** " + " | ".join(f"{r[0]}: {r[1]}" for r in _st_rows))
-            _c2.markdown("**Уровни доказательности (Tier):** " + " | ".join(f"{r[0]}: {r[1]}" for r in _tr_rows))
-            _runs = _dcx.execute("SELECT ts, source_name, pages, cards_added, elapsed_sec, cost_usd, completeness_pct, storage_diff_json FROM ingest_runs WHERE ts >= ? ORDER BY id DESC LIMIT 20", (_cut,)).fetchall()
+            _c1.markdown("**Качество карточек (status):** " + " | ".join(f"{r[0]}: {f'{int(r[1]):,}'.replace(',', ' ')}" for r in _st_rows))
+            _c2.markdown("**Уровни доказательности (Tier):** " + " | ".join(f"{r[0]}: {f'{int(r[1]):,}'.replace(',', ' ')}" for r in _tr_rows))
+            _runs = _dcx.execute("SELECT ts, source_name, pages, cards_added, elapsed_sec, cost_usd, completeness_pct, storage_diff_json FROM ingest_runs WHERE ts >= ? AND source_name NOT LIKE 'PILOT_%' ORDER BY id DESC LIMIT 20", (_cut,)).fetchall()
             if _runs:
-                st.dataframe([{"Дата": r[0][:16], "Источник": r[1][:45], "Стр.": r[2], "Карт.": r[3], "Время (с)": r[4], "Расход ($)": r[5], "Полнота (%)": r[6]} for r in _runs], use_container_width=True)
+                st.dataframe([{"Дата": r[0][:16], "Источник": r[1][:45], "Стр.": r[2], "Карт.": (f"{int(r[3]):,}".replace(",", " ") if r[3] is not None else "—"), "Время (с)": r[4], "Расход ($)": r[5], "Полнота (%)": r[6]} for r in _runs], use_container_width=True)
                 if _runs[0][7]: st.caption("💾 Последнее изменение файлов БД: " + " | ".join(json.loads(_runs[0][7])))
             @st.cache_data(ttl=60, show_spinner=False)
             def _cached_dt_dash():
                 from kb_engine.kb_storage import get_digital_twins_dashboard_data
                 return get_digital_twins_dashboard_data()
             _dt = _cached_dt_dash()
+            if True:
+                import importlib, kb_engine.kb_storage as _kbs_re
+                importlib.reload(_kbs_re)
+                _cached_dt_dash.clear()
+                _dt = _kbs_re.get_digital_twins_dashboard_data()
             _sh_icons = {"cattle": "🐄", "swine": "🐖", "poultry": "🐔", "small_ruminants": "🐑", "equine": "🐎", "pets": "🐕", "general": "🌐"}
-            st.markdown("#### 🧬 Единый дашборд Цифровых двойников (цель: 15 000 карт./вид)")
+            _rk = _dt.get("ranks") or dict()
+            st.markdown("#### 📊 Компас базы знаний: 5 разрядов активов платформы")
+            st.dataframe([
+                {"Разряд базы знаний": "1. Научные карточки (cards)", "Всего в БД": f"{_rk.get('cards_total', 0):,}".replace(",", " "), "Подтверждено / Активно": f"{int(_rk.get('cards_verified', 0)):,}".replace(",", " ") + " (confirmed + part.)", "Ориентир (Этап 1)": "98 280 (7 слоёв × 14 040)", "Назначение": "Фактологическое и патогенетическое ядро RAG"},
+                {"Разряд базы знаний": "2. Числовые референсы и пороги (metrics)", "Всего в БД": f"{_rk.get('metrics_total', 0):,}".replace(",", " "), "Подтверждено / Активно": "Шлюз MetricResolver", "Ориентир (Этап 1)": "84 000 (7 слоёв × 12 000)", "Назначение": "Нормы крови, КЩС, PBPK Kp, MRL, рационы"},
+                {"Разряд базы знаний": "3. Клинические гипотезы (Матрица сомнения)", "Всего в БД": _rk.get("hypotheses_active", 0), "Подтверждено / Активно": f"{_rk.get('hypothesis_pairs', 0)} симм. пар A↔B", "Ориентир (Этап 1)": "120 активных гипотез", "Назначение": "Дифференциальная диагностика по стадиям"},
+                {"Разряд базы знаний": "4. Официальные инструкции (препараты)", "Всего в БД": _rk.get("instructions_total", 0), "Подтверждено / Активно": f"{_rk.get('instructions_total', 0)} (Tier 2 v2.0)", "Ориентир (Этап 1)": "1 000 препаратов", "Назначение": "Подбор АДВ, доз, каренции и противопоказаний"},
+                {"Разряд базы знаний": "5. Клинические и пат.-анат. кейсы (cases)", "Всего в БД": _rk.get("cases_total", 0), "Подтверждено / Активно": "Верифицированные разборы", "Ориентир (Этап 1)": "500 эталонных кейсов", "Назначение": "Валидация на реальных хозяйствах"},
+            ], use_container_width=True, hide_index=True)
+            st.markdown("#### 🧬 Цифровые двойники по видам")
             for _sk, _sinfo in _dt["shards"].items():
-                _cnt_s = _sinfo["total"]
-                _tgt_s = _sinfo["target"]
-                _pct_s = _sinfo["pct"]
-                _st_lbl = "🟢 Промышленный двойник" if _cnt_s >= 12000 else ("🟡 Рабочий пилот" if _cnt_s >= 2500 else "🔴 Начальное наполнение")
-                st.progress(min(1.0, _cnt_s / max(1, _tgt_s)), text=f"{_sh_icons.get(_sk, '')} {_sinfo['label']}: **{_cnt_s} / {_tgt_s:,}** карт. ({_pct_s}%) — {_st_lbl} | ✅ {_sinfo['confirmed']}")
+                _cnt_s, _tgt_s, _pct_s = _sinfo.get("verified", 0), _sinfo["target"], _sinfo["pct"]
+                _unv_s = max(0, _sinfo["total"] - _cnt_s)
+                _st_lbl = "🟢 Насыщенный двойник" if _pct_s >= 70.0 else ("🟡 Базовый минимум" if _pct_s >= 25.0 else "🔴 Начальное наполнение")
+                st.caption("Единый стандарт: 13 систем × 6 уровней = 78 узлов | цель: 14 040 карт. + 12 000 метрик на вид") if _sk == "cattle" else None
+                st.progress(min(1.0, _cnt_s / max(1, _tgt_s)), text=f"{_sh_icons.get(_sk, '')} **{_sinfo['label']}**: **{f'{_cnt_s:,}'.replace(',', ' ')} / {f'{_tgt_s:,}'.replace(',', ' ')}** карт. ({_pct_s}%) — {_st_lbl} | всего в БД: **{f'{_sinfo["total"]:,}'.replace(',', ' ')}** (на сверке/конфл.: **{f'{_unv_s:,}'.replace(',', ' ')}**) | 📏 метрик: **{f'{_sinfo.get("metrics", 0):,}'.replace(',', ' ')} / 12 000** | 🧩 узлов глубины: **{_sinfo.get('nodes_closed', 0)} / {_sinfo.get('nodes_total', 78)}**")
             _sh_keys = list(_dt["shards"].keys())
-            _sel_sk = st.selectbox("Детализация по 9 системам органов (вид + общий слой)", _sh_keys, format_func=lambda k: f"{_sh_icons.get(k, '')} {_dt['shards'][k]['label']}", key="twin_detail_sh")
+            _sel_sk = st.selectbox("Выберите вид для детального анализа глубины и пробелов:", _sh_keys, format_func=lambda x: f"{_sh_icons.get(x, '')} {_dt['shards'][x]['label']}", key="dt_shard_sel")
             _sys_map = _dt["systems_by_shard"][_sel_sk]
-            _gen_map = _dt["systems_by_shard"]["general"] if _sel_sk != "general" else {}
-            _rows_sys = []
-            _deficits = []
-            for _sname, _sd in _sys_map.items():
-                _tot_sys = _sd["count"] + (_gen_map.get(_sname, {}).get("count", 0) if _sel_sk != "general" else 0)
-                _cov = min(100.0, round(_tot_sys * 100.0 / 2000.0, 1))
-                _flag = "⚠️ Дефицит" if _cov < 15.0 else "✅ В норме"
-                if _cov < 15.0:
-                    _deficits.append(_sname)
-                _rows_sys.append({"Система / Слой двойника": _sname, "Карточек (вид + общий)": _tot_sys, "Цель": 2000, "Покрытие (%)": _cov, "Статус": _flag})
-            st.dataframe(_rows_sys, use_container_width=True, hide_index=True)
-            if _deficits:
-                st.caption("🎯 Дефицитные слои: " + ", ".join(_deficits))
-            _gp1, _gp2 = st.columns([2.2, 1.3], vertical_alignment="bottom")
-            _gap_org = _gp1.selectbox("🔭 Подобрать литературу для закрытия пробела (система):", list(_sys_map.keys()), key="rag_gap_org")
-            if _gp2.button("🔭 Подобрать первоисточники (DeepSeek)", key="rag_gen_gap_btn", use_container_width=True):
-                if not ds_key:
-                    st.error("Подключите DEEPSEEK_API_KEY!")
-                else:
-                    with st.spinner("Подбираем фундаментальные первоисточники..."):
-                        add_r = generate_literature_recommendations_for_gap(_dt["shards"][_sel_sk]["label"], _gap_org, ds_key)
-                        st.success(f"✅ В Реестр источников добавлено рекомендаций: **{add_r}**!")
-                        st.rerun()
+            _lvl_map = (_dt.get("levels_by_shard") or dict()).get(_sel_sk, dict())
+            _gen_sys = _dt["systems_by_shard"]["general"] if _sel_sk != "general" else dict()
+            _gen_lvl = _dt["levels_by_shard"]["general"] if _sel_sk != "general" else dict()
+            _ctab = st.session_state.setdefault("cmp_active_tab", 0)
+            _bc1, _bc2, _bc3 = st.columns(3)
+            if _bc1.button("🧬 13 систем организма", key="cmp_b0", type="primary" if _ctab == 0 else "secondary", use_container_width=True): st.session_state["cmp_active_tab"] = 0; st.rerun()
+            if _bc2.button("🔬 6 уровней организации", key="cmp_b1", type="primary" if _ctab == 1 else "secondary", use_container_width=True): st.session_state["cmp_active_tab"] = 1; st.rerun()
+            if _bc3.button("📖 Методология и принципы компаса", key="cmp_b2", type="primary" if _ctab == 2 else "secondary", use_container_width=True): st.session_state["cmp_active_tab"] = 2; st.rerun()
+            if _ctab == 0:
+                _rows_s, _defs = list(), list()
+                for _sn, _sd in _sys_map.items():
+                    _p = _sd["pct"]
+                    _fl = "🔴 Критический пробел (<25%)" if _p < 25.0 else ("🟡 Базовый минимум (25–69%)" if _p < 70.0 else "🟢 Насыщено (≥70%)")
+                    if _p < 25.0: _defs.append(_sn)
+                    _rows_s.append({"Система организма / контур": _sn, "Видовых карт": f"{_sd['count']:,}".replace(",", " "), "Подтверждено": f"{_sd['verified']:,}".replace(",", " "), "Общий слой": (f"{_gen_sys.get(_sn, dict()).get('count', 0):,}".replace(",", " ") if _sel_sk != "general" else "—"), "Цель (6 ур. × 180)": f"{_sd['target']:,}".replace(",", " "), "Покрытие (%)": _p, "Статус": _fl})
+                st.dataframe(_rows_s, use_container_width=True, hide_index=True)
+                if _defs: st.caption("🎯 Приоритетные пробелы (< 25% видового покрытия): " + ", ".join(_defs))
+                _gp1, _gp2 = st.columns([2.2, 1.3], vertical_alignment="bottom")
+                _all_sys_ord = _defs + [k for k in _sys_map.keys() if k not in _defs]
+                _gap_org = _gp1.selectbox("🔭 Подобрать литературу для закрытия пробела (система):", _all_sys_ord, format_func=lambda s: f"🔴 {s}" if s in _defs else s, key="rag_gap_sys_sel")
+                if _gp2.button("🔭 Подобрать первоисточники (DeepSeek)", key="rag_gen_gap_btn", type="primary", use_container_width=True):
+                    if not ds_key: st.error("Подключите DEEPSEEK_API_KEY!")
+                    else:
+                        with st.spinner("Подбираем фундаментальные первоисточники..."):
+                            add_r = generate_literature_recommendations_for_gap(_dt["shards"][_sel_sk]["label"], _gap_org, ds_key)
+                            st.success(f"✅ В Реестр источников добавлено рекомендаций: **{add_r}**!"); st.rerun()
+            elif _ctab == 1:
+                _rows_l = list()
+                for _ln, _ld in _lvl_map.items():
+                    _pl = _ld["pct"]
+                    _fll = "🔴 Критический пробел (<25%)" if _pl < 25.0 else ("🟡 Базовый минимум (25–69%)" if _pl < 70.0 else "🟢 Насыщено (≥70%)")
+                    _rows_l.append({"Уровень организации живого": _ln, "Видовых карт": f"{_ld['count']:,}".replace(",", " "), "Подтверждено": f"{_ld['verified']:,}".replace(",", " "), "Общий слой": (f"{_gen_lvl.get(_ln, dict()).get('count', 0):,}".replace(",", " ") if _sel_sk != "general" else "—"), "Цель (13 сист. × 180)": f"{_ld['target']:,}".replace(",", " "), "Покрытие (%)": _pl, "Статус": _fll})
+                st.dataframe(_rows_l, use_container_width=True, hide_index=True)
+            else:
+                st.markdown("""**1. Принцип равноправия видов и матрица `13 систем × 6 уровней = 78 узлов`:**
+Биологическая сложность не зависит от хозяйственной значимости вида: ко всем 6 видам (КРС, Свиньи, Птица, МРС, Лошади, МДЖ) применяется единый стандарт глубины по **13 направлениям** (включая нервную, эндокринную, опорно-двигательную и покровную системы) на **6 иерархических уровнях** (организменный, системный, органный, тканевый, клеточный, молекулярно-биохимический).
+
+**2. Научно-инженерное обоснование целевых цифр:**
+* **Карточки (`180` уникальных верифицированных карточек на узел × `78` узлов = `14 040` карт./вид):** каждый узел объединяет 4 вектора: *Физиология/норма* по 6–8 возрастным/продуктивным фазам (~30 карт.), *Патогенез, клиника и патанатомия* по 12–18 основным синдромам (~75 карт.), *Диагностика и маркеры* (~35 карт.) и *Терапия/PBPK/профилактика* (~40 карт.). Выбор среднего порога насыщения `180` вместо искусственного максимума (`500+`) обусловлен работой семантического дедупликатора (`Jaccard >= 0.75` и косинусное сходство `> 0.90`): после ~14 000 уникальных атомарных фактов на вид новые источники начинают дублировать уже записанные тезисы.
+* **Числовые референсы (`12 000` метрик на вид):** рассчитываются из ~500 измеряемых параметров организма по 13 системам (биохимия, гематология, гормоны, микроэлементы, КЩС, физиология, `Kp` PBPK, `MRL`, нормы рационов) × ~24 возрастных, физиологических, стадийных и литературных среза.
+* **Гипотезы «Матрицы сомнения» (`120` активных гипотез):** обеспечивают дифференциальную диагностику основных метаболических, органных и инфекционных синдромов с симметричными парами альтернатив `A ↔ B`.
+* **Шкала честных статусов готовности:** `🔴 Критический пробел (< 25%)` — требуется первоочередная загрузка профильной литературы; `🟡 Базовый минимум (25–69%)` — рабочая опора для консультаций, нужно углубление; `🟢 Насыщено (≥ 70%)` — полноценный промышленный контур. Видовой слой никогда не смешивается с общим слоем `General`.""")
             _snap = get_kb_storage_snapshot()
             st.caption("🗄️ Текущий вес файлов ядра: " + " | ".join(f"{k}: {v['kb']} КБ" for k, v in _snap.items()))
             from kb_engine.cloud_sync_pack import get_cloud_sync_status

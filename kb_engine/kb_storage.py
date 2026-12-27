@@ -181,67 +181,111 @@ def sweep_stale_jobs(timeout_sec: float = 60.0, cx: Optional[sqlite3.Connection]
     return cur.rowcount
 
 # === DIGITAL TWINS UNIFIED DASHBOARD AGGREGATOR ===
+UNIT_NODE_TARGET = 180
 SHARD_META = {
-    "cattle": ("КРС", 15000),
-    "swine": ("Свиньи", 15000),
-    "poultry": ("Птица", 15000),
-    "small_ruminants": ("МРС", 15000),
-    "equine": ("Лошади", 15000),
-    "pets": ("МДЖ", 15000),
-    "general": ("Общее ядро (General)", 10000),
+    "cattle": ("КРС", 14040, 12000),
+    "swine": ("Свиньи", 14040, 12000),
+    "poultry": ("Птица", 14040, 12000),
+    "small_ruminants": ("МРС", 14040, 12000),
+    "equine": ("Лошади", 14040, 12000),
+    "pets": ("МДЖ", 14040, 12000),
+    "general": ("Общебиологический слой (General)", 14040, 12000),
 }
 
 SYSTEM_KEYWORDS = {
-    "Кровь и биохимия": ("кров", "биохим", "гематолог", "сыворот", "эритроцит", "лейкоцит", "фермент", "кщс"),
-    "Печень и обмен веществ": ("печен", "гепат", "желч", "обмен", "метабол", "кетоз", "гликоген", "липид"),
-    "ЖКТ и пищеварение": ("жкт", "желуд", "кишеч", "рубец", "пищевар", "энтерит", "диаре", "ацидоз"),
-    "Репродукция и вымя": ("репродук", "матк", "яичник", "вымя", "мастит", "стельност", "отел", "плод"),
-    "Органы дыхания": ("дыхан", "легк", "бронх", "пневмон", "трахе", "плевр", "респиратор"),
-    "Почки и мочевыделение": ("почк", "нефр", "моч", "уреми", "цистит", "мочевыдел"),
-    "Сердце и сосуды": ("сердц", "миокард", "сосуд", "кардио", "перикард", "кровообращ"),
-    "Иммунитет и инфекции": ("иммун", "инфекц", "вирус", "бактер", "вакцин", "антител", "сепсис", "лимф"),
-    "Фармакология и токсикология": ("фармако", "токсик", "препарат", "доза", "антибиот", "пдк", "mrl", "pbpk"),
+    "Кровь, гемопоэз и биохимия": ("кров", "биохим", "гематолог", "сыворот", "эритроцит", "лейкоцит", "тромбоцит", "кщс", "гемоглобин"),
+    "Сердечно-сосудистая и лимфатическая": ("сердц", "миокард", "сосуд", "кардио", "перикард", "кровообращ", "артери", "вен", "лимф"),
+    "Органы дыхания и газообмен": ("дыхан", "легк", "бронх", "пневмон", "трахе", "плевр", "респиратор", "альвеол"),
+    "ЖКТ, пищеварение и микробиом": ("жкт", "желуд", "кишеч", "рубец", "пищевар", "энтерит", "диаре", "ацидоз", "микробиом", "зуб"),
+    "Печень и межуточный обмен веществ": ("печен", "гепат", "желч", "обмен", "метабол", "кетоз", "гликоген", "липид", "белков", "минерал"),
+    "Почки, мочевыделение и ВЭБ": ("почк", "нефр", "моч", "уреми", "цистит", "мочевыдел", "электролит", "осмоляр"),
+    "Нервная система и анализаторы": ("нерв", "мозг", "цнс", "периферическ", "нейрон", "рефлекс", "глаз", "зрен", "слух", "ухо", "обонян"),
+    "Эндокринная (гормональная) система": ("гормон", "эндокрин", "гипофиз", "щитовид", "надпочеч", "инсулин", "кортизол", "прогестерон", "эстроген", "тестостерон", "паратгормон"),
+    "Опорно-двигательный аппарат": ("кост", "скелет", "сустав", "мышц", "хрящ", "копыт", "сухожил", "связк", "миопат", "остео"),
+    "Покровная система и терморегуляция": ("кож", "шерст", "перо", "щетин", "эпидерм", "дермат", "волос", "терморегул", "потов", "сальн"),
+    "Репродукция, акушерство и вымя": ("репродук", "матк", "яичник", "вымя", "мастит", "стельност", "отел", "плод", "лактац", "молоз", "сперм"),
+    "Иммунитет, инфекции и АМР": ("иммун", "инфекц", "вирус", "бактер", "вакцин", "антител", "сепсис", "резистент", "антимикроб"),
+    "Фармакология, токсикология и PBPK": ("фармако", "токсик", "препарат", "доза", "антибиот", "пдк", "mrl", "pbpk", "выведен", "биодоступ"),
 }
 
+LEVEL_KEYWORDS = {
+    "1. Организменный (клиника и фазы)": ("клинич", "симптом", "продуктив", "удой", "привес", "возраст", "стад", "кондиц", "температур", "поведен"),
+    "2. Системный (регуляция и цепи)": ("систем", "регуляц", "патогенез", "гемодинамик", "нейрогуморал", "гомеостаз", "синдром", "цепь"),
+    "3. Органный (анатомия и пробы)": ("орган", "анатом", "топограф", "патанат", "макроскоп", "доля", "оболочк", "полост", "проба"),
+    "4. Тканевый (гистология и PBPK Kp)": ("ткан", "гистолог", "барьер", "эпители", "стром", "регенерац", "распределен", "kp"),
+    "5. Клеточный (гематология и цитология)": ("клетк", "гематолог", "эритроцит", "лейкоцит", "лимфоцит", "нейтрофил", "фагоцит", "гепатоцит", "цитолог"),
+    "6. Молекулярно-биохимический (нормы)": ("фермент", "метаболит", "гормон", "рецептор", "цитокин", "ммоль", "мкмоль", "ед/л", "г/л", "концентрац"),
+}
+
+def _map_metric_species_shard(sp_raw: str) -> str:
+    s = str(sp_raw or "").lower()
+    if any(w in s for w in ("крс", "коров", "телят", "бык", "нетел", "первотел", "cattle", "bovine")): return "cattle"
+    if any(w in s for w in ("свин", "порос", "свиномат", "хряк", "swine", "porcine")): return "swine"
+    if any(w in s for w in ("птиц", "кур", "бройлер", "несуш", "индейк", "утк", "гус", "poultry", "avian")): return "poultry"
+    if any(w in s for w in ("овц", "коз", "ягн", "мрс", "баран", "sheep", "goat", "ovine")): return "small_ruminants"
+    if any(w in s for w in ("лошад", "жереб", "кобыл", "кон", "equine", "horse")): return "equine"
+    if any(w in s for w in ("собак", "кошк", "щен", "кот", "мдж", "canine", "feline", "dog", "cat")): return "pets"
+    return "general"
 
 def get_digital_twins_dashboard_data(db_path: str = "knowledge_core/kb.sqlite") -> dict:
     import sqlite3
-    shards = {
-        k: {"label": lbl, "target": tgt, "total": 0, "confirmed": 0, "partial": 0, "conflict": 0}
-        for k, (lbl, tgt) in SHARD_META.items()
-    }
-    sys_target = 2000
-    systems_by_shard = {
-        k: {s: {"count": 0, "target": sys_target, "is_deficit": True} for s in SYSTEM_KEYWORDS}
-        for k in SHARD_META
-    }
+    sys_target = UNIT_NODE_TARGET * len(LEVEL_KEYWORDS)
+    lvl_target = UNIT_NODE_TARGET * len(SYSTEM_KEYWORDS)
+    shards = {k: {"label": lbl, "target": tgt, "metrics_target": mtgt, "total": 0, "confirmed": 0, "partial": 0, "unverified": 0, "conflict": 0, "metrics": 0} for k, (lbl, tgt, mtgt) in SHARD_META.items()}
+    systems_by_shard = {k: {s: {"count": 0, "verified": 0, "target": sys_target} for s in SYSTEM_KEYWORDS} for k in SHARD_META}
+    levels_by_shard = {k: {l: {"count": 0, "verified": 0, "target": lvl_target} for l in LEVEL_KEYWORDS} for k in SHARD_META}
+    matrix_hits = {k: {(s, l): 0 for s in SYSTEM_KEYWORDS for l in LEVEL_KEYWORDS} for k in SHARD_META}
     conn = sqlite3.connect(db_path)
     try:
-        cur = conn.execute(
-            "SELECT species_shard, status, domains_json, clinical_signs, macroscopic_findings, fact_summary FROM cards"
-        )
-        for sh_raw, st_raw, dom, clin, macro, fact in cur:
+        for sh_raw, st_raw, dom, clin, macro, patho, fact in conn.execute("SELECT species_shard, status, domains_json, clinical_signs, macroscopic_findings, pathogenesis_chain, fact_summary FROM cards"):
             sh = sh_raw if sh_raw in shards else "general"
             st = (st_raw or "confirmed").lower()
+            is_ver = st in ("confirmed", "partially_confirmed")
             shards[sh]["total"] += 1
-            if st == "confirmed":
-                shards[sh]["confirmed"] += 1
-            elif st == "conflict":
-                shards[sh]["conflict"] += 1
-            else:
-                shards[sh]["partial"] += 1
-            blob = f"{dom or ''} {clin or ''} {macro or ''} {fact or ''}".lower()
-            for sys_name, kws in SYSTEM_KEYWORDS.items():
-                if any(w in blob for w in kws):
-                    systems_by_shard[sh][sys_name]["count"] += 1
+            if st == "confirmed": shards[sh]["confirmed"] += 1
+            elif st == "partially_confirmed": shards[sh]["partial"] += 1
+            elif st == "conflict": shards[sh]["conflict"] += 1
+            else: shards[sh]["unverified"] += 1
+            blob = f"{dom or ''} {clin or ''} {macro or ''} {patho or ''} {fact or ''}".lower()
+            hit_s = [s for s, kws in SYSTEM_KEYWORDS.items() if any(w in blob for w in kws)]
+            hit_l = [l for l, kws in LEVEL_KEYWORDS.items() if any(w in blob for w in kws)]
+            for s in hit_s:
+                systems_by_shard[sh][s]["count"] += 1
+                if is_ver: systems_by_shard[sh][s]["verified"] += 1
+            for l in hit_l:
+                levels_by_shard[sh][l]["count"] += 1
+                if is_ver: levels_by_shard[sh][l]["verified"] += 1
+            for s in hit_s:
+                for l in hit_l:
+                    if is_ver: matrix_hits[sh][(s, l)] += 1
+        for (sp_m,) in conn.execute("SELECT species FROM metrics"):
+            shards[_map_metric_species_shard(sp_m)]["metrics"] += 1
+        tot_metrics = sum(x["metrics"] for x in shards.values())
+        act_hyp = conn.execute("SELECT COUNT(*) FROM hypotheses WHERE status='active'").fetchone()[0]
+        alt_pairs = conn.execute("SELECT COUNT(*) FROM hypothesis_alternatives").fetchone()[0] // 2
+        inst_tot = conn.execute("SELECT COUNT(*) FROM product_instructions").fetchone()[0]
+        cases_tot = conn.execute("SELECT COUNT(*) FROM necropsy_cases").fetchone()[0]
     finally:
         conn.close()
     for sh, info in shards.items():
-        info["pct"] = round(min(100.0, info["total"] * 100.0 / max(1, info["target"])), 1)
-        for sys_name, s_info in systems_by_shard[sh].items():
-            s_info["pct"] = round(min(100.0, s_info["count"] * 100.0 / sys_target), 1)
-            s_info["is_deficit"] = s_info["pct"] < 15.0
-    return {"shards": shards, "systems_by_shard": systems_by_shard}
+        info["verified"] = info["confirmed"] + info["partial"]
+        info["pct"] = round(min(100.0, info["verified"] * 100.0 / max(1, info["target"])), 1)
+        info["nodes_closed"] = sum(1 for v in matrix_hits[sh].values() if v >= 45)
+        info["nodes_total"] = len(SYSTEM_KEYWORDS) * len(LEVEL_KEYWORDS)
+        for s_info in systems_by_shard[sh].values():
+            s_info["pct"] = round(min(100.0, s_info["verified"] * 100.0 / max(1, s_info["target"])), 1)
+        for l_info in levels_by_shard[sh].values():
+            l_info["pct"] = round(min(100.0, l_info["verified"] * 100.0 / max(1, l_info["target"])), 1)
+    ranks = {
+        "cards_total": sum(x["total"] for x in shards.values()),
+        "cards_verified": sum(x["verified"] for x in shards.values()),
+        "metrics_total": tot_metrics,
+        "hypotheses_active": act_hyp,
+        "hypothesis_pairs": alt_pairs,
+        "instructions_total": inst_tot,
+        "cases_total": cases_tot,
+    }
+    return {"shards": shards, "systems_by_shard": systems_by_shard, "levels_by_shard": levels_by_shard, "ranks": ranks}
 
 
 # === CLINICAL & NECROPSY CASES + VISUAL MEDIA BANK ===

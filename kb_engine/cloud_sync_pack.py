@@ -51,7 +51,7 @@ def build_cloud_snapshot() -> Dict[str, Any]:
     dst = sqlite3.connect(str(tmp_db))
     src.backup(dst)
     src.close()
-    for tbl in ("card_embeddings", "instruction_embeddings", "audit_log", "jobs"):
+    for tbl in ("card_embeddings", "instruction_embeddings", "audit_log", "jobs", "ingest_runs"):
         dst.execute(f"DROP TABLE IF EXISTS [{tbl}]")
     for vtbl in ("cards_fts", "instructions_fts"):
         dst.execute(f"DROP TABLE IF EXISTS [{vtbl}]")
