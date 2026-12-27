@@ -1,3 +1,4 @@
+import re
 import os, sys, json, time, sqlite3, threading
 from datetime import datetime
 from pathlib import Path
@@ -142,18 +143,27 @@ def run_worker_once() -> bool:
             st_now = cx.execute("SELECT status FROM jobs WHERE job_id=?", (jid,)).fetchone()
             if st_now and st_now["status"] == "paused":
                 break
-            if vi in set(load_doc_checkpoints().get(plan["file_hash"], {}).get("done_vols", [])):
+            _fh_w = plan["file_hash"]; _dv_w = {x for k, v in load_doc_checkpoints().items() if k == _fh_w or k.startswith(_fh_w[:16]) or _fh_w.startswith(k[:16]) for x in (v.get("done_vols") or list())}
+            if vi in _dv_w:
                 continue
             ps, pe = plan["volumes"][vi - 1]
+            _tv0 = time.time(); _m_before = int(cx.execute("SELECT COUNT(*) FROM metrics").fetchone()[0])
+            _hist_m = [float(x) for lg in logs for x in re.findall(r"время\s+([0-9.]+)\s+мин", str(lg)) if 1.5 <= float(x) <= 180.0]
+            _base_vm = (sum(_hist_m[-3:]) / len(_hist_m[-3:])) if _hist_m else (24.0 if bool(row["ai_audit"]) else 14.0)
+            _w_done = {1: 0.02, 2: 0.12, 3: 0.42, 4: 0.90}
             def _cb(sn, stot, smsg):
+                _el_v = max(0.1, (time.time() - _tv0) / 60.0)
+                _wd = _w_done.get(int(sn), 0.5)
+                _est_tot_v = max(_el_v + 0.5, (_el_v / _wd) if int(sn) >= 3 else _base_vm)
+                _rem_v = max(0.2, round(_est_tot_v - _el_v, 1))
+                _st_str = f"Том {vi}/{tot_v} [{k}/{len(targets)}] | Шаг {sn}/{stot}: {smsg} | Том: прошло {round(_el_v, 1)} мин, осталось ~{_rem_v} мин"
                 cx.execute(
                     "UPDATE jobs SET cur_vol=?, tot_vols=?, step_text=?, heartbeat_at=?, updated_at=? WHERE job_id=?",
-                    (vi, tot_v, f"Том {vi}/{tot_v} [{k}/{len(targets)}] | Шаг {sn}/{stot}: {smsg}", time.time(), datetime.now().isoformat(), jid),
+                    (vi, tot_v, _st_str, time.time(), datetime.now().isoformat(), jid),
                 )
                 cx.commit()
-            _tv0 = time.time()
             vr = process_pdf_volume_with_audit(
-                fb, row["file_name"], vi, ps, pe, ds_key, "auto", 4,
+                fb, row["file_name"], vi, ps, pe, ds_key, "auto", 6,
                 row["source_name"], bool(row["save_brands"]), bool(row["ai_audit"]), step_cb=_cb
             )
             sv = int(vr.get("saved") or 0)
@@ -162,7 +172,8 @@ def run_worker_once() -> bool:
             tot_saved += sv
             tot_usd += us
             ic = "🟢" if rc >= 85 else ("🟡" if rc >= 60 else "🔴")
-            logs.append(f"{ic} **Том {vi}/{tot_v} (стр. {ps}-{pe}):** +{sv} карт., полнота {rc}%, {vr.get('qc_summary', 'аудит БД: ОК')}, время {round((time.time()-_tv0)/60.0, 2)} мин, расход {us:.4f} USD ({us*3.25:.3f} BYN)")
+            _m_add = max(0, int(cx.execute("SELECT COUNT(*) FROM metrics").fetchone()[0]) - _m_before)
+            logs.append(f"{ic} **Том {vi}/{tot_v} (стр. {ps}-{pe}):** +{sv} карт., +{_m_add} метрик, полнота {rc}%, {vr.get('qc_summary', 'аудит БД: ОК')}, время {round((time.time()-_tv0)/60.0, 2)} мин, расход {us:.4f} USD ({us*3.25:.3f} BYN)")
             cx.execute(
                 "UPDATE jobs SET log_json=?, heartbeat_at=?, updated_at=? WHERE job_id=?",
                 (json.dumps(logs, ensure_ascii=False), time.time(), datetime.now().isoformat(), jid),

@@ -1419,7 +1419,8 @@ def render_superadmin_cabinet() -> None:
                 _def_rate = 18.0 if ("OCR" in str(_jstep_t or "") or any(x > 10.0 for x in _v_mins)) else 5.5
                 _fresh_rate = (sum(_fresh_mins[-3:]) / len(_fresh_mins[-3:])) if _fresh_mins else _def_rate
                 _avg_v = ((_revisit_n * 2.5 + _fresh_n * _fresh_rate) / max(1, len(_rem_vols))) if _rem_vols else 18.0
-                _rem_min = max(0.5, round(max(0.0, _pg_tot - _eff_pgs) * (_el_min / max(1.0, _eff_pgs)), 1)) if _rep_d else round(max(1.0, (int(_jtot_t or 1) - int(_jcur_t or 0)) * _avg_v), 1)
+                _cur_v_el = next((float(m) for m in re.findall(r'прошло\s+([0-9.]+)\s+мин', str(_jstep_t or ''))), 0.0)
+                _rem_min = max(0.5, round(max(0.0, _pg_tot - _eff_pgs) * (_el_min / max(1.0, _eff_pgs)), 1)) if _rep_d else round(max(1.0, (int(_jtot_t or 1) - int(_jcur_t or 0)) * _avg_v - _cur_v_el), 1)
                 _fin_hm = (datetime.now() + timedelta(minutes=_rem_min)).strftime("%H:%M")
                 _eta_txt = f"Файлов: {_jcur_t}/{_jtot_t} (~{int(_eff_pgs)}/{_pg_tot} стр.) | Прошло: {round(_el_min, 1)} мин | Осталось: ~{_rem_min} мин (финиш ~{_fin_hm} Минск)"
                 st.info(f"⚙️ **Фоновый конвейер (`{_jid_t}`):** {_jstep_t} — {_st_lbl}")

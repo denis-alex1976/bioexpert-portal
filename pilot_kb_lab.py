@@ -506,7 +506,7 @@ def run_deepseek_multithreaded_extraction(
     extracted_nums = set(re.findall(r"\d+(?:[.,]\d+)?", json.dumps(all_cards, ensure_ascii=False).replace(",", ".")))
     recall_pct = min(100, round(len(src_nums & extracted_nums) / max(1, len(src_nums)) * 100)) if src_nums else 95
 
-    final_cards: List[Dict[str, Any]] = []
+    cards: List[Dict[str, Any]] = []
     for idx, c in enumerate(all_cards, 1):
         low_s = str(c.get("fact_summary", "")).lower()
         c_hash = hashlib.md5(re.sub(r"\W+", "", low_s).encode("utf-8")).hexdigest()[:12]
@@ -530,7 +530,7 @@ def run_deepseek_multithreaded_extraction(
                 continue
             sm["analyte_canon"] = canon_analyte(str(sm.get("analyte", "")))
             sm_clean.append(sm)
-        final_cards.append({
+        cards.append({
             "mf_id": _make_unique_mf_id(idx),
             "schema_version": "5.1-machine",
             "structured_metrics": sm_clean,
@@ -555,7 +555,7 @@ def run_deepseek_multithreaded_extraction(
         })
 
     mandatory_stds: List[Dict[str, str]] = []
-    for fc in final_cards:
+    for fc in cards:
         mn = fc.get("modern_standard_note", "")
         if mn:
             m_std = re.search(r"Действующий стандарт[^:]*:\s*([^|.\n]+)", mn)
@@ -572,15 +572,15 @@ def run_deepseek_multithreaded_extraction(
         save_recommended_sources_to_backlog(rec_sources[:6], cit_str, default_priority="recommended")
     final_hyps: List[Dict[str, Any]] = []
     for hr in all_hyps_raw:
-        c_idxs = [i for i in (hr.pop("_card_indices", []) or []) if 0 <= i < len(final_cards)]
-        mf_refs = [final_cards[i]["mf_id"] for i in c_idxs if final_cards[i].get("mf_id")]
+        c_idxs = [i for i in (hr.pop("_card_indices", []) or []) if 0 <= i < len(cards)]
+        mf_refs = [cards[i]["mf_id"] for i in c_idxs if cards[i].get("mf_id")]
         if mf_refs:
             hr["source_mf_ids_json"] = mf_refs
             hr["status"] = "draft"
             final_hyps.append(hr)
     if isinstance(scan, dict):
         scan["_extracted_hypotheses"] = final_hyps
-    return {"cards": final_cards, "hypotheses": final_hyps, "recommended_sources": rec_sources[:5], "citation": cit_str, "stats": tot_stats, "recall_pct": recall_pct, "scan_meta": scan}
+    return {"cards": cards, "hypotheses": final_hyps, "recommended_sources": rec_sources[:5], "citation": cit_str, "stats": tot_stats, "recall_pct": recall_pct, "scan_meta": scan}
 
 ABBR_GLOSSARY: Dict[str, str] = {
     "BSP": "Бромсульфофталеиновая проба (устаревший тест экскреторной функции печени)",
@@ -634,7 +634,7 @@ def verify_all_yellow_cards_batch(yellow_cards: List[Dict[str, Any]], api_key: s
             else: out.append(verify_yellow_card_with_reasoner(c, api_key))
         return out
     res_chunks = [None] * len(chunks)
-    with ThreadPoolExecutor(max_workers=max(1, min(3, int(max_workers)))) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, min(5, int(max_workers)))) as pool:
         futs = {pool.submit(_verify_group, ch): idx for idx, ch in enumerate(chunks)}
         for fut in as_completed(futs): res_chunks[futs[fut]] = fut.result()
     return [item for sub in res_chunks for item in (sub or [])]
@@ -653,7 +653,7 @@ def _record_dedup_run(mode: str) -> None:
     st_m = {"last_dedup_at": datetime.now().strftime("%d.%m.%Y %H:%M"), "last_dedup_mode": mode, "cards_since": 0, "sources_since": 0, "pages_since": 0}
     KB_MAINT_FILE.write_text(json.dumps(st_m, ensure_ascii=False, indent=2), encoding="utf-8")
 
-def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[Dict[str, Any]] = None, is_dedup_rewrite: bool = False) -> Tuple[int, int]:
+def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[Dict[str, Any]] = None, is_dedup_rewrite: bool = False, defer_global_dedup: bool = False) -> Tuple[int, int]:
     """Сохраняет карточки в knowledge_core/*.jsonl с 2-ступенчатой авто-дедупликацией (MD5 + Jaccard ≥ 75%)."""
     existing: Dict[str, Tuple[Path, Dict[str, Any]]] = {}
     for jf in KC_DIR.glob("kb_*.jsonl"):
@@ -665,11 +665,13 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
                 except Exception:
                     pass
 
+    from kb_engine.quality_gate import evaluate_and_sanitize_card
+    from kb_engine.kb_storage import get_kb_conn, upsert_card_to_sqlite
+    _scx = get_kb_conn()
     added_new = merged_dup = 0
     for c in cards:
-        from kb_engine.quality_gate import evaluate_and_sanitize_card
         c, _ = evaluate_and_sanitize_card(c)
-        from kb_engine.kb_storage import get_kb_conn, upsert_card_to_sqlite; _scx = get_kb_conn(); upsert_card_to_sqlite(_scx, c); _scx.commit()
+        upsert_card_to_sqlite(_scx, c); _scx.commit()
         c_copy = {k: v for k, v in c.items() if k not in ("audit_status", "audit_reason")}
         c_copy["status"] = "confirmed"
         h = c_copy.setdefault("content_hash", hashlib.md5(str(c_copy.get("fact_summary", "")).encode("utf-8")).hexdigest()[:12])
@@ -677,13 +679,13 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
         matched_key = h if h in existing else None
 
         if not matched_key:
+            if "_tok_cache" not in locals():
+                _tok_cache = {eh: (er.get("chain_role"), _card_token_set(er)) for eh, (_, er) in existing.items()}
             new_toks = _card_token_set(c_copy)
-            for ex_h, (_, ex_rec) in existing.items():
-                if ex_rec.get("chain_role") == c_copy.get("chain_role"):
-                    ex_toks = _card_token_set(ex_rec)
-                    if new_toks and ex_toks:
-                        jacc = len(new_toks & ex_toks) / max(1, len(new_toks | ex_toks))
-                        if jacc >= 0.75:
+            if new_toks:
+                for ex_h, (ex_role, ex_toks) in _tok_cache.items():
+                    if ex_role == c_copy.get("chain_role") and ex_toks:
+                        if len(new_toks & ex_toks) / max(1, len(new_toks | ex_toks)) >= 0.75:
                             matched_key = ex_h
                             break
 
@@ -701,8 +703,12 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
         else:
             target_f = _route_card_to_kc_file(c_copy)
             existing[h] = (target_f, c_copy)
+            if '_tok_cache' in locals(): _tok_cache[h] = (c_copy.get('chain_role'), _card_token_set(c_copy))
             added_new += 1
 
+    try:
+        _scx.commit(); _scx.close()
+    except Exception: pass
     touched_files: Dict[Path, List[Dict[str, Any]]] = {}
     for jf, rec in existing.values():
         touched_files.setdefault(jf, []).append(rec)
@@ -726,7 +732,7 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
             days_passed = (datetime.now() - datetime.strptime(str(ms.get("last_dedup_at", "")), "%d.%m.%Y %H:%M")).days
         except Exception:
             pass
-        if ms["cards_since"] >= 50 or ms["sources_since"] >= 5 or ms["pages_since"] >= 120 or days_passed >= 7:
+        if not defer_global_dedup and (ms["cards_since"] >= 50 or ms["sources_since"] >= 5 or ms["pages_since"] >= 120 or days_passed >= 7):
             deduplicate_semantic_kb("", _auto_mode=True)
         else:
             KB_MAINT_FILE.write_text(json.dumps(ms, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -796,12 +802,12 @@ def deduplicate_semantic_kb(api_key: str = "", _auto_mode: bool = False) -> Tupl
         return len(all_recs), 0
     kept: List[Dict[str, Any]] = []
     removed = 0
+    kept_toks = list()
     for rec in all_recs:
         r_toks = _card_token_set(rec)
         merged_into = None
-        for k_rec in kept:
-            if k_rec.get("chain_role") == rec.get("chain_role"):
-                k_toks = _card_token_set(k_rec)
+        for k_rec, k_role, k_toks in kept_toks:
+            if k_role == rec.get("chain_role"):
                 jacc = len(r_toks & k_toks) / max(1, len(r_toks | k_toks))
                 if jacc >= 0.58:
                     merged_into = k_rec
@@ -814,7 +820,7 @@ def deduplicate_semantic_kb(api_key: str = "", _auto_mode: bool = False) -> Tupl
                 merged_into["fact_summary"] = rec["fact_summary"]
             removed += 1
         else:
-            kept.append(rec)
+            kept.append(rec); kept_toks.append((rec, rec.get('chain_role'), r_toks))
 
     for jf in KC_DIR.glob("kb_*.jsonl"):
         jf.unlink(missing_ok=True)
@@ -1304,7 +1310,7 @@ def get_volume_coverage_report(f_hash: str, total_pages: int, vol_size: int = 20
 
 def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20, ai_audit: bool = True) -> Dict[str, Any]:
     import fitz
-    f_hash = hashlib.sha256(file_bytes).hexdigest()[:16]
+    f_hash = hashlib.sha256(file_bytes).hexdigest()
     doc = fitz.open(stream=file_bytes, filetype="pdf")
     tot = len(doc)
     step = max(1, tot // 15)
@@ -1325,7 +1331,7 @@ def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20, 
     done_set = set(done_v)
     rem_pages = sum((pe - ps + 1) for idx_v, (ps, pe) in enumerate(vols, 1) if idx_v not in done_set)
     doc_cls = "scan" if ocr_ratio >= 0.5 else ("tables" if tbl_ratio >= 0.35 else "text")
-    sec_pg = (42.0 if doc_cls == "scan" else (14.5 if doc_cls == "tables" else 7.5)) * (0.85 + 0.15 * dens_k)
+    sec_pg = (78.0 if doc_cls == "scan" else (26.0 if doc_cls == "tables" else 12.0)) * (0.80 + 0.35 * dens_k) * (1.25 if ai_audit else 1.0)
     usd_pg_hist = None
     try:
         from kb_engine.kb_storage import get_kb_conn
@@ -1376,7 +1382,7 @@ def process_pdf_volume_with_audit(
     res = run_deepseek_multithreaded_extraction(scan, api_key, routing_mode, workers, fallback_source or file_name, save_brands=save_brands)
     cards = res.get("cards", [])
     yellows = [c for c in cards if c.get("status") != "confirmed"]
-    if step_cb: step_cb(3, 4, f'Арбитраж стандартов Reasoner ({len(yellows)} жёлтых)...')
+    if step_cb: step_cb(3, 4, f'Арбитраж Reasoner ({len(yellows)} жёлтых) | выделено: {len(cards)} карт.')
     if yellows:
         fy = verify_all_yellow_cards_batch(yellows, api_key, workers)
         ym = {c["mf_id"]: c for c in fy}
@@ -1398,9 +1404,9 @@ def process_pdf_volume_with_audit(
                 m_scan = prescan_document_value_and_cost(m_pages, file_name=fallback_source or file_name, workers=workers)
                 m_res = run_deepseek_multithreaded_extraction(m_scan, api_key, routing_mode, workers, fallback_source or file_name, save_brands=save_brands)
                 cards.extend(m_res.get("cards", []))
-    if step_cb: step_cb(4, 4, 'Аудит полноты и запись в SQLite-индекс...')
-    saved, dupes = save_verified_cards_to_kb(cards, scan)
-    if vol_idx % 4 == 0 or p_end >= len(doc): rebuild_kb_metrics_sqlite_index()
+    if step_cb: step_cb(4, 4, f'Аудит полноты и запись в БД | выделено: {len(cards)} карт., {sum(len(c.get("structured_metrics") or list()) for c in cards)} метрик')
+    saved, dupes = save_verified_cards_to_kb(cards, scan, defer_global_dedup=(p_end < len(doc)))
+    if p_end >= len(doc): rebuild_kb_metrics_sqlite_index()
     f_hash = hashlib.sha256(file_bytes).hexdigest()
     ck = load_doc_checkpoints().get(f_hash, {"done_vols": [], "saved_cards": 0, "spent_usd": 0.0})
     done_v = sorted(set(ck.get("done_vols", [])) | {vol_idx})
@@ -1408,9 +1414,9 @@ def process_pdf_volume_with_audit(
     tot_usd = round(float(ck.get("spent_usd", 0.0)) + float(res.get("stats", {}).get("usd", 0.0)), 5)
     inh_src = fallback_source or ck.get("inherited_source") or res.get("citation", file_name)
     save_doc_checkpoint(f_hash, {"file_name": file_name, "done_vols": done_v, "saved_cards": tot_saved, "spent_usd": tot_usd, "inherited_source": inh_src})
-    bad_sym = sum(1 for c in final_cards if "�" in str(c) or "??" in str(c.get("fact_summary","")))
+    bad_sym = sum(1 for c in cards if "�" in str(c) or "??" in str(c.get("fact_summary","")))
     bad_rng = 0
-    for c in final_cards:
+    for c in cards:
         errs = []
         txt_all = f"{c.get('fact_summary','')} {c.get('exact_quote','')} {' '.join(map(str, c.get('metrics_extracted') or []))}".replace(",", ".")
         if not str(c.get("species") or "").strip(): errs.append("empty_species")
@@ -1422,7 +1428,7 @@ def process_pdf_volume_with_audit(
             if any(str(int(v) if float(v).is_integer() else v) not in txt_all for v in vals): errs.append("ungrounded_numeric_metric")
         if errs:
             bad_rng += 1; c["status"] = "quarantine_review"; c["quality_notes"] = (str(c.get("quality_notes") or "") + "; " + ", ".join(sorted(set(errs)))).strip("; ")
-    q_pct = round(100 * sum(1 for c in final_cards if len(str(c.get("exact_quote","")).strip()) >= 12) / max(1, len(final_cards)))
+    q_pct = round(100 * sum(1 for c in cards if len(str(c.get("exact_quote","")).strip()) >= 12) / max(1, len(cards)))
     qc_summary = f"аудит БД: {bad_sym} деф. симв., {bad_rng} сбоев границ, цитат {q_pct}%"
     return {"vol_idx": vol_idx, "saved": saved, "dupes": dupes, "recall_pct": recall, "qc_summary": qc_summary, "usd": res.get("stats", {}).get("usd", 0.0), "tot_saved": tot_saved, "tot_usd": tot_usd, "inherited_source": inh_src}
 

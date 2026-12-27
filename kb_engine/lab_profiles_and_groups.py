@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 DB_PATH = Path("knowledge_core/kb.sqlite")
-CALC_ONLY_CODES = {"AST_ALT_RATIO", "CA_P_RATIO", "AG_RATIO", "GLOB", "ATHERO_INDEX"}
+CALC_ONLY_CODES = {"CA_ION", "AST_ALT_RATIO", "CA_P_RATIO", "AG_RATIO", "GLOB", "ATHERO_INDEX", "UREA_CREA_RATIO", "BIL_I"}
 ANALYTE_CATALOG = [('AST', 'GOT', 'Аспартатаминотрасфераза (АСТ)', 'Аспартатаминотрасфераза (АСТ)'), ('ALT', 'GPT', 'Аланинаминотрансфераза (АЛТ)', 'Аланинаминотрансфераза (АЛТ)'), ('GGT', 'GGT', 'Гамма-глутамилтранспептидаза (ГГТ)', 'Гамма-глутамилтранспептидаза (ГГТ)'), ('BIL_T', 'BIL', 'Билирубин общий', 'Билирубин общий'), ('BIL_D', 'BILD', 'Билирубин прямой', 'Билирубин прямой'), ('AMYL', 'AMYL', 'Альфа-амилаза', 'Альфа-амилаза'), ('LIPA', 'LIPA', 'Липаза', 'Липаза'), ('CHOL', 'CHOL', 'Холестерин', 'Холестерин'), ('TRIG', 'TRI', 'Триглицериды', 'Триглицериды'), ('CREA', 'KREA', 'Креатинин', 'Креатинин'), ('UREA', 'HST', 'Мочевина', 'Мочевина'), ('NA', 'NA', 'Натрий', 'Натрий'), ('K', 'K', 'Калий', 'Калий'), ('CA', 'CA', 'Кальций', 'Кальций'), ('CA_ION', 'CAI', 'Кальций ионизированный', 'Кальций ионизированный'), ('MG', 'MG', 'Магний', 'Магний'), ('CL', 'CL', 'Хлор', 'Хлор'), ('P', 'PO4', 'Фосфор неорганический', 'Фосфор неорганический'), ('FE', 'FE', 'Железо', 'Железо'), ('GLU', 'GLU', 'Глюкоза', 'Глюкоза'), ('TP', 'GE', 'Общий белок', 'Общий белок'), ('ALB', 'ALB', 'Альбумины', 'Альбумины'), ('CU', 'CUVB', 'Медь', 'Медь'), ('ZN', 'ZNVB', 'Цинк', 'Цинк'), ('ALK_RES', 'ABVS', 'Резервная щелочность', 'Резервная щелочность'), ('HDL', 'HDL', 'Холестерин липопротеинов высокой плотности', 'Холестерин липопротеинов высокой плотности'), ('LDL', 'LDL', 'Холестерин липопротеинов низкой плотности', 'Холестерин липопротеинов низкой плотности'), ('LDH', 'LDHT', 'Лактатдегидрогеназа (ЛДГ)', 'Лактатдегидрогеназа (ЛДГ)'), ('ALP', 'AP', 'Щелочная фосфотаза (ЩФ)', 'Щелочная фосфотаза (ЩФ)'), ('NEFA', 'NEFS', 'Неэтерифицированные жирные кислоты', 'Неэтерифицированные жирные кислоты'), ('CRP', 'CRP', 'С-реактивный белок высокочувствительный', 'С-реактивный белок высокочувствительный'), ('CK', 'CK', 'Креатинкиназа', 'Креатинкиназа'), ('CKMB', 'CKMB', 'Креатинкиназа-МВ', 'Креатинкиназа-МВ'), ('URIC_ACID', 'UA', 'Мочевая кислота', 'Мочевая кислота'), ('PAM', 'PAM', 'Панкреатическая амилаза', 'Панкреатическая амилаза'), ('CORTISOL', 'CORT', 'Кортизол', 'Кортизол'), ('PROGESTERONE', 'PROG', 'Прогестерон', 'Прогестерон'), ('PTH', 'PTHI', 'Паратгормон', 'Паратгормон'), ('T4', 'T4', 'Т4 (Тироксин общий)', 'Т4 (Тироксин общий)'), ('ESTRADIOL', 'E3G', 'Эстроген (эстрадиол)', 'Эстроген (эстрадиол)'), ('VIT_D', 'VITD', 'Витамин D общий', 'Витамин D общий'), ('VIT_B12', 'VITB12', 'Витамин В12', 'Витамин В12')]
 
 def _conn():
@@ -17,7 +17,7 @@ def _conn():
     return cx
 
 def get_full_analyte_catalog():
-    out = [{"canon": c, "short": s, "full": f, "domain": d} for c, s, f, d in ANALYTE_CATALOG]
+    out = [{"canon": c, "short": s, "full": f, "domain": d} for c, s, f, d in ANALYTE_CATALOG if c not in CALC_ONLY_CODES]
     seen = {x["canon"] for x in out}
     try:
         cx = _conn()
@@ -30,10 +30,13 @@ def get_full_analyte_catalog():
     return out
 
 def explain_profile_metabolic_coverage(selected_codes, group_name=""):
-    cat = {x["canon"]: x for x in get_full_analyte_catalog()}
-    sel = [cat[c] for c in selected_codes if c in cat]
-    if not sel: return "<i>Выберите показатели выше — здесь отобразятся охваченные стороны обмена и их значимость для выбранной технологической группы.</i>"
-    out = [f"<i><b>Охваченные показатели ({len(sel)} пок.):</b> " + ", ".join(x["short"] for x in sel) + "</i>"]
+    in_cat = {x["canon"]: x for x in get_full_analyte_catalog()}
+    c_cat = {x["canon"]: x for x in get_calc_analyte_catalog()}
+    all_m = {**in_cat, **c_cat}
+    uniq = list(dict.fromkeys([c for c in (selected_codes or list()) if c in all_m]))
+    if not uniq: return "<i>Выберите показатели выше — здесь отобразятся охваченные стороны обмена и их значимость для выбранной технологической группы.</i>"
+    n_in = sum(1 for c in uniq if c in in_cat); n_calc = sum(1 for c in uniq if c in c_cat)
+    out = [f"<i><b>Всего в составе: {len(uniq)} {_plural_pok(len(uniq))} (входных: {n_in}, расчётных: {n_calc}):</b> " + ", ".join(all_m[c]["short"] for c in uniq) + "</i>"]
     if group_name and not group_name.startswith("—"):
         out.append(f"<i><b>Значимость для группы «{group_name}»:</b> контроль белково-энергетического, минерального и органного гомеостаза, раннее выявление субклинических нарушений и оценка сбалансированности рациона для данной фазы.</i>")
     else:
@@ -115,3 +118,95 @@ def get_protocol_header_logo(user_rec: Dict[str, Any]):
     sb = str((user_rec or {}).get("sidebar_logo") or "")
     if not sb or "ЛогоДП" in sb or not Path(sb).exists(): return None
     return sb
+
+
+CALC_CATALOG = [
+    {"canon": "CA_ION", "short": "CAI", "full": "Кальций ионизированный (расчётный/гибридный)", "requires": ["CA", "ALB"]},
+    {"canon": "AG_RATIO", "short": "ALBGQ", "full": "Альбумин-глобулиновый коэффициент (A/G)", "requires": ["TP", "ALB"]},
+    {"canon": "AST_ALT_RATIO", "short": "KORI", "full": "Коэффициент де Ритиса (АСТ/АЛТ)", "requires": ["AST", "ALT"]},
+    {"canon": "UREA_CREA_RATIO", "short": "UREA/CREA", "full": "Соотношение мочевина / креатинин", "requires": ["UREA", "CREA"]},
+    {"canon": "CA_P_RATIO", "short": "CAPO4P", "full": "Кальций-фосфорное соотношение (Ca/P)", "requires": ["CA", "P"]},
+    {"canon": "ATHERO_INDEX", "short": "LHQ", "full": "Индекс атерогенности ((ОХС - ЛПВП) / ЛПВП)", "requires": ["CHOL", "HDL"]},
+    {"canon": "BIL_I", "short": "BILI", "full": "Билирубин непрямой (общий - прямой)", "requires": ["BIL_T", "BIL_D"]},
+    {"canon": "GLOB", "short": "GLO", "full": "Глобулины (общий белок - альбумины)", "requires": ["TP", "ALB"]},
+]
+
+def get_calc_analyte_catalog():
+    return list(CALC_CATALOG)
+
+def check_profile_overlaps_and_calc_hints(picked_profs: List[Dict[str, Any]], extra_codes: List[str], calc_codes: List[str]):
+    cat_map = {x["canon"]: x["short"] for x in get_full_analyte_catalog()}
+    calc_map = {x["canon"]: x for x in CALC_CATALOG}
+    code_sources = {}
+    for pr in picked_profs:
+        pname = pr.get("profile_name") or "Профиль"
+        for c in (pr.get("codes") or []):
+            code_sources.setdefault(c, []).append(pname)
+    overlaps = {c: plist for c, plist in code_sources.items() if len(plist) > 1}
+    overlap_msg = ""
+    if overlaps:
+        parts = [f"{cat_map.get(c, c)} ({' + '.join(pl)})" for c, pl in overlaps.items()]
+        overlap_msg = f"Пересечение профилей по показателям ({len(overlaps)} шт.): {', '.join(parts)}. Дубли заблокированы и не попадут в протокол повторно; рекомендуем оставить один базовый профиль и добрать недостающие тесты одиночными показателями."
+    combined_input = set(code_sources.keys()) | set(extra_codes or [])
+    calc_hints = []
+    for cc in (calc_codes or []):
+        meta_c = calc_map.get(cc)
+        if meta_c:
+            miss = [cat_map.get(r, r) for r in meta_c["requires"] if r not in combined_input]
+            if miss:
+                calc_hints.append(f"Для расчёта {meta_c['short']} ({meta_c['full']}) добавьте входные показатели: {', '.join(miss)}.")
+    return {"has_overlap": bool(overlaps), "overlaps": overlaps, "overlap_msg": overlap_msg, "combined_codes": list(dict.fromkeys(list(code_sources.keys()) + list(extra_codes or []))), "calc_hints": calc_hints}
+
+def get_general_indicative_ref_row(canon_code: str):
+    c_up = str(canon_code or "").upper()
+    g_map = get_cattle_general_indicative_refs()
+    if c_up in g_map:
+        return (g_map[c_up]["min"], g_map[c_up]["max"], "Общие ориентировочные референсы КРС")
+    return (None, None, "Не задан (введите свой диапазон)")
+
+
+def _plural_pok(n: int) -> str:
+    m10, m100 = abs(int(n)) % 10, abs(int(n)) % 100
+    if 11 <= m100 <= 14: return "показателей"
+    if m10 == 1: return "показатель"
+    if 2 <= m10 <= 4: return "показателя"
+    return "показателей"
+
+def clean_profile_base_name(raw_name: str) -> str:
+    import re
+    return re.sub(r"\s*\(\s*\d+\s*показател[а-я]*\s*\)\s*$", "", str(raw_name or "").strip(), flags=re.I).strip()
+
+def format_profile_label(profile_name: str, codes: List[str]) -> str:
+    base = clean_profile_base_name(profile_name)
+    cnt = len(list(dict.fromkeys(codes or list())))
+    return f"{base} ({cnt} {_plural_pok(cnt)})"
+
+def find_similar_profiles(owner_user: str, org_name: str, codes: List[str]) -> Dict[str, Any]:
+    s_new = set(codes or list())
+    short_m = {x["canon"]: x["short"] for x in (get_full_analyte_catalog() + get_calc_analyte_catalog())}
+    exact, similar = None, list()
+    for pr in list_lab_profiles(owner_user, org_name):
+        s_old = set(pr.get("codes") or list())
+        if not s_old or not s_new: continue
+        if s_new == s_old:
+            exact = pr
+            break
+        inter = s_new & s_old
+        union = s_new | s_old
+        pct = round(len(inter) * 100.0 / len(union)) if union else 0
+        if pct >= 60:
+            same_lbl = [short_m.get(c, c) for c in sorted(inter)]
+            diff_lbl = [short_m.get(c, c) for c in sorted(s_new ^ s_old)]
+            similar.append({"profile": pr, "pct": pct, "same": same_lbl, "diff": diff_lbl})
+    similar.sort(key=lambda x: x["pct"], reverse=True)
+    return {"exact": exact, "similar": similar}
+
+def delete_lab_profile(profile_id: int) -> None:
+    cx = _conn()
+    cx.execute("DELETE FROM lab_analyte_profiles WHERE id=?", (int(profile_id),))
+    cx.commit(); cx.close()
+
+def delete_custom_tech_group(group_id: int) -> None:
+    cx = _conn()
+    cx.execute("DELETE FROM lab_custom_groups WHERE id=?", (int(group_id),))
+    cx.commit(); cx.close()

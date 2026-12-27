@@ -2,7 +2,7 @@ import json
 from typing import Any, Callable, Dict, Optional
 import pandas as pd
 import streamlit as st
-from kb_engine.lab_csv_adapter import list_protocol_templates, save_protocol_template, parse_analyzer_csv, compute_derived_and_hybrid_cai, build_protocol_excel_bytes
+from kb_engine.lab_csv_adapter import list_protocol_templates, save_protocol_template, parse_analyzer_csv, parse_multi_analyzer_csv, parse_lis_api_payload, compute_derived_and_hybrid_cai, build_protocol_excel_bytes
 from kb_engine.custom_analytes_manager import draft_new_analyte_with_llm
 
 def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_tpl: bool = True, lab_opts: Dict[str, bool] = None) -> None:
@@ -88,15 +88,44 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
     sel_grp = grp_names[0] if _picked_grp.startswith("—") else _picked_grp
     _cat_map = {x["canon"]: x for x in get_full_analyte_catalog()}
     if not _man_codes: _man_codes = list(_cat_map.keys())[:21]
-    src_mode = st.radio("Источник данных:", ["Выгрузка CSV анализатора", "Ручное заполнение"], horizontal=True, key="lab_src_m") if opts.get("input_mode") else "Выгрузка CSV анализатора"
-    animals, flagged = [], []
+    src_mode = st.radio("Источник данных единого протокола:", ["Выгрузка CSV (1–3 прибора)", "Ручное заполнение", "Интеграция с ЛИС (API JSON)"], horizontal=True, key="lab_src_m") if opts.get("input_mode") else "Выгрузка CSV (1–3 прибора)"
+    animals, flagged, has_input = [], [], False
     if src_mode.startswith("Выгрузка"):
-        up_csv = st.file_uploader("CSV / TXT файл с прибора:", type=["csv", "txt", "tsv"], key="lab_up_csv")
-        if up_csv:
-            parsed = parse_analyzer_csv(up_csv.getvalue(), default_group="")
+        n_dev = st.radio("Количество приборов для склейки в протокол:", [1, 2, 3], horizontal=True, key="lab_csv_ndev")
+        f_cols = st.columns(int(n_dev))
+        raw_files = []
+        for di in range(int(n_dev)):
+            uf = f_cols[di].file_uploader(f"Прибор {di+1} (CSV/TXT):", type=["csv", "txt", "tsv"], key=f"lab_up_csv_{di+1}")
+            if uf: raw_files.append(uf.getvalue())
+        has_input = bool(raw_files)
+        if raw_files:
+            parsed = parse_multi_analyzer_csv(raw_files, default_group=sel_grp)
+            em = parsed.get("extracted_meta") or {}
+            if em:
+                for mk in ("protocol_no", "test_date", "customer"):
+                    if em.get(mk) and not st.session_state.get(f"_csv_autofill_{mk}"):
+                        meta[mk] = em[mk]; st.session_state[f"_csv_autofill_{mk}"] = True
+                st.caption(f"ℹ️ Из шапки CSV подтянуты реквизиты: {', '.join(f'{k}={v}' for k, v in em.items())} (доступны для ручной правки выше).")
+            if parsed.get("merge_conflicts"):
+                st.warning("⚠️ Обнаружены расхождения между приборами: " + "; ".join(parsed["merge_conflicts"]))
             animals = [a for a in (parsed.get("animals") or []) if any(v is not None and not pd.isna(v) for v in (a.get("values") or {}).values())]
-            for _idx_a, _a in enumerate(animals, 1): _a["sample_no"] = str(_idx_a)
+            if len(raw_files) > 1 and animals:
+                st.success(f"🔗 Склеено проб по инв. номеру/бар-коду с {len(raw_files)} приборов: {len(animals)} гол.")
             flagged = parsed.get("flagged_cells", [])
+    elif src_mode.startswith("Интеграция"):
+        with st.container(border=True):
+            st.caption("Приём структурированного пакета из ЛИС (JSON с полями meta и samples/animals):")
+            lis_file = st.file_uploader("JSON-пакет из ЛИС:", type=["json"], key="lab_lis_file")
+            lis_txt = st.text_area("Или вставьте JSON-ответ API ЛИС:", height=110, placeholder='{"meta":{"protocol_no":"№402-Б"},"samples":[{"animal_id":"101","barcode":"101","values":{"AST":68,"ALT":24}}]}', key="lab_lis_txt")
+            raw_j = lis_file.getvalue().decode("utf-8-sig") if lis_file else lis_txt.strip()
+            has_input = bool(raw_j)
+            if raw_j:
+                try:
+                    parsed = parse_lis_api_payload(raw_j, default_group=sel_grp)
+                    meta.update({k: v for k, v in (parsed.get("extracted_meta") or {}).items() if v})
+                    animals = parsed.get("animals") or []; flagged = parsed.get("flagged_cells", [])
+                except Exception as ex_lis:
+                    st.error(f"Ошибка формата JSON ЛИС: {ex_lis}")
     else:
         with st.container(border=True):
             mg1, mg2 = st.columns([2.2, 1.0])
@@ -121,54 +150,25 @@ def render_lab_gateway_ui(group_refs_map: Dict[str, Dict[str, tuple]], can_gen_t
                 vals = {c: float(r[c]) for c in _man_codes if c in _cat_map and pd.notna(r.get(c))}
                 if vals: animals.append({"sample_no": str(r["№"]), "animal_id": str(r["Инв. номер"]), "barcode": str(r["Бар-код"]), "group": str(r.get("Группа") or sel_grp), "values": vals, "text_overrides": {}, "cai_is_calc": False})
     if not animals:
-        if src_mode.startswith("Выгрузка") and up_csv: st.warning("⚠️ Не удалось распознать пробы в CSV. Проверьте структуру колонок файла.")
+        if has_input: st.warning("⚠️ Не удалось распознать пробы в CSV. Проверьте структуру колонок файла.")
         return
-    if flagged:
-        st.error(f"🚨 Отрицательные значения / флаг `<` ({len(flagged)} яч.):")
-        st.dataframe(pd.DataFrame(flagged).style.map(lambda _: "background-color: #FFD6D6; color: #900000; font-weight: bold"), use_container_width=True, hide_index=True)
-        neg_only = [f for f in flagged if float(f.get("value", 0)) < 0]
-        lt_pos = [f for f in flagged if float(f.get("value", 0)) >= 0]
-        fc1, fc2 = st.columns(2)
-        tpl_neg = fc1.selectbox(f"Замена для < 0 ({len(neg_only)} яч.):", ["Не заменять", "ниже предела обнаружения", "< 0.1", "следы", "—", "Свой текст..."], index=1 if neg_only else 0, key="lab_neg_sel")
-        tpl_pos = fc2.selectbox(f"Замена для флага < при числе > 0 ({len(lt_pos)} яч.):", ["Не заменять", "ниже предела обнаружения", "< 0.1", "—"], key="lab_pos_sel")
-        rep_neg = st.text_input("Свой текст для < 0:", key="lab_lt_cust") if tpl_neg == "Свой текст..." else tpl_neg
-        if tpl_neg != "Не заменять" and rep_neg:
-            for f in neg_only:
-                for a in animals:
-                    if a["sample_no"] == f["sample_no"]: a["text_overrides"][f["canon"]] = rep_neg
-        if tpl_pos != "Не заменять":
-            for f in lt_pos:
-                for a in animals:
-                    if a["sample_no"] == f["sample_no"]: a["text_overrides"][f["canon"]] = tpl_pos
-    edit_codes = ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "CHOL", "HDL", "TRIG", "UREA", "CREA", "CA", "CA_ION", "P", "MG", "FE", "GLU", "TP", "ALB", "NEFA", "BHB"]
-    ed_df = st.data_editor(pd.DataFrame([{"Проба": a["sample_no"], "Инв. №": a["animal_id"], "Бар-код": a["barcode"], "Группа": a["group"], **{ec: a["values"].get(ec) for ec in edit_codes}} for a in animals]), use_container_width=True, hide_index=True, key="lab_grid_ed")
-    for idx_r, r_ser in ed_df.iterrows():
-        if idx_r < len(animals):
-            animals[idx_r].update({"animal_id": str(r_ser["Инв. №"] or animals[idx_r]["animal_id"]), "barcode": str(r_ser["Бар-код"] or animals[idx_r]["barcode"]), "group": str(r_ser["Группа"] or def_grp)})
-            for ec in edit_codes:
-                if pd.notna(r_ser.get(ec)) and str(r_ser.get(ec)).strip() != "": animals[idx_r]["values"][ec] = float(r_ser[ec])
     compute_derived_and_hybrid_cai(animals)
     if any(a.get("cai_is_calc") for a in animals): st.caption("ℹ️ CAI рассчитан по Ca и альбумину.")
-    _u_obj = st.session_state.get("auth_user") or {}
+    _u_obj = st.session_state.get("auth_user") or dict()
     _u_login = str(_u_obj.get("username") or st.session_state.get("username") or "guest")
     _is_sa = (str(_u_obj.get("role") or "").lower() == "superadmin" or _u_login == "superadmin")
     _c_type = "legal" if (str(_u_obj.get("account_type") or _u_obj.get("org_type") or "").lower() == "legal" or bool(_u_obj.get("org_name") or _u_obj.get("unp"))) else "individual"
     _doc3_lbl = "Акт выполненных работ для юрлиц (PDF)" if _c_type == "legal" else "Отчёт о проделанной работе (PDF)"
-    _xls_bytes = build_protocol_excel_bytes(animals, meta, tpl_map[sel_tid], group_refs_map) if (can_gen_tpl and sel_tid in tpl_map) else b""
-    _a4_ok, _a4_pages = False, max(1, (len(animals) + 14) // 15)
-    if _xls_bytes:
-        import io as _io_a4
-        from openpyxl import load_workbook as _lw_a4
-        _wb_chk = _lw_a4(_io_a4.BytesIO(_xls_bytes)); _ws_chk = _wb_chk.active
-        _a4_ok = (_ws_chk.page_setup.paperSize == 9 and int(_ws_chk.page_setup.fitToWidth or 0) == 1 and len(_ws_chk.row_breaks.brk) == max(0, _a4_pages - 1))
+    from kb_engine.lab_a4_verifier import render_a4_page_verifier
+    _verified_payload = render_a4_page_verifier(animals, meta, tpl_map.get(sel_tid, dict()), all_group_refs, _u_obj, _man_codes)
+    if not _verified_payload:
+        return
+    _xls_bytes = build_protocol_excel_bytes(_verified_payload.get("animals"), _verified_payload.get("metadata"), tpl_map.get(sel_tid), all_group_refs) if (can_gen_tpl and sel_tid in tpl_map) else b""
     b1, b2 = st.columns(2)
     if _xls_bytes:
-        with b1:
-            _chk_a4 = st.checkbox(f"✅ Бланк протокола проверен на соответствие формату A4 без разрывов и артефактов ({_a4_pages} лист. A4)", value=_a4_ok, key="lab_chk_a4_verified")
-            if _chk_a4:
-                st.download_button("📥 Скачать Excel-протокол (.xlsx)", data=_xls_bytes, file_name=f"Protocol_{meta.get('protocol_no', 'lab')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="lab_dl_xlsx", use_container_width=True)
-    if b2.button("📄 Сформировать документы", key="lab_make_docs", type="primary", use_container_width=True):
-        st.session_state["lab_docs_proto"] = {"metadata": meta, "animals": animals}; st.session_state.pop("lab_arch_id", None)
+        b1.download_button("📥 Скачать верифицированный Excel-протокол (.xlsx)", data=_xls_bytes, file_name=f"Protocol_{meta.get('protocol_no', 'lab')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="lab_dl_xlsx", use_container_width=True)
+    if b2.button("📄 Передать VerifiedProtocolPayload в интерпретацию и сформировать 3 PDF", key="lab_make_docs", type="primary", use_container_width=True):
+        st.session_state["lab_docs_proto"] = _verified_payload; st.session_state.pop("lab_arch_id", None)
     b2.markdown(f"<div style='color:#4B5563;font-size:0.86rem;font-style:italic;line-height:1.45;'>1. Краткое резюме (отклонения и выводы — PDF)<br/>2. Полная интерпретация (таблицы, графики, причины, прогноз, рекомендации — PDF)<br/>3. {_doc3_lbl}</div>", unsafe_allow_html=True)
     if st.session_state.get("lab_docs_proto"):
         from biochem_module import build_expert_biochem_report

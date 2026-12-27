@@ -1,4 +1,4 @@
-﻿import csv, json, re, unicodedata
+import csv, json, re, unicodedata
 from pathlib import Path
 from typing import Any, Dict, List
 from kb_engine.biochem_protocol_loader import ALIAS_TO_CODE
@@ -144,28 +144,91 @@ def build_protocol_excel_bytes(animals: List[Dict[str, Any]], meta: Dict[str, st
                 an = chunk[j]
                 for r_i, val_h in [(10, an.get("animal_id")), (11, an.get("barcode")), (12, an.get("group"))]:
                     c_h = ws.cell(r_i+off, col, val_h); c_h.fill = fill_g5; c_h.border = b_thin; c_h.alignment = Alignment(horizontal="center")
-        for item in ((tpl_spec.get("standard_analytes") or []) + (tpl_spec.get("additional_analytes") or [])):
-            rr = int(item["row"]) + off; canon = item["canon"]
+        from kb_engine.lab_profiles_and_groups import get_cattle_general_indicative_refs
+        _gen_refs = get_cattle_general_indicative_refs()
+        for item in ((tpl_spec.get("standard_analytes") or list()) + (tpl_spec.get("additional_analytes") or list())):
+            rr = int(item["row"]) + off; canon = item["canon"]; gr_ind = _gen_refs.get(canon, dict())
             ws.cell(rr, 2, item["full"]).font = f_val; ws.cell(rr, 3, item["short"]).font = f_val
-            ws.cell(rr, 4, item.get("min")).font = f_lbl; ws.cell(rr, 5, item.get("max")).font = f_lbl; ws.cell(rr, 6, item.get("unit")).font = f_val
+            ws.cell(rr, 4, gr_ind.get("min", item.get("min"))).font = f_lbl; ws.cell(rr, 5, gr_ind.get("max", item.get("max"))).font = f_lbl; ws.cell(rr, 6, item.get("unit")).font = f_val
             has_any = False
             for j in range(per_pg):
                 col = 7 + j; cell = ws.cell(rr, col); cell.border = b_thin; cell.alignment = Alignment(horizontal="center")
                 if j >= len(chunk): cell.fill = fill_g15; continue
-                an = chunk[j]; t_ov = (an.get("text_overrides") or {}).get(canon); val_f = (an.get("values") or {}).get(canon)
+                an = chunk[j]; t_ov = (an.get("text_overrides") or dict()).get(canon); val_f = (an.get("values") or dict()).get(canon)
                 if t_ov: cell.value = t_ov; cell.font = f_val; has_any = True
-                elif val_f is not None:
+                elif val_f is not None and str(val_f) != "<LOD":
                     dg = int(item.get("digits", 2)); cell.value = round(float(val_f), dg) if dg > 0 else int(round(float(val_f))); has_any = True
-                    g_refs = group_refs_map.get(str(an.get("group") or ""), {})
-                    r_pair = g_refs.get(canon) or (item.get("min"), item.get("max"))
+                    g_refs = group_refs_map.get(str(an.get("group") or ""), dict())
+                    r_pair = g_refs.get(canon) or (gr_ind.get("min", item.get("min")), gr_ind.get("max", item.get("max")))
                     r_lo, r_hi = (r_pair[0], r_pair[1]) if isinstance(r_pair, (list, tuple)) else (r_pair.get("min"), r_pair.get("max"))
                     if r_lo is not None and float(val_f) < float(r_lo): cell.font = f_low
                     elif r_hi is not None and float(val_f) > float(r_hi): cell.font = f_high
                     else: cell.font = f_val
-                else: cell.fill = fill_g15
+                else:
+                    cell.value = "—"; cell.font = f_val
             if int(item["row"]) >= 41 and not has_any: ws.row_dimensions[rr].hidden = True
         _fn_txt = " | ".join(x for x in (str(tpl_spec.get("footer_note") or "").strip(), str(meta.get("indicative_disclaimer") or "").strip()) if x)
         ws.merge_cells(start_row=62+off, start_column=2, end_row=62+off, end_column=21); ws.cell(62+off, 2, _fn_txt).font = f_note
         ws.cell(63+off, 4, "Должность").font = f_lbl; ws.cell(63+off, 10, "Подпись, МП").font = f_lbl; ws.cell(63+off, 15, "ФИО").font = f_lbl
         if pg < tot_pg - 1: ws.row_breaks.append(Break(id=off + step))
     bio = io.BytesIO(); wb.save(bio); return bio.getvalue()
+
+
+def _extract_csv_header_meta(file_bytes: bytes) -> Dict[str, str]:
+    txt = file_bytes.decode("utf-16", errors="replace") if (file_bytes.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in file_bytes[:64]) else file_bytes.decode("utf-8-sig", errors="replace")
+    meta = {}
+    for ln in txt.splitlines()[:15]:
+        low = ln.lower()
+        m_p = re.search(r"(?:протокол|заказ|order|protocol)[^\w\d]{0,4}([№#]?\s*[a-zа-я0-9/-]{2,20})", low)
+        if m_p and "protocol_no" not in meta: meta["protocol_no"] = m_p.group(1).strip().upper()
+        m_d = re.search(r"(\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})", ln)
+        if m_d and "test_date" not in meta: meta["test_date"] = m_d.group(1)
+        m_c = re.search(r"(?:заказчик|хозяйство|client|customer)\s*[:;\t]\s*([^\t;\r\n]{3,60})", ln, flags=re.I)
+        if m_c and "customer" not in meta: meta["customer"] = m_c.group(1).strip()
+    return meta
+
+def parse_multi_analyzer_csv(files_bytes_list: List[bytes], default_group: str = "") -> Dict[str, Any]:
+    merged, flagged, unk, conflicts, extracted_meta = {}, [], set(), [], {}
+    for idx_f, fb in enumerate(files_bytes_list, 1):
+        if not fb: continue
+        for k, v in _extract_csv_header_meta(fb).items():
+            if v and not extracted_meta.get(k): extracted_meta[k] = v
+        one = parse_analyzer_csv(fb, default_group=default_group)
+        unk.update(one.get("unknown_codes") or [])
+        for fl in (one.get("flagged_cells") or []):
+            fl_c = dict(fl); fl_c["device"] = f"Прибор {idx_f}"; flagged.append(fl_c)
+        for an in (one.get("animals") or []):
+            vals = {k: v for k, v in (an.get("values") or {}).items() if v is not None}
+            if not vals: continue
+            key = str(an.get("barcode") or an.get("animal_id") or an.get("sample_no")).strip()
+            if key not in merged:
+                rec = dict(an); rec["values"] = dict(vals); rec["devices"] = [f"Прибор {idx_f}"]; merged[key] = rec
+            else:
+                rec = merged[key]
+                if f"Прибор {idx_f}" not in rec["devices"]: rec["devices"].append(f"Прибор {idx_f}")
+                for c, v in vals.items():
+                    if c in rec["values"] and abs(float(rec["values"][c]) - float(v)) > 1e-6:
+                        conflicts.append(f"Проба {key} ({c}): Прибор 1 = {rec['values'][c]} vs Прибор {idx_f} = {v}")
+                    rec["values"][c] = v
+    out_animals = list(merged.values())
+    for i, a in enumerate(out_animals, 1): a["sample_no"] = str(i)
+    return {"animals": out_animals, "flagged_cells": flagged, "unknown_codes": sorted(unk), "merge_conflicts": conflicts, "extracted_meta": extracted_meta, "devices_used": len([x for x in files_bytes_list if x])}
+
+def parse_lis_api_payload(raw_json: str, default_group: str = "") -> Dict[str, Any]:
+    obj = json.loads(raw_json)
+    meta = obj.get("meta") if isinstance(obj.get("meta"), dict) else {}
+    raw_samples = obj.get("samples") or obj.get("animals") or []
+    animals, flagged = [], []
+    for i, s in enumerate(raw_samples, 1):
+        sid = str(s.get("sample_no") or i); aid = str(s.get("animal_id") or sid); bc = str(s.get("barcode") or aid)
+        grp = str(s.get("group") or default_group); vals, tov = {}, {}
+        for k, v in (s.get("values") or {}).items():
+            cn = _norm_test_code(k) or str(k).upper()
+            if v is None or str(v).strip() == "": continue
+            try: vf = float(str(v).replace(",", "."))
+            except Exception: tov[cn] = str(v); continue
+            vals[cn] = vf
+            if vf < 0: flagged.append({"sample_no": sid, "barcode": bc, "raw_test": k, "canon": cn, "value": vf, "flag": "<0", "device": "ЛИС API"})
+        if vals or tov:
+            animals.append({"sample_no": sid, "animal_id": aid, "barcode": bc, "group": grp, "values": vals, "text_overrides": tov, "cai_is_calc": False})
+    return {"animals": animals, "flagged_cells": flagged, "unknown_codes": [], "merge_conflicts": [], "extracted_meta": meta}
