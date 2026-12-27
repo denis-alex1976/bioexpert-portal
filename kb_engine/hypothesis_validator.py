@@ -239,6 +239,7 @@ def _auto_repair_hypothesis_dict(h: Dict[str, Any], dicts: Dict[str, Any]) -> Di
             _, mt = normalize_biochem_metric_and_matrix(it.get("metric"))
             if mt in m_map: det_mod = m_map[mt]
         if it.get("mandatory_group") not in valid_mg: it["mandatory_group"] = def_mg
+        if str(it.get("direction") or "") not in ("up", "down"): it["direction"] = "up"
         ca = str(it.get("context_adjust") or "").strip()
         if ca and ca not in valid_ca:
             if not it.get("threshold_hint"): it["threshold_hint"] = ca

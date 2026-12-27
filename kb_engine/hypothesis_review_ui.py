@@ -341,7 +341,7 @@ def render_hypothesis_review_workbench() -> None:
                     mc2.markdown("**Опровержения:**\n" + ("\n".join(f"- `{x.get('metric')}` = `{x.get('condition')}` (-{x.get('penalty')})" for x in refut) or "- —"))
                     mc3, mc4 = st.columns(2)
                     mc3.markdown("**Поддержка:**\n" + ("\n".join(f"- `{x.get('metric')}` ({x.get('direction')}, +{x.get('weight')})" for x in supp) or "- —"))
-                    mc4.markdown("**Чего не хватает:**\n" + ("\n".join(f"- `{x.get('metric') or 'данные'}`: {x.get('why')}" for x in mhints) or "- —"))
+                    mc4.markdown("**Чего не хватает:**\n" + ("\n".join(f"- `{x.get('metric') or 'данные'}`: {x.get('why')}" if isinstance(x, dict) else f"- {x}" for x in mhints) or "- —"))
                     with st.expander(f"📚 Источники ({len(srcs)} карт.)", expanded=False):
                         for mf in srcs:
                             cr = cx.execute("SELECT fact_summary, exact_quote FROM cards WHERE mf_id=?", (str(mf),)).fetchone()
@@ -381,6 +381,6 @@ def render_hypothesis_review_workbench() -> None:
                                 cx.execute("UPDATE hypotheses SET status='archived', updated_at=? WHERE hypothesis_id=?", (ni, hid))
                             cx.execute("INSERT INTO audit_log (ts, operation, ruleset_version, details_json) VALUES (?,?,?,?)", (ni, "hypothesis_updated", r["ruleset_version"], json.dumps({"hypothesis_id": hid, "code": r["code"], "action": "archived", "reason_code": rc_code, "note": rr.strip()}, ensure_ascii=False)))
                             cx.commit(); st.rerun()
+            render_batch_outcomes_panel(cx)
     finally:
-        render_batch_outcomes_panel(cx)
         cx.close()
