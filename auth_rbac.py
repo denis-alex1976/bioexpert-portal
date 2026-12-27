@@ -1912,8 +1912,10 @@ def render_superadmin_cabinet() -> None:
                 _jid_s = f"{_jb[0]}, " if _jb else ""
                 _vols_s = f"{_jb[2]}/{_jb[3]} томов, " if (_jb and _jb[3]) else ""
                 _fin_ts = str((_jb[4] if _jb else _r[1]) or "")[:19].replace("T", " в ")
-                _c_cnt_db = _rcx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ?", (f"%{_fn_r.replace('.pdf','')[:40]}%",)).fetchone()[0]
-                _m_cnt_db = _rcx.execute("SELECT COUNT(*) FROM metrics WHERE mf_id IN (SELECT mf_id FROM cards WHERE sources_json LIKE ?)", (f"%{_fn_r.replace('.pdf','')[:40]}%",)).fetchone()[0]
+                _sn_r = str(_r[2] or "").strip()
+                _q_pat = f"%{_sn_r[:42]}%" if len(_sn_r) >= 8 else f"%{_fn_r.replace('.pdf','')[:40]}%"
+                _c_cnt_db = _rcx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ?", (_q_pat,)).fetchone()[0]
+                _m_cnt_db = _rcx.execute("SELECT COUNT(*) FROM metrics WHERE mf_id IN (SELECT mf_id FROM cards WHERE sources_json LIKE ?)", (_q_pat,)).fetchone()[0]
                 _diff_raw = _r[11] or (_jb[5] if _jb else None)
                 _layer_parts = []
                 if _diff_raw:
