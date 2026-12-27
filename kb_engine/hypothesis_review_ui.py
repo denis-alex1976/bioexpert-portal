@@ -76,7 +76,7 @@ def render_pending_metrics_queue(cx: sqlite3.Connection) -> None:
     oos_rows = cx.execute("SELECT canon_metric, detected_matrix, occurrences, target_future_module FROM out_of_scope_metrics ORDER BY occurrences DESC").fetchall()
     nd_cnt = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='needs_dictionary_update'").fetchone()[0]
     oos_hyps = cx.execute("SELECT code, title_json, condition_context, core_signs_json, source_mf_ids_json FROM hypotheses WHERE status='out_of_scope' ORDER BY rowid DESC").fetchall()
-    with st.expander(f"🧬 Очередь новых показателей: pending_metrics={len(pm_rows)} (гипотез={nd_cnt}) · out_of_scope={len(oos_rows)} (гипотез={len(oos_hyps)})", expanded=bool(pm_rows)):
+    with st.expander(f"🧬 Очередь новых показателей: ждут одобрения={len(pm_rows)} · отложено для будущих модулей={len(oos_rows)}", expanded=bool(pm_rows)):
         if pm_rows:
             st.caption("Выберите решение по каждому показателю: добавить в биохимию крови, отложить как специализированный показатель (гормоны, редкие витамины, факторы роста — не в рутинном профиле) или отклонить в out_of_scope.")
             grps = ["energy_markers", "hepatic_markers", "mineral_markers", "trace_elements", "immunity_markers", "protein_markers"]
@@ -96,7 +96,9 @@ def render_pending_metrics_queue(cx: sqlite3.Connection) -> None:
                 st.rerun()
         if oos_rows:
             st.markdown("**Отложено для будущих модулей (`out_of_scope_metrics`):**")
-            st.dataframe([{"Показатель": r[0], "Матрица / класс": r[1], "Частота": r[2], "Будущий модуль": r[3]} for r in oos_rows], use_container_width=True, hide_index=True)
+            _OOS_RU = {"rumen_ph": "pH рубцового содержимого", "rumen_ammonia": "Аммиак рубца", "rumen_distension": "Вздутие / растяжение рубца", "rumen_tone": "Моторика / тонус стенки рубца", "colostrum_igg": "Иммуноглобулины G (IgG) молозива", "colostrum_immunoglobulins": "Общие иммуноглобулины молозива", "vitamin_a_milk": "Витамин A в молоке", "beta_carotene_milk": "Бета-каротин в молоке", "milk_urea_nitrogen": "Мочевина молока (MUN)", "urine_ph": "pH мочи"}
+            _MOD_RU = {"rations_cattle": "🌾 Рационы КРС", "colostrum_krs": "🥛 Молозиво", "lactation_milk": "🍼 Молоко и маститы", "necropsy_cattle": "🔬 Патанатомия", "biochem_cattle": "🧪 Биохимия КРС"}
+            st.dataframe([{"Показатель (RU)": _OOS_RU.get(r[0], r[0]), "Системный код": r[0], "Матрица": r[1], "Встречаемость": r[2], "Целевой модуль": _MOD_RU.get(r[3], r[3])} for r in oos_rows], use_container_width=True, hide_index=True)
         if oos_hyps:
             st.markdown(f"**Отложенные гипотезы со статусом `out_of_scope` ({len(oos_hyps)} шт., ждут запуска модулей):**")
             st.dataframe([{"Код": r[0], "Название": _jloads(r[1], {}).get("ru", ""), "Контекст": r[2], "Маркеры": ", ".join(x.get("metric","") for x in _jloads(r[3], [])), "Карточки": ", ".join(_jloads(r[4], []))} for r in oos_hyps], use_container_width=True, hide_index=True)
@@ -210,12 +212,13 @@ def render_hypothesis_review_workbench() -> None:
         c_dr = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft'").fetchone()[0]
         c_nc = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft' AND (code IS NULL OR TRIM(code)='')").fetchone()[0]
         c_ac = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='active'").fetchone()[0]
-        with st.expander(f"🧠 Реестр и контур генерации гипотез ({c_dr} draft | {c_ac} active — по всем направлениям)", expanded=False):
+        c_pm = cx.execute("SELECT COUNT(*) FROM pending_metrics WHERE status='pending'").fetchone()[0]
+        _pm_alert = f" · ⚠️ +{c_pm} нов. показателей" if c_pm > 0 else ""
+        with st.expander(f"🧠 Реестр и контур генерации гипотез ({c_dr} draft | {c_ac} active{_pm_alert})", expanded=False):
             render_pending_metrics_queue(cx)
             render_stage_alias_drafts_panel(cx)
             render_biochem_alias_drafts_panel(cx)
             render_needs_expert_source_panel()
-            render_custom_analytes_admin_panel()
             with st.expander("🔬 Рентген источников без гипотез (выборочная генерация из БД)", expanded=False):
                 hyp_mfs = {str(m) for (sj,) in cx.execute("SELECT source_mf_ids_json FROM hypotheses").fetchall() for m in _jloads(sj, [])}
                 s_map_x: Dict[str, Dict[str, int]] = {}
