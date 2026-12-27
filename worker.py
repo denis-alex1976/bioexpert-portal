@@ -187,6 +187,12 @@ def run_worker_once() -> bool:
             "UPDATE jobs SET status=?, storage_diff_json=?, step_text=?, updated_at=? WHERE job_id=?",
             (fin_st, json.dumps(sdiff, ensure_ascii=False), "Готово", datetime.now().isoformat(), jid),
         )
+        try:
+            from pilot_kb_lab import load_deepseek_api_key, extract_module_hypotheses_for_source
+            if fin_st == "completed" and tot_saved > 0:
+                extract_module_hypotheses_for_source(row["source_name"] or row["file_name"] or "", load_deepseek_api_key(), max_cards=40)
+        except Exception:
+            pass
         cx.execute(
             "INSERT INTO ingest_runs (ts, source_name, file_name, pages, cards_added, metrics_added, elapsed_sec, cost_usd, cost_byn, completeness_pct, storage_diff_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (datetime.now().isoformat(), row["source_name"], row["file_name"], len(targets)*20, tot_saved, (sdiff.get("metrics_added") or 0) if isinstance(sdiff, dict) else 0, round(time.time()-t0, 1), round(tot_usd, 4), round(tot_usd*3.25, 4), 92, json.dumps(sdiff, ensure_ascii=False)),

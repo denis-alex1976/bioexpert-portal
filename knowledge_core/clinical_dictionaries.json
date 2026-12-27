@@ -1,5 +1,5 @@
 {
-  "version": "1.0.9",
+  "version": "1.0.10",
   "updated_at": "2026-12-23",
   "valid_modules": [
     "biochemistry_cattle",
@@ -360,6 +360,12 @@
       "species_shard": [
         "cattle"
       ]
+    },
+    "hyp_ruminal_alkalosis": {
+      "title": {
+        "ru": "Алкалоз рубца",
+        "en": "Ruminal alkalosis"
+      }
     }
   },
   "signal_code": {

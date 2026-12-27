@@ -1541,8 +1541,8 @@ def audit_draft_hypotheses_with_reasoner(api_key: str, batch_size: int = 8, modu
         "4. Если подтверждён только 1 слабый источник или нужны уточнения врача -> ставь NEEDS_HUMAN.\n"
         'Верни ТОЛЬКО JSON: {"reviews":[{"hypothesis_id":"...","verdict":"APPROVE_AUTO|NEEDS_HUMAN|REJECT_AUTO","confidence":95,"evidence_grade":"Tier 1 (2 источника)","confirmed_mf_ids":["MF-..."],"note_ru":"чёткий вывод по источникам до 160 симв."}]}'
     )
-    raw_resp = _call_deepseek_chat(api_key, sys_p, json.dumps(items_payload, ensure_ascii=False), model="deepseek-reasoner", max_tokens=3000, stage_label="hypothesis_reasoner_audit")
-    parsed = _extract_json_object(raw_resp) or {}
+    parsed, _ = _call_deepseek_single_batch(json.dumps(items_payload, ensure_ascii=False), api_key, "deepseek-reasoner", custom_sys=sys_p)
+    if not isinstance(parsed, dict): parsed = {}
     rev_map = {str(x.get("hypothesis_id")): x for x in (parsed.get("reviews") or []) if isinstance(x, dict)}
     c_app, c_hum, c_rej = 0, 0, 0
     for r in rows:
@@ -1565,3 +1565,42 @@ def audit_draft_hypotheses_with_reasoner(api_key: str, batch_size: int = 8, modu
         cx.execute("UPDATE hypotheses SET ai_review_json=?, updated_at=? WHERE hypothesis_id=?", (json.dumps(rv, ensure_ascii=False), now_i, hid))
     cx.commit(); cx.close()
     return {"checked": len(rows), "approved": c_app, "needs_human": c_hum, "rejected": c_rej}
+
+
+def extract_module_hypotheses_for_source(source_name: str, api_key: str, target_module: str = "", max_cards: int = 40) -> Tuple[int, int]:
+    """Автоматически извлекает модульные гипотезы по карточкам источника (исключая чистую анатомию)."""
+    import sqlite3
+    from kb_engine.hypothesis_validator import DB_PATH, save_extracted_hypotheses_to_kb
+    s_low = str(source_name or "").lower()
+    if not api_key or not DB_PATH.exists() or any(k in s_low for k in ("анатоми", "anatomy", "dyce")):
+        return 0, 0
+    cx = sqlite3.connect(DB_PATH, timeout=15)
+    hyp_mfs = {str(m) for (sj,) in cx.execute("SELECT source_mf_ids_json FROM hypotheses").fetchall() for m in json.loads(sj or "[]")}
+    cands = []
+    for mfid, st, sjson, fact, quote, pchain in cx.execute("SELECT mf_id, status, sources_json, fact_summary, exact_quote, pathogenesis_chain FROM cards WHERE sources_json LIKE ? ORDER BY rowid ASC", (f"%{source_name[:45]}%",)).fetchall():
+        if st in ("confirmed", "partially_confirmed") and mfid not in hyp_mfs and len(str(pchain or "")) > 20:
+            cands.append((mfid, fact, quote))
+    cx.close()
+    if not cands:
+        return 0, 0
+    cands = cands[:int(max_cards)]
+    mod_c = target_module or ("repro_cattle" if any(k in s_low for k in ("воспроизвод", "repro", "осемен", "стельн")) else ("rations_cattle" if any(k in s_low for k in ("nasem", "nrc", "кормл", "рацион", "рубец", "андерсон")) else ("colostrum_krs" if "молозив" in s_low else ("lactation_milk" if any(k in s_low for k in ("молок", "мастит", "лактац")) else "biochem_cattle"))))
+    sys_p = (
+        f"Ты главный ветеринарный эксперт платформы Биоэксперт. Извлеки до 5 ключевых клинико-зоотехнических гипотез для модуля {mod_c}. "
+        "ПРАВИЛА: 1) Ничего не выдумывать, опираться строго на факты и цифры из карточек; "
+        "2) Указывать проверяемый признак в core_signs_json (metric, direction: up|down|abnormal, degree: mild|moderate|marked) и опровержение в refuting_json (metric, condition, penalty: 0.3); "
+        "3) condition_context строго из: transition_before_calving, transition_after_calving, lactating, dry_off, general. "
+        f'Верни компактный JSON: {{"hypotheses":[{{"module_code":"{mod_c}","code":"hyp_...","title_json":{{"ru":"...","en":"..."}},"species_shard":"cattle","age_group":"adult","condition_context":"...","core_signs_json":[...],"supporting_json":[],"refuting_json":[...],"missing_hints_json":[],"signals_out_json":[{{"target_module":"rations_cattle","signal_code":"sig_energy_deficit_group","severity":"moderate"}}],"source_mf_ids_json":["MF-..."]}}]}}'
+    )
+    tot_a, tot_r = 0, 0
+    for i in range(0, len(cands), 10):
+        chunk = [{"mf_id": r[0], "fact": r[1], "quote": (r[2] or "")[:220]} for r in cands[i:i+10]]
+        try:
+            res, _ = _call_deepseek_single_batch(json.dumps(chunk, ensure_ascii=False), api_key, "deepseek-chat", custom_sys=sys_p)
+            hyps = res.get("hypotheses") if isinstance(res, dict) else []
+            for h in (hyps or []): h["module_code"] = mod_c
+            a, rj = save_extracted_hypotheses_to_kb(hyps or [])
+            tot_a += a; tot_r += rj
+        except Exception:
+            pass
+    return tot_a, tot_r

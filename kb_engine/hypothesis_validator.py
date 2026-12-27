@@ -265,6 +265,8 @@ def _auto_repair_hypothesis_dict(h: Dict[str, Any], dicts: Dict[str, Any]) -> Di
         if sd.get("target_module") not in set(dicts.get("valid_modules") or []): sd["target_module"] = "rations_cattle"
         rep_sigs.append(sd)
     out["signals_out_json"] = rep_sigs
+    out["supporting_json"] = [x if isinstance(x, dict) else {"metric": str(x), "direction": "abnormal", "weight": 0.2} for x in _as_list(out.get("supporting_json"))]
+    out["refuting_json"] = [x if isinstance(x, dict) else {"metric": str(x), "condition": "normal", "penalty": 0.3} for x in _as_list(out.get("refuting_json"))]
     return out
 
 def save_extracted_hypotheses_to_kb(

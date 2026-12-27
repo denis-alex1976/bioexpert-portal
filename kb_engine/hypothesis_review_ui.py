@@ -216,6 +216,32 @@ def render_hypothesis_review_workbench() -> None:
             render_biochem_alias_drafts_panel(cx)
             render_needs_expert_source_panel()
             render_custom_analytes_admin_panel()
+            with st.expander("🔬 Рентген источников без гипотез (выборочная генерация из БД)", expanded=False):
+                hyp_mfs = {str(m) for (sj,) in cx.execute("SELECT source_mf_ids_json FROM hypotheses").fetchall() for m in _jloads(sj, [])}
+                s_map_x: Dict[str, Dict[str, int]] = {}
+                for mfid, st_c, sjson, pchain in cx.execute("SELECT mf_id, status, sources_json, pathogenesis_chain FROM cards").fetchall():
+                    if st_c not in ("confirmed", "partially_confirmed") or mfid in hyp_mfs or len(str(pchain or "")) <= 20: continue
+                    srcs = _jloads(sjson, [])
+                    bk = str(srcs[0]).strip() if srcs else ""
+                    if not bk or any(k in bk.lower() for k in ("анатоми", "anatomy", "dyce")): continue
+                    r_x = s_map_x.setdefault(bk, {"cnt": 0})
+                    r_x["cnt"] += 1
+                top_x = sorted([(k, v["cnt"]) for k, v in s_map_x.items() if v["cnt"] >= 10], key=lambda x: x[1], reverse=True)[:25]
+                if not top_x:
+                    st.caption("🟢 Все крупные клинические источники в базе уже пройдены генератором гипотез.")
+                else:
+                    from kb_engine.hypothesis_validator import HYPOTHESIS_MODULES
+                    xc1, xc2, xc3 = st.columns([2.2, 1.3, 1.1], vertical_alignment="bottom")
+                    pick_src = xc1.selectbox("Источник с необработанными карточками:", [x[0] for x in top_x], format_func=lambda s: f"{s[:58]} ({s_map_x[s]['cnt']} карт.)", key="xray_src_sel")
+                    pick_mod = xc2.selectbox("Целевой модуль:", list(HYPOTHESIS_MODULES.keys()), format_func=lambda m: HYPOTHESIS_MODULES[m], key="xray_mod_sel")
+                    c_avail = min(40, s_map_x[pick_src]["cnt"])
+                    est_m, est_u = max(0.2, round((c_avail / 10.0) * 0.12, 1)), round((c_avail / 10.0) * 0.004, 3)
+                    if xc3.button(f"🧬 Извлечь (~{est_m} мин · ~${est_u})", key="xray_run_btn", type="primary", use_container_width=True):
+                        import importlib as _imp_x, pilot_kb_lab as _pkl_x; _imp_x.reload(_pkl_x)
+                        with st.spinner(f"Извлекаем гипотезы из «{pick_src[:45]}» ({c_avail} карт.)..."):
+                            a_n, r_n = _pkl_x.extract_module_hypotheses_for_source(pick_src, _pkl_x.load_deepseek_api_key(), target_module=pick_mod, max_cards=40)
+                        st.success(f"✅ Извлечено черновиков в {HYPOTHESIS_MODULES[pick_mod]}: {a_n} (отклонено валидатором: {r_n})")
+                        st.rerun()
             dicts = load_clinical_dictionaries()
             from kb_engine.hypothesis_validator import HYPOTHESIS_MODULES
             m_stats = cx.execute("SELECT COALESCE(module_code,'biochem_cattle'), status, COUNT(*) FROM hypotheses WHERE status IN ('active','draft','needs_dictionary_update') GROUP BY 1, 2").fetchall()
@@ -244,7 +270,7 @@ def render_hypothesis_review_workbench() -> None:
             ctx_flt = f4.selectbox("Контекст:", ["Все"] + list((dicts.get("condition_context") or {}).keys()), index=0, key="hyp_rev_ctx")
             only_nc = st.checkbox(f"⚠️ Показать только без кода ({c_nc})", value=False, key="hyp_rev_nocode") if (c_nc > 0 and st_flt == "draft") else False
             if st_flt == "draft" and c_dr > 0:
-                from pilot_kb_lab import load_deepseek_api_key, audit_draft_hypotheses_with_reasoner
+                import importlib as _imp_p, pilot_kb_lab as _pkl; _imp_p.reload(_pkl); load_deepseek_api_key, audit_draft_hypotheses_with_reasoner = _pkl.load_deepseek_api_key, _pkl.audit_draft_hypotheses_with_reasoner
                 ac1, ac2, ac3 = st.columns([1.5, 1.4, 1.2])
                 unrev_n = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft' AND COALESCE(ai_review_json,'')=''").fetchone()[0]
                 app_rows = cx.execute("SELECT * FROM hypotheses WHERE status='draft' AND ai_review_json LIKE '%\"APPROVE_AUTO\"%'".replace('\\"', '"')).fetchall()
@@ -283,7 +309,7 @@ def render_hypothesis_review_workbench() -> None:
                     dc["version"] = _inc_semver(dc.get("version", "1.0.1")); DICT_PATH.write_text(json.dumps(dc, ensure_ascii=False, indent=2), encoding="utf-8")
                     cx.commit(); st.success(f"Активировано в боевой контур: {act_cnt_m} гипотез!"); st.rerun()
                 inc_n = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft' AND ai_review_json LIKE '%NEEDS_HUMAN%'").fetchone()[0]
-                if inc_n > 0 and ac3.button(f"🔄 Перепроверить инкубатор ({inc_n} шт. · до 365 дн.)", key="btn_hyp_recheck_inc", help="Повторно проверить гипотезы из годового инкубатора по новым источникам БД", use_container_width=True):
+                if inc_n > 0 and ac3.button(f"🔄 Перепроверить инкубатор\n({inc_n} шт. · до 365 дн.)", key="btn_hyp_recheck_inc", help="Повторно проверить гипотезы из годового инкубатора по новым источникам БД", use_container_width=True):
                     for ir in cx.execute("SELECT hypothesis_id, ai_review_json FROM hypotheses WHERE status='draft' AND ai_review_json LIKE '%NEEDS_HUMAN%'").fetchall():
                         d_i = json.loads(ir[1] or "{}"); d_i["recheck_pending"] = True
                         cx.execute("UPDATE hypotheses SET ai_review_json='' WHERE hypothesis_id=?", (ir[0],))
