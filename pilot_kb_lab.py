@@ -1704,7 +1704,7 @@ def detect_document_biblio_title(file_bytes: bytes, file_name: str, api_key: str
 def check_source_already_ingested(file_hash: str, file_name: str, biblio_title: str = "") -> Dict[str, Any]:
     """Проверяет по ingest_runs, jobs и cards, обрабатывался ли источник ранее, и считает его карточки."""
     import sqlite3
-    from kb_engine.kb_storage import DB_PATH
+    DB_PATH = Path('knowledge_core/kb.sqlite')
     if not DB_PATH.exists():
         return {"already_processed": False, "saved_cards": 0, "info": ""}
     cx = sqlite3.connect(DB_PATH, timeout=5)
