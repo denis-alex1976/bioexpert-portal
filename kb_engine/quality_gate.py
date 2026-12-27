@@ -70,13 +70,23 @@ def _check_quote_coverage(card: Dict[str, Any], notes: List[str]) -> None:
     if any(w in ms_note for w in ('некорректн', 'ошибочн', 'требует сверк', 'не подтвержд')):
         notes.append('modern_standard_warning')
 
+def _detect_bio_matrix(txt: str) -> str:
+    t = txt.lower()
+    if any(w in t for w in ("молозив", "colostrum")): return "colostrum"
+    if any(w in t for w in ("молок", "milk", "соматич", "scc", "mun")): return "milk"
+    if any(w in t for w in ("моч", "urine", "урин")): return "urine"
+    if any(w in t for w in ("рубец", "рубц", "rumen")): return "rumen"
+    return "serum"
+
 def _check_species(card: Dict[str, Any], notes: List[str]) -> None:
     sp = str(card.get('species') or '').lower()
+    src_s = ' '.join(card.get('sources') or []).lower()
     txt = (str(card.get('fact_summary') or '') + ' ' + str(card.get('exact_quote') or '')).lower()
+    is_comp = any(w in txt for w in ('в отличие от', 'по сравнению', 'unlike', 'whereas', 'compared to', 'у лошад', 'у свиней', 'у собак')) or any(w in src_s for w in ('анатоми', 'anatomy', 'dyce'))
     for k, stems in SPECIES_MAP.items():
         if k in sp and not any(st in txt for st in stems):
             other = [ok for ok, ost in SPECIES_MAP.items() if ok != k and any(st in txt for st in ost)]
-            if other and ',' not in sp and 'все' not in sp:
+            if other and ',' not in sp and 'все' not in sp and not is_comp:
                 notes.append(f'species_conflict: {k} vs {other[0]}')
             else:
                 notes.append(f'species_unconfirmed_in_quote: {k}')
@@ -84,11 +94,11 @@ def _check_species(card: Dict[str, Any], notes: List[str]) -> None:
 def _check_source(card: Dict[str, Any], notes: List[str]) -> None:
     s = ' '.join(card.get('sources') or []).lower()
     if not s or 'не указан' in s or 'unknown' in s:
-        card['source_tier'] = 'unverified'
+        card['source_tier'] = 'tier_3' if len(str(card.get('exact_quote') or '').strip()) >= 25 else 'unverified'
         notes.append('source_unidentifiable')
     elif any(k in s for k in ('nasem', 'clsi', 'eucast', 'тр тс', 'еаэс', 'гост')):
         card['source_tier'] = 'tier_1'
-    elif any(k in s for k in ('latimer', 'duncan', 'prasse', 'veterinary laboratory', 'петровск', 'витебск', 'нормативные требования', 'вгавм', '2011', '2019', '202')):
+    elif any(k in s for k in ('latimer', 'duncan', 'prasse', 'veterinary laboratory', 'петровск', 'витебск', 'нормативные требования', 'вгавм', '2011', '2019', '202', 'dyce', 'анатоми')):
         card['source_tier'] = 'tier_2'
     elif any(k in s for k in ('кондрахин', '2003', '2004', '199')):
         card['source_tier'] = 'tier_4'
@@ -97,8 +107,13 @@ def _check_source(card: Dict[str, Any], notes: List[str]) -> None:
 
 def _check_conflicts(card: Dict[str, Any], idx: Dict[str, List[Dict[str, Any]]], notes: List[str]) -> None:
     confs = []
+    full_t = f"{card.get('fact_summary') or ''} {card.get('exact_quote') or ''}"
+    mat = _detect_bio_matrix(full_t)
+    age_g = str(card.get('age_group') or '').lower()
+    if not age_g:
+        age_g = 'calf' if any(w in full_t.lower() for w in ('телён', 'телят', 'calf', 'calves', 'новорожд')) else 'adult'
     for m in (card.get('structured_metrics') or []):
-        key = '|'.join([str(m.get('analyte_canon') or '').lower(), str(m.get('species') or '').lower(), str(m.get('unit') or '').lower()])
+        key = '|'.join([str(m.get('analyte_canon') or '').lower(), str(m.get('species') or '').lower(), str(m.get('unit') or '').lower(), mat, age_g])
         lo, hi = m.get('min'), m.get('max')
         if lo is None or hi is None: continue
         for prev in idx.get(key, []):
@@ -106,7 +121,7 @@ def _check_conflicts(card: Dict[str, Any], idx: Dict[str, List[Dict[str, Any]]],
             plo, phi = prev.get('min'), prev.get('max')
             if plo is not None and phi is not None and (hi < plo * 0.65 or lo > phi * 1.35):
                 cid = prev['card_id']
-                confs.append({'card_id': cid, 'type': 'numeric_range', 'detail': f'{lo}-{hi} vs {plo}-{phi}'})
+                confs.append({'card_id': cid, 'type': 'numeric_range', 'detail': f'[{mat}/{age_g}] {lo}-{hi} vs {plo}-{phi}'})
                 notes.append(f'numeric_conflict_with: {cid}')
         idx.setdefault(key, []).append({'card_id': card.get('mf_id'), 'min': lo, 'max': hi})
     if confs: card['conflict_with'] = confs
@@ -114,8 +129,8 @@ def _check_conflicts(card: Dict[str, Any], idx: Dict[str, List[Dict[str, Any]]],
 def _resolve_status(notes: List[str]) -> str:
     joined = ' '.join(notes)
     if 'conflict' in joined: return 'conflict'
-    if 'ocr_noise' in joined or 'quote_missing' in joined or 'source_unidentifiable' in joined: return 'unverified'
-    if 'mismatch' in joined or 'unconfirmed' in joined or 'modern_standard_warning' in joined: return 'partially_confirmed'
+    if 'ocr_noise' in joined or 'quote_missing' in joined: return 'unverified'
+    if 'mismatch' in joined or 'unconfirmed' in joined or 'modern_standard_warning' in joined or 'source_unidentifiable' in joined: return 'partially_confirmed'
     return 'confirmed'
 
 def evaluate_and_sanitize_card(card: Dict[str, Any], idx: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> Tuple[Dict[str, Any], Dict[str, List[Dict[str, Any]]]]:

@@ -1604,3 +1604,51 @@ def extract_module_hypotheses_for_source(source_name: str, api_key: str, target_
         except Exception:
             pass
     return tot_a, tot_r
+
+
+def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status: str = "conflict", batch_size: int = 12) -> Dict[str, Any]:
+    """Пакетный арбитраж карточек в статусе conflict или unverified через DeepSeek-Reasoner."""
+    import sqlite3
+    from kb_engine.hypothesis_validator import DB_PATH
+    if not api_key or not DB_PATH.exists():
+        return {"checked": 0, "confirmed": 0, "deprecated": 0, "kept": 0}
+    cx = sqlite3.connect(DB_PATH, timeout=15)
+    cx.row_factory = sqlite3.Row
+    rows = cx.execute("SELECT * FROM cards WHERE status=? ORDER BY rowid ASC LIMIT ?", (target_status, int(batch_size))).fetchall()
+    if not rows:
+        cx.close(); return {"checked": 0, "confirmed": 0, "deprecated": 0, "kept": 0}
+    payload = []
+    for r in rows:
+        peers = []
+        if target_status == "conflict":
+            for cf in cx.execute("SELECT conflict_with_id, detail FROM conflicts WHERE mf_id=? LIMIT 2", (r["mf_id"],)).fetchall():
+                pr = cx.execute("SELECT mf_id, species, fact_summary, exact_quote FROM cards WHERE mf_id=?", (cf["conflict_with_id"],)).fetchone()
+                if pr: peers.append({"peer_id": pr["mf_id"], "detail": cf["detail"], "peer_fact": pr["fact_summary"], "peer_quote": (pr["exact_quote"] or "")[:240]})
+        payload.append({"mf_id": r["mf_id"], "species": r["species"], "quality_notes": r["quality_notes"], "fact": r["fact_summary"], "quote": (r["exact_quote"] or "")[:320], "peers": peers})
+    sys_p = (
+        "Ты главный ветеринарный эксперт-арбитр базы знаний Биоэксперт. Проверь карточки в статусе conflict/unverified строго по их цитатам (quote). "
+        "Верни ТОЛЬКО JSON: {\"decisions\":[{\"mf_id\":\"...\",\"action\":\"CONFIRM|DEPRECATE|KEEP\",\"note\":\"краткое пояснение до 140 симв.\"}]}. "
+        "Правила: 1) CONFIRM — если факт точно соответствует цитате, а расхождение с peer объясняется разной стадией, методикой или разными видами; "
+        "2) DEPRECATE — если текст повреждён OCR, пустая цитата или факт искажает цитату; 3) KEEP — если нужно ручное решение суперадмина."
+    )
+    res, _ = _call_deepseek_single_batch(json.dumps(payload, ensure_ascii=False), api_key, "deepseek-reasoner", custom_sys=sys_p)
+    dec_map = {str(x.get("mf_id")): x for x in ((res.get("decisions") if isinstance(res, dict) else []) or []) if isinstance(x, dict)}
+    c_ok, c_dep, c_kp = 0, 0, 0
+    for r in rows:
+        mid = r["mf_id"]
+        dc = dec_map.get(mid) or {"action": "KEEP", "note": "Не получено решение"}
+        act = str(dc.get("action") or "KEEP").upper()
+        nt = str(dc.get("note") or "").strip()
+        if act == "CONFIRM":
+            cx.execute("UPDATE cards SET status='partially_confirmed', quality_notes=? WHERE mf_id=?", (f"reasoner_ok: {nt}"[:240], mid))
+            cx.execute("DELETE FROM conflicts WHERE mf_id=? AND conflict_type='numeric_range'", (mid,))
+            c_ok += 1
+        elif act == "DEPRECATE":
+            cx.execute("UPDATE cards SET status='deprecated', quality_notes=? WHERE mf_id=?", (f"reasoner_deprecated: {nt}"[:240], mid))
+            cx.execute("DELETE FROM conflicts WHERE mf_id=?", (mid,))
+            c_dep += 1
+        else:
+            cx.execute("UPDATE cards SET quality_notes=? WHERE mf_id=?", (f"reasoner_keep: {nt}"[:240], mid))
+            c_kp += 1
+    cx.commit(); cx.close()
+    return {"checked": len(rows), "confirmed": c_ok, "deprecated": c_dep, "kept": c_kp}

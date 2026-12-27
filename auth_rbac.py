@@ -2016,7 +2016,23 @@ def render_superadmin_cabinet() -> None:
                 rc3.metric("Репрезентативность выборки", f"{_m_cur['rep_pct']}% ({_m_cur['use_n']} из {len(_pool)})", f"погрешность ±{_m_cur['err_pct']}% (95% ДИ)")
                 if _pool:
                     _xl_bytes = build_audit_excel_bytes(_pool, _m_cur["use_n"], {"shard": au_sh_lbl, "status": au_st, "rep_pct": _m_cur["rep_pct"], "err_pct": _m_cur["err_pct"]})
-                    st.download_button("📥 Скачать ведомость внешнего аудита (.xlsx с выпадающими списками)", data=_xl_bytes, file_name=f"Audit_KB_{au_sh_map[au_sh_lbl]}_{au_st}_{_m_cur['use_n']}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary", use_container_width=True, key="ext_au_dl")
+                    dc1, dc2 = st.columns([1.4, 1.2], gap="medium")
+                    dc1.download_button("📥 Скачать ведомость внешнего аудита (.xlsx)", data=_xl_bytes, file_name=f"Audit_KB_{au_sh_map[au_sh_lbl]}_{au_st}_{_m_cur['use_n']}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="secondary", use_container_width=True, key="ext_au_dl")
+                    if au_st in ("conflict", "unverified"):
+                        _arb_n = min(len(_pool), int(au_custom_n) if int(au_custom_n) > 0 else 24)
+                        _est_am = max(0.2, round(_arb_n * 0.03, 1))
+                        if dc2.button(f"🤖 ИИ-арбитр Reasoner ({_arb_n} шт. · ~{_est_am} мин)", type="primary", use_container_width=True, key="ext_au_rsn_btn"):
+                            import time as _tm_c
+                            _cb = st.progress(0.0); _cs = st.empty()
+                            _done_c, _s_ok, _s_dep, _s_kp, _t0_c = 0, 0, 0, 0, _tm_c.time()
+                            while _done_c < _arb_n:
+                                _cs.info(f"⏳ Арбитраж Reasoner: проверено **{_done_c} из {_arb_n}** (✅ {_s_ok} | 🗑️ {_s_dep} | 🟡 {_s_kp})...")
+                                _rc = audit_kb_conflicts_and_unverified_with_reasoner(ds_key, target_status=au_st, batch_size=min(12, _arb_n - _done_c))
+                                if _rc["checked"] <= 0: break
+                                _done_c += _rc["checked"]; _s_ok += _rc["confirmed"]; _s_dep += _rc["deprecated"]; _s_kp += _rc["kept"]
+                                _cb.progress(min(1.0, _done_c / max(1, _arb_n)))
+                            _cs.success(f"🏁 Готово за {(_tm_c.time()-_t0_c)/60.0:.1f} мин! Проверено: {_done_c} · ✅ Подтверждено: {_s_ok} · 🗑️ В архив: {_s_dep} · 🟡 Вручную: {_s_kp}")
+                            st.rerun()
                 up_au = st.file_uploader("📤 Загрузить заполненную экспертом ведомость (.xlsx) для применения вердиктов:", type=["xlsx"], key="ext_au_up")
                 if up_au is not None:
                     _prev = parse_and_apply_audit_excel(up_au.getvalue(), "knowledge_core/kb.sqlite", apply_now=False)
