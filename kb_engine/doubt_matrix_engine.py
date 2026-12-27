@@ -97,7 +97,7 @@ def evaluate_active_hypotheses(protocol_obj: Dict[str, Any], tech_grp_label: str
     core_refs = load_verified_v64_refs(tech_grp_label, log_divergence=True)
     cx = sqlite3.connect(db_path, timeout=10); cx.row_factory = sqlite3.Row
     try:
-        hyps = cx.execute("SELECT * FROM hypotheses WHERE status='active' AND species_shard='cattle' ORDER BY code ASC").fetchall()
+        hyps = cx.execute("SELECT * FROM hypotheses WHERE status='active' AND species_shard='cattle' AND COALESCE(module_code, 'biochem_cattle')='biochem_cattle' ORDER BY code ASC").fetchall()
         id_meta = {r["hypothesis_id"]: f"{json.loads(r['title_json'] or '{}').get('ru') or r['code']} (`{r['code']}`)" for r in cx.execute("SELECT hypothesis_id, code, title_json FROM hypotheses").fetchall()}
         results, eng_blob = [], " ".join(engine_titles or []).lower()
         for h in hyps:

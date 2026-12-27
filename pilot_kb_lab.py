@@ -795,15 +795,18 @@ def _auto_mark_backlog_fulfilled(cards: List[Dict[str, Any]], file_name: str = "
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
     return closed_cnt
 
-def deduplicate_semantic_kb(api_key: str = "", _auto_mode: bool = False) -> Tuple[int, int]:
-    """Очищает базу knowledge_core/ от близких по смыслу дублей (50–74% сходства) через Reasoner или локально."""
+def deduplicate_semantic_kb(api_key: str = "", _auto_mode: bool = False, progress_cb: Optional[Any] = None) -> Tuple[int, int]:
+    """Очищает базу knowledge_core/ от близких по смыслу дублей с опциональным живым прогресс-баром."""
+    import time as _tm
     all_recs = load_pilot_kb()
-    if len(all_recs) < 2:
-        return len(all_recs), 0
+    tot = len(all_recs)
+    if tot < 2:
+        return tot, 0
     kept: List[Dict[str, Any]] = []
     removed = 0
     kept_toks = list()
-    for rec in all_recs:
+    t0 = _tm.time()
+    for idx, rec in enumerate(all_recs, 1):
         r_toks = _card_token_set(rec)
         merged_into = None
         for k_rec, k_role, k_toks in kept_toks:
@@ -820,11 +823,23 @@ def deduplicate_semantic_kb(api_key: str = "", _auto_mode: bool = False) -> Tupl
                 merged_into["fact_summary"] = rec["fact_summary"]
             removed += 1
         else:
-            kept.append(rec); kept_toks.append((rec, rec.get('chain_role'), r_toks))
-
+            kept.append(rec)
+            kept_toks.append((rec, rec.get("chain_role"), r_toks))
+        if progress_cb is not None and (idx % 250 == 0 or idx == tot):
+            try:
+                progress_cb(idx, tot, removed, _tm.time() - t0)
+            except Exception:
+                pass
     for jf in KC_DIR.glob("kb_*.jsonl"):
         jf.unlink(missing_ok=True)
     save_verified_cards_to_kb(kept, is_dedup_rewrite=True)
+    try:
+        _cx = sqlite3.connect(str(KC_DIR / "kb.sqlite"), timeout=10)
+        _cx.execute("DELETE FROM cards_fts WHERE mf_id NOT IN (SELECT mf_id FROM cards)")
+        _cx.commit()
+        _cx.close()
+    except Exception:
+        pass
     _record_dedup_run("авто" if _auto_mode else "вручную")
     return len(kept), removed
 
@@ -1387,6 +1402,11 @@ def process_pdf_volume_with_audit(
         fy = verify_all_yellow_cards_batch(yellows, api_key, workers)
         ym = {c["mf_id"]: c for c in fy}
         cards = [ym.get(c["mf_id"], c) for c in cards]
+    _main_src = (fallback_source or file_name or "").strip()
+    if _main_src:
+        for _c in cards:
+            _prev_s = [str(x).strip() for x in (_c.get("sources") or []) if str(x).strip()]
+            _c["sources"] = [_main_src] + [x for x in _prev_s if x != _main_src]
     recall = int(res.get("recall_pct", 75))
     if ai_audit and cards and recall < 75 and api_key:
         facts_brief = "\n".join(f"- {c.get('fact_summary','')[:120]}" for c in cards[:25])
@@ -1450,3 +1470,58 @@ def compute_source_completeness_index(scan: Dict[str, Any], cards: List[Dict[str
     cov_p = min(100, round((len(cards) / (up * 1.4)) * 70 + min(30, (ext_m / det_m) * 30)))
     badge = "🟢 Высокая" if cov_p >= 85 else ("🟡 Средняя" if cov_p >= 60 else "🔴 Низкая")
     return {"pct": cov_p, "badge": badge, "cards": len(cards), "pages": up, "metrics": ext_m}
+
+
+def audit_draft_hypotheses_with_reasoner(api_key: str, batch_size: int = 15, module_filter: str = "Все") -> Dict[str, Any]:
+    """Пакетная клинико-патофизиологическая верификация черновиков гипотез через DeepSeek-Reasoner."""
+    import sqlite3
+    from kb_engine.hypothesis_validator import DB_PATH
+    if not api_key or not DB_PATH.exists():
+        return {"checked": 0, "approved": 0, "needs_human": 0, "rejected": 0}
+    cx = sqlite3.connect(DB_PATH, timeout=15)
+    cx.row_factory = sqlite3.Row
+    q = "SELECT * FROM hypotheses WHERE status='draft' AND COALESCE(ai_review_json,'')=''"
+    params: List[Any] = []
+    if module_filter != "Все":
+        q += " AND COALESCE(module_code,'biochem_cattle')=?"
+        params.append(module_filter)
+    rows = cx.execute(q + f" ORDER BY rowid ASC LIMIT {int(batch_size)}", params).fetchall()
+    if not rows:
+        cx.close()
+        return {"checked": 0, "approved": 0, "needs_human": 0, "rejected": 0}
+    items_payload = []
+    for r in rows:
+        srcs = json.loads(r["source_mf_ids_json"] or "[]")
+        ev_list = []
+        for mf in srcs[:4]:
+            cr = cx.execute("SELECT fact_summary, exact_quote FROM cards WHERE mf_id=?", (str(mf),)).fetchone()
+            if cr:
+                ev_list.append({"mf_id": mf, "fact": cr["fact_summary"], "quote": (cr["exact_quote"] or "")[:300]})
+        items_payload.append({
+            "hypothesis_id": r["hypothesis_id"], "module": r["module_code"] or "biochem_cattle",
+            "code": r["code"], "title": json.loads(r["title_json"] or "{}"), "context": r["condition_context"],
+            "core_signs": json.loads(r["core_signs_json"] or "[]"), "refuting": json.loads(r["refuting_json"] or "[]"),
+            "evidence": ev_list,
+        })
+    sys_p = (
+        "Ты главный ветеринарный эксперт-аудитор платформы Биоэксперт. Проверь черновики диагностических гипотез "
+        "строго по приложенным цитатам (evidence). Верни ТОЛЬКО JSON-объект вида "
+        '{"reviews":[{"hypothesis_id":"...","verdict":"APPROVE_AUTO|NEEDS_HUMAN|REJECT_AUTO","confidence":95,"note_ru":"краткое обоснование до 120 симв."}]}. '
+        "APPROVE_AUTO ставь только если пороги, направление (up/down) и логика на 100% подтверждены цитатами."
+    )
+    raw_resp = _call_deepseek_chat(api_key, sys_p, json.dumps(items_payload, ensure_ascii=False), model="deepseek-reasoner", max_tokens=2500, stage_label="hypothesis_reasoner_audit")
+    parsed = _extract_json_object(raw_resp) or {}
+    rev_map = {str(x.get("hypothesis_id")): x for x in (parsed.get("reviews") or []) if isinstance(x, dict)}
+    c_app, c_hum, c_rej = 0, 0, 0
+    now_i = datetime.now().isoformat()
+    for r in rows:
+        hid = r["hypothesis_id"]
+        rv = rev_map.get(hid) or {"verdict": "NEEDS_HUMAN", "confidence": 50, "note_ru": "Не получен ответ аудитора"}
+        vd = str(rv.get("verdict") or "NEEDS_HUMAN").upper()
+        if vd == "APPROVE_AUTO": c_app += 1
+        elif vd == "REJECT_AUTO": c_rej += 1
+        else: vd = "NEEDS_HUMAN"; c_hum += 1
+        rv["verdict"] = vd; rv["reviewed_at"] = now_i
+        cx.execute("UPDATE hypotheses SET ai_review_json=?, updated_at=? WHERE hypothesis_id=?", (json.dumps(rv, ensure_ascii=False), now_i, hid))
+    cx.commit(); cx.close()
+    return {"checked": len(rows), "approved": c_app, "needs_human": c_hum, "rejected": c_rej}

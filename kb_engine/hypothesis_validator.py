@@ -216,6 +216,57 @@ def approve_pending_metrics_and_revalidate(approvals: list[dict], db_path: str =
     cx.commit(); cx.close()
     return {"approved_metrics": sum(1 for a in approvals if a.get("action") != "reject_out_of_scope"), "promoted_to_draft": promoted}
 
+HYPOTHESIS_MODULES: Dict[str, str] = {
+    "biochem_cattle": "🧪 Биохимия крови КРС",
+    "repro_cattle": "🐄 Воспроизводство и гинекология КРС",
+    "rations_cattle": "🌾 Рационы и кормление КРС",
+    "colostrum_krs": "🥛 Молозиво и неонатология телят",
+    "lactation_milk": "🍼 Лактация, молоко и маститы",
+    "necropsy_cattle": "🔬 Патанатомия и вскрытие",
+}
+
+def _auto_repair_hypothesis_dict(h: Dict[str, Any], dicts: Dict[str, Any]) -> Dict[str, Any]:
+    out = dict(h)
+    valid_ca, valid_sc, valid_mg = dicts.get("context_adjust") or {}, dicts.get("signal_code") or {}, dicts.get("mandatory_group") or {}
+    def_mg = next(iter(valid_mg.keys()), "energy_markers")
+    det_mod = str(out.get("module_code") or "").strip()
+    m_map = {"colostrum": "colostrum_krs", "milk": "lactation_milk", "rumen_or_urine": "rations_cattle", "liver": "necropsy_cattle"}
+    rep_core = []
+    for item in _as_list(out.get("core_signs_json")):
+        if not isinstance(item, dict): continue
+        it = dict(item)
+        if not det_mod:
+            _, mt = normalize_biochem_metric_and_matrix(it.get("metric"))
+            if mt in m_map: det_mod = m_map[mt]
+        if it.get("mandatory_group") not in valid_mg: it["mandatory_group"] = def_mg
+        ca = str(it.get("context_adjust") or "").strip()
+        if ca and ca not in valid_ca:
+            if not it.get("threshold_hint"): it["threshold_hint"] = ca
+            lc = ca.lower()
+            if out.get("condition_context") in ("", "general", None):
+                if any(k in lc for k in ("-7", "-14", "-21", "prepartum", "dry")): out["condition_context"] = "transition_before_calving"
+                elif any(k in lc for k in ("dim", "wk 1", "1-14", "postpartum", "early")): out["condition_context"] = "transition_after_calving"
+            it["context_adjust"] = None
+        rep_core.append(it)
+    out["core_signs_json"] = rep_core
+    out["module_code"] = det_mod or "biochem_cattle"
+    rep_sigs = []
+    for s in _as_list(out.get("signals_out_json")):
+        if not isinstance(s, dict): continue
+        sd = dict(s)
+        sc = str(sd.get("signal_code") or "").strip()
+        if sc and sc not in valid_sc:
+            ls = sc.lower()
+            mp = "sig_energy_deficit_group" if any(k in ls for k in ("ketos", "energ", "gluc", "neb", "nefa", "bhb")) else (
+                "sig_hepatic_load_group" if any(k in ls for k in ("hepat", "liver", "ast", "bil")) else (
+                    "sig_acidosis_risk_group" if any(k in ls for k in ("acid", "rumen", "ph")) else "sig_vitamin_mineral_deficit_group"))
+            if mp in valid_sc:
+                sd["rationale"] = f"[{sc}] {sd.get('rationale') or ''}".strip(); sd["signal_code"] = mp
+        if sd.get("target_module") not in set(dicts.get("valid_modules") or []): sd["target_module"] = "rations_cattle"
+        rep_sigs.append(sd)
+    out["signals_out_json"] = rep_sigs
+    return out
+
 def save_extracted_hypotheses_to_kb(
     hyp_list: List[Dict[str, Any]],
     db_path: Path = DB_PATH,
@@ -240,7 +291,7 @@ def save_extracted_hypotheses_to_kb(
     now_iso = datetime.now().isoformat()
     try:
         for raw_h in hyp_list:
-            h = dict(raw_h)
+            h = _auto_repair_hypothesis_dict(raw_h, dicts)
             h.setdefault("ruleset_version", ruleset_version)
             h.setdefault("dict_version", dict_ver)
             h.setdefault("status", "draft")
@@ -250,6 +301,7 @@ def save_extracted_hypotheses_to_kb(
             elif isinstance(h.get("title_json"), dict):
                 h["title_json"] = json.dumps(h["title_json"], ensure_ascii=False)
             code = str(h.get("code") or "").strip().lower()
+            mod_c = str(h.get("module_code") or "biochem_cattle").strip()
             if not h.get("hypothesis_id"):
                 h["hypothesis_id"] = f"hyp_{code}_{datetime.now().strftime('%y%m%d%H%M%S%f')[:16]}"
             canon_blob = json.dumps({"code": code, "sp": h.get("species_shard"), "ctx": h.get("condition_context"), "core": h.get("core_signs_json"), "ref": h.get("refuting_json")}, sort_keys=True, ensure_ascii=False)
@@ -258,7 +310,8 @@ def save_extracted_hypotheses_to_kb(
             if cx.execute("SELECT 1 FROM hypotheses WHERE content_hash=? AND status IN ('active', 'draft', 'needs_dictionary_update', 'out_of_scope')", (c_hash,)).fetchone():
                 continue
             ok, errs = validate_hypothesis_payload(h, mode="strict", db_path=Path(db_path), dicts=dicts)
-            if not ok:
+            non_ser = mod_c != "biochem_cattle" and all("не относится к биохимии крови" in e or "отсутствует в справочнике" in e for e in errs)
+            if not ok and not non_ser:
                 mfs_h = [str(m) for m in _as_list(h.get("source_mf_ids_json"))]
                 only_mm = all(("отсутствует в справочнике" in e or "не относится к биохимии крови" in e) for e in errs) and len(errs) > 0
                 if only_mm and code.startswith("hyp_"):
@@ -266,8 +319,8 @@ def save_extracted_hypotheses_to_kb(
                     for item in _as_list(h.get("core_signs_json")):
                         rm = str(item.get("metric") or "").strip(); cm, mt = normalize_biochem_metric_and_matrix(rm)
                         if mt != "serum" or cm not in dm_now: _register_metric_candidate(cx, cm, rm, mt, mfs_h)
-                    nst = "out_of_scope" if any("не относится к биохимии крови" in e for e in errs) else "needs_dictionary_update"
-                    cx.execute("""INSERT INTO hypotheses (hypothesis_id, code, content_hash, title_json, species_shard, age_group, condition_context, core_signs_json, supporting_json, refuting_json, missing_hints_json, signals_out_json, source_mf_ids_json, dict_version, ruleset_version, status, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (h["hypothesis_id"], code, c_hash, str(h["title_json"]), str(h.get("species_shard") or "cattle"), str(h.get("age_group") or "all"), str(h["condition_context"]), json.dumps(_as_list(h.get("core_signs_json")), ensure_ascii=False), json.dumps(_as_list(h.get("supporting_json")), ensure_ascii=False), json.dumps(_as_list(h.get("refuting_json")), ensure_ascii=False), json.dumps(_as_list(h.get("missing_hints_json")), ensure_ascii=False), json.dumps(_as_list(h.get("signals_out_json")), ensure_ascii=False), json.dumps(mfs_h, ensure_ascii=False), dict_ver, ruleset_version, nst, now_iso))
+                    nst = "needs_dictionary_update"
+                    cx.execute("""INSERT INTO hypotheses (hypothesis_id, code, content_hash, title_json, species_shard, age_group, condition_context, core_signs_json, supporting_json, refuting_json, missing_hints_json, signals_out_json, source_mf_ids_json, dict_version, ruleset_version, status, updated_at, module_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (h["hypothesis_id"], code, c_hash, str(h["title_json"]), str(h.get("species_shard") or "cattle"), str(h.get("age_group") or "all"), str(h["condition_context"]), json.dumps(_as_list(h.get("core_signs_json")), ensure_ascii=False), json.dumps(_as_list(h.get("supporting_json")), ensure_ascii=False), json.dumps(_as_list(h.get("refuting_json")), ensure_ascii=False), json.dumps(_as_list(h.get("missing_hints_json")), ensure_ascii=False), json.dumps(_as_list(h.get("signals_out_json")), ensure_ascii=False), json.dumps(mfs_h, ensure_ascii=False), dict_ver, ruleset_version, nst, now_iso, mod_c))
                     added += 1; continue
                 rejected += 1
                 rej_dir.mkdir(parents=True, exist_ok=True)
@@ -285,9 +338,9 @@ def save_extracted_hypotheses_to_kb(
             # Проверка 3 веток относительно active гипотез
             act_same = cx.execute("SELECT hypothesis_id FROM hypotheses WHERE code=? AND status='active'", (code,)).fetchone()
             cx.execute("""
-                INSERT INTO hypotheses (hypothesis_id, code, content_hash, title_json, species_shard, age_group, condition_context, core_signs_json, supporting_json, refuting_json, missing_hints_json, signals_out_json, source_mf_ids_json, dict_version, ruleset_version, status, updated_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'draft',?)
-            """, (h["hypothesis_id"], code, c_hash, str(h["title_json"]), str(h["species_shard"]), str(h["age_group"]), str(h["condition_context"]), core_str, supp_str, ref_str, mh_str, sig_str, src_str, dict_ver, ruleset_version, now_iso))
+                INSERT INTO hypotheses (hypothesis_id, code, content_hash, title_json, species_shard, age_group, condition_context, core_signs_json, supporting_json, refuting_json, missing_hints_json, signals_out_json, source_mf_ids_json, dict_version, ruleset_version, status, updated_at, module_code)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'draft',?,?)
+            """, (h["hypothesis_id"], code, c_hash, str(h["title_json"]), str(h["species_shard"]), str(h["age_group"]), str(h["condition_context"]), core_str, supp_str, ref_str, mh_str, sig_str, src_str, dict_ver, ruleset_version, now_iso, mod_c))
 
             if act_same:
                 # Ветка 1: тот же code -> кандидат на обновление active гипотезы
