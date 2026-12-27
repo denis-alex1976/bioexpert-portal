@@ -52,13 +52,13 @@ def render_batch_outcomes_panel(cx: sqlite3.Connection) -> None:
     act_cnt = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='active'").fetchone()[0]
     draft_cnt = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft'").fetchone()[0]
     nd_cnt = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='needs_dictionary_update'").fetchone()[0]
-    with st.expander(f"📊 Контур генерации гипотез (промпт v1.5): active={act_cnt} · draft={draft_cnt} · ждут словаря={nd_cnt} · отклонено={len(rej_rows)}", expanded=False):
+    if rej_rows:
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("✅ Активно в Матрице", act_cnt)
         c2.metric("📝 Ожидают ревью (draft)", draft_cnt)
         c3.metric("🧬 Ждут словаря", nd_cnt)
         c4.metric("🚫 Отклонено (актуальные)", len(rej_rows))
-        if rej_rows:
+        if True:
             rc1, rc2 = st.columns([3.0, 1.2], vertical_alignment="center")
             rc1.markdown("**Актуальные причины отклонения валидатором (`rejected`):**")
             if rc2.button("🧹 В архив (очистить витрину)", key="btn_arch_rej_hyps", use_container_width=True):
@@ -68,8 +68,7 @@ def render_batch_outcomes_panel(cx: sqlite3.Connection) -> None:
             for _rid, ts_r, det_j in rej_rows[:15]:
                 d = json.loads(det_j or "{}")
                 st.markdown(f"- `{d.get('code') or 'no_code'}` ({str(ts_r)[:16]}, карточки `{', '.join(d.get('source_mf_ids') or [])}`): {'; '.join(d.get('reasons') or [])}")
-        else:
-            st.caption("🟢 Актуальных отклонений от валидатора нет. Архив исторических логов сохранён в журнале audit_log.")
+
 
 def render_pending_metrics_queue(cx: sqlite3.Connection) -> None:
     from kb_engine.hypothesis_validator import approve_pending_metrics_and_revalidate
@@ -211,7 +210,7 @@ def render_hypothesis_review_workbench() -> None:
         c_dr = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft'").fetchone()[0]
         c_nc = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft' AND (code IS NULL OR TRIM(code)='')").fetchone()[0]
         c_ac = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='active'").fetchone()[0]
-        with st.expander(f"🧠 Реестр клинических гипотез ({c_dr} draft | {c_ac} active — по всем направлениям)", expanded=False):
+        with st.expander(f"🧠 Реестр и контур генерации гипотез ({c_dr} draft | {c_ac} active — по всем направлениям)", expanded=False):
             render_pending_metrics_queue(cx)
             render_stage_alias_drafts_panel(cx)
             render_biochem_alias_drafts_panel(cx)
@@ -221,28 +220,56 @@ def render_hypothesis_review_workbench() -> None:
             from kb_engine.hypothesis_validator import HYPOTHESIS_MODULES
             m_stats = cx.execute("SELECT COALESCE(module_code,'biochem_cattle'), status, COUNT(*) FROM hypotheses WHERE status IN ('active','draft','needs_dictionary_update') GROUP BY 1, 2").fetchall()
             st.markdown("**📊 Состояние контура гипотез по всем направлениям:**")
-            m_cols = st.columns(len(HYPOTHESIS_MODULES))
-            for idx_m, (mc, mlbl) in enumerate(HYPOTHESIS_MODULES.items()):
-                a_n = sum(c for m, s, c in m_stats if m == mc and s == "active")
-                d_n = sum(c for m, s, c in m_stats if m == mc and s == "draft")
-                w_n = sum(c for m, s, c in m_stats if m == mc and s == "needs_dictionary_update")
-                m_cols[idx_m].metric(mlbl.split(" ", 1)[-1][:18], f"{a_n} act / {d_n} drf", f"ждут словаря: {w_n}" if w_n else None)
-            f0, f1, f2, f3, f4 = st.columns([1.4, 1.0, 1.0, 1.0, 1.2])
+            mod_items = list(HYPOTHESIS_MODULES.items())
+            for r_off in (0, 3):
+                g_cols = st.columns(3, gap="medium")
+                for c_idx, (mc, mlbl) in enumerate(mod_items[r_off:r_off + 3]):
+                    a_n = sum(c for m, s, c in m_stats if m == mc and s == "active")
+                    d_n = sum(c for m, s, c in m_stats if m == mc and s == "draft")
+                    w_n = sum(c for m, s, c in m_stats if m == mc and s == "needs_dictionary_update")
+                    bdr = "#1f7a4c" if a_n > 0 else ("#c57b17" if d_n > 0 else "#d0d7de")
+                    bg = "#f4fbf7" if a_n > 0 else ("#fffdf7" if d_n > 0 else "#f8fafc")
+                    w_tag = f" · <span style='color:#b45309'>ждут словаря: <b>{w_n}</b></span>" if w_n else ""
+                    g_cols[c_idx].markdown(
+                        f"<div style='border:1px solid {bdr};border-left:4px solid {bdr};background:{bg};border-radius:8px;padding:10px 14px;margin-bottom:8px;'>"
+                        f"<div style='font-size:13px;font-weight:600;color:#1e293b;margin-bottom:4px;'>{mlbl}</div>"
+                        f"<div style='font-size:15px;color:#0f172a;'>Активно: <b>{a_n}</b> &nbsp;|&nbsp; Черновики: <b>{d_n}</b>{w_tag}</div></div>",
+                        unsafe_allow_html=True,
+                    )
+            f0, f1, f3, f4 = st.columns(4, gap="medium")
             mod_opts = ["Все"] + list(HYPOTHESIS_MODULES.keys())
             mod_flt = f0.selectbox("Направление:", mod_opts, format_func=lambda x: "🌐 Все направления" if x == "Все" else HYPOTHESIS_MODULES.get(x, x), index=0, key="hyp_rev_mod")
             st_flt = f1.selectbox("Статус:", ["draft", "active", "archived"], index=0, key="hyp_rev_status")
-            only_nc = f2.checkbox(f"⚠️ Без кода ({c_nc})", value=False, key="hyp_rev_nocode")
             sp_flt = f3.selectbox("Вид:", ["Все", "cattle", "swine", "poultry", "small_ruminants", "equine", "pets"], index=0, key="hyp_rev_sp")
             ctx_flt = f4.selectbox("Контекст:", ["Все"] + list((dicts.get("condition_context") or {}).keys()), index=0, key="hyp_rev_ctx")
+            only_nc = st.checkbox(f"⚠️ Показать только без кода ({c_nc})", value=False, key="hyp_rev_nocode") if (c_nc > 0 and st_flt == "draft") else False
             if st_flt == "draft" and c_dr > 0:
                 from pilot_kb_lab import load_deepseek_api_key, audit_draft_hypotheses_with_reasoner
                 ac1, ac2, ac3 = st.columns([1.5, 1.4, 1.2])
                 unrev_n = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft' AND COALESCE(ai_review_json,'')=''").fetchone()[0]
                 app_rows = cx.execute("SELECT * FROM hypotheses WHERE status='draft' AND ai_review_json LIKE '%\"APPROVE_AUTO\"%'".replace('\\"', '"')).fetchall()
                 rej_n = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft' AND ai_review_json LIKE '%\"REJECT_AUTO\"%'".replace('\\"', '"')).fetchone()[0]
-                if ac1.button(f"🤖 Аудит Reasoner (осталось {unrev_n})", key="btn_hyp_rsn_audit", disabled=(unrev_n == 0), use_container_width=True):
-                    res_a = audit_draft_hypotheses_with_reasoner(load_deepseek_api_key(), batch_size=15, module_filter=mod_flt)
-                    st.success(f"Проверено: {res_a['checked']} · ✅ Одобрено: {res_a['approved']} · 🟡 Вручную: {res_a['needs_human']} · 🔴 Брак: {res_a['rejected']}")
+                _est_rsn_min = max(0.3, round(unrev_n * 0.04, 1))
+                _est_rsn_usd = round(unrev_n * 0.0009, 3)
+                _rsn_help = f"Пакетная проверка всех {unrev_n} черновиков порциями по 10 шт. через DeepSeek-Reasoner. Прогноз времени: ~{_est_rsn_min} мин · ориентир расхода: ~${_est_rsn_usd}."
+                if ac1.button(f"🤖 Аудит Reasoner ({unrev_n} шт. · ~{_est_rsn_min} мин)", key="btn_hyp_rsn_audit", type="primary" if unrev_n > 0 else "secondary", disabled=(unrev_n == 0), help=_rsn_help, use_container_width=True):
+                    import time as _tm_r
+                    _r_bar = st.progress(0.0)
+                    _r_stat = st.empty()
+                    _tot_r, _done_r, _sum_a, _sum_h, _sum_j, _t0_r = unrev_n, 0, 0, 0, 0, _tm_r.time()
+                    _b_num, _b_tot = 0, max(1, (_tot_r + 7) // 8)
+                    while _done_r < _tot_r:
+                        _b_num += 1
+                        _el_m = (_tm_r.time() - _t0_r) / 60.0
+                        _rem_m = max(0.1, round((_tot_r - _done_r) * 0.04, 1))
+                        _r_stat.info(f"⏳ Пачка **{_b_num} из {_b_tot}** · Проверено **{_done_r} из {_tot_r}** (✅ {_sum_a} | 🟡 {_sum_h} | 🔴 {_sum_j}) · прошло {_el_m:.1f} мин, осталось ~{_rem_m:.1f} мин...")
+                        res_a = audit_draft_hypotheses_with_reasoner(load_deepseek_api_key(), batch_size=8, module_filter=mod_flt)
+                        if res_a["checked"] <= 0:
+                            break
+                        _done_r += res_a["checked"]
+                        _sum_a += res_a["approved"]; _sum_h += res_a["needs_human"]; _sum_j += res_a["rejected"]
+                        _r_bar.progress(min(1.0, _done_r / max(1, _tot_r)))
+                    _r_stat.success(f"🏁 Аудит завершён за {(_tm_r.time() - _t0_r)/60.0:.1f} мин! Проверено: {_done_r} · ✅ Одобрено: {_sum_a} · 🟡 Вручную: {_sum_h} · 🔴 Брак: {_sum_j}")
                     st.rerun()
                 if ac2.button(f"✅ Утвердить одобренные ({len(app_rows)} шт.) в ACTIVE", key="btn_hyp_mass_app", type="primary" if app_rows else "secondary", disabled=(len(app_rows) == 0), use_container_width=True):
                     dc = load_clinical_dictionaries(); ni = datetime.now().isoformat(); act_cnt_m = 0
@@ -255,7 +282,13 @@ def render_hypothesis_review_workbench() -> None:
                         act_cnt_m += 1
                     dc["version"] = _inc_semver(dc.get("version", "1.0.1")); DICT_PATH.write_text(json.dumps(dc, ensure_ascii=False, indent=2), encoding="utf-8")
                     cx.commit(); st.success(f"Активировано в боевой контур: {act_cnt_m} гипотез!"); st.rerun()
-                if ac3.button(f"🗄️ В архив брак ({rej_n} шт.)", key="btn_hyp_mass_rej", disabled=(rej_n == 0), use_container_width=True):
+                inc_n = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft' AND ai_review_json LIKE '%NEEDS_HUMAN%'").fetchone()[0]
+                if inc_n > 0 and ac3.button(f"🔄 Перепроверить инкубатор ({inc_n} шт. · до 365 дн.)", key="btn_hyp_recheck_inc", help="Повторно проверить гипотезы из годового инкубатора по новым источникам БД", use_container_width=True):
+                    for ir in cx.execute("SELECT hypothesis_id, ai_review_json FROM hypotheses WHERE status='draft' AND ai_review_json LIKE '%NEEDS_HUMAN%'").fetchall():
+                        d_i = json.loads(ir[1] or "{}"); d_i["recheck_pending"] = True
+                        cx.execute("UPDATE hypotheses SET ai_review_json='' WHERE hypothesis_id=?", (ir[0],))
+                    cx.commit(); st.rerun()
+                elif ac3.button(f"🗄️ В архив брак ({rej_n} шт.)", key="btn_hyp_mass_rej", disabled=(rej_n == 0), use_container_width=True):
                     cx.execute("UPDATE hypotheses SET status='archived', updated_at=? WHERE status='draft' AND ai_review_json LIKE '%\"REJECT_AUTO\"%'".replace('\\"', '"'), (datetime.now().isoformat(),))
                     cx.commit(); st.rerun()
             q, params = "SELECT * FROM hypotheses WHERE status=?", [st_flt]
@@ -275,7 +308,7 @@ def render_hypothesis_review_workbench() -> None:
                 v_badge = f" · {'🟢' if rv.get('verdict')=='APPROVE_AUTO' else ('🔴' if rv.get('verdict')=='REJECT_AUTO' else '🟡')} {rv.get('verdict')} ({rv.get('confidence',0)}%)" if rv else ""
                 m_tag = HYPOTHESIS_MODULES.get(r['module_code'] or 'biochem_cattle', r['module_code'] or 'biochem_cattle')
                 with st.expander(f"{m_tag} · {tru} | {f'`{code}`' if code else '⚠️ БЕЗ КОДА'}{v_badge}", expanded=False):
-                    if rv: st.info(f"**Вердикт DeepSeek-Reasoner ({rv.get('verdict')}, {rv.get('confidence',0)}%):** {rv.get('note_ru','')}")
+                    if rv: st.info(f"**Вердикт DeepSeek-Reasoner ({rv.get('verdict')}, {rv.get('confidence',0)}% · {rv.get('evidence_grade','источники оценены')}):** {rv.get('note_ru','')}")
                     core, supp, refut, mhints, srcs = _jloads(r["core_signs_json"], []), _jloads(r["supporting_json"], []), _jloads(r["refuting_json"], []), _jloads(r["missing_hints_json"], []), _jloads(r["source_mf_ids_json"], [])
                     mc1, mc2 = st.columns(2)
                     mc1.markdown("**Ядро:**\n" + ("\n".join(f"- `{x.get('metric')}` ({x.get('direction')}, {x.get('degree')}) [`{x.get('mandatory_group')}`]" for x in core) or "- —"))

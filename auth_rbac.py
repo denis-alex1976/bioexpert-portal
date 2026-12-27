@@ -1985,7 +1985,7 @@ def render_superadmin_cabinet() -> None:
         except Exception:
             _db_c, _db_m = len(kb_all), 0
         from kb_engine.hypothesis_review_ui import render_hypothesis_review_workbench
-        render_hypothesis_review_workbench()
+        import importlib as _imp_h, kb_engine.hypothesis_review_ui as _hrui; _imp_h.reload(_hrui); _hrui.render_hypothesis_review_workbench()
         st.markdown("""<style>
         [class*="st-key-kb_audit_exp"] [data-testid="stExpander"] details > summary,
         [class*="st-key-kb_audit_exp"] [data-testid="stExpander"] summary {

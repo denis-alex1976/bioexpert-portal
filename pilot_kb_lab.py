@@ -1472,56 +1472,96 @@ def compute_source_completeness_index(scan: Dict[str, Any], cards: List[Dict[str
     return {"pct": cov_p, "badge": badge, "cards": len(cards), "pages": up, "metrics": ext_m}
 
 
-def audit_draft_hypotheses_with_reasoner(api_key: str, batch_size: int = 15, module_filter: str = "Все") -> Dict[str, Any]:
-    """Пакетная клинико-патофизиологическая верификация черновиков гипотез через DeepSeek-Reasoner."""
-    import sqlite3
+def audit_draft_hypotheses_with_reasoner(api_key: str, batch_size: int = 8, module_filter: str = "Все") -> Dict[str, Any]:
+    """Строгий многоисточниковый аудит черновиков гипотез через DeepSeek-Reasoner с поиском подтверждений по всей БД."""
+    import sqlite3, re
     from kb_engine.hypothesis_validator import DB_PATH
     if not api_key or not DB_PATH.exists():
         return {"checked": 0, "approved": 0, "needs_human": 0, "rejected": 0}
     cx = sqlite3.connect(DB_PATH, timeout=15)
     cx.row_factory = sqlite3.Row
+    now_i = datetime.now().isoformat()
+    # 1. Предварительная склейка дублей черновиков по одинаковому code + module_code (0 токенов)
+    by_code: Dict[Tuple[str, str], List[sqlite3.Row]] = {}
+    for dr in cx.execute("SELECT * FROM hypotheses WHERE status='draft' ORDER BY rowid ASC").fetchall():
+        by_code.setdefault((dr["module_code"] or "biochem_cattle", str(dr["code"] or "")), []).append(dr)
+    for (mc_k, cd_k), grp in by_code.items():
+        if cd_k and len(grp) > 1:
+            keep = grp[0]
+            m_srcs = list(dict.fromkeys(json.loads(keep["source_mf_ids_json"] or "[]")))
+            for dup in grp[1:]:
+                for s in json.loads(dup["source_mf_ids_json"] or "[]"):
+                    if s not in m_srcs: m_srcs.append(s)
+                cx.execute("UPDATE hypotheses SET status='archived', updated_at=? WHERE hypothesis_id=?", (now_i, dup["hypothesis_id"]))
+            cx.execute("UPDATE hypotheses SET source_mf_ids_json=?, updated_at=? WHERE hypothesis_id=?", (json.dumps(m_srcs, ensure_ascii=False), now_i, keep["hypothesis_id"]))
+    cx.commit()
+
     q = "SELECT * FROM hypotheses WHERE status='draft' AND COALESCE(ai_review_json,'')=''"
     params: List[Any] = []
     if module_filter != "Все":
-        q += " AND COALESCE(module_code,'biochem_cattle')=?"
-        params.append(module_filter)
+        q += " AND COALESCE(module_code,'biochem_cattle')=?"; params.append(module_filter)
     rows = cx.execute(q + f" ORDER BY rowid ASC LIMIT {int(batch_size)}", params).fetchall()
     if not rows:
-        cx.close()
-        return {"checked": 0, "approved": 0, "needs_human": 0, "rejected": 0}
+        cx.close(); return {"checked": 0, "approved": 0, "needs_human": 0, "rejected": 0}
+
     items_payload = []
     for r in rows:
-        srcs = json.loads(r["source_mf_ids_json"] or "[]")
-        ev_list = []
-        for mf in srcs[:4]:
-            cr = cx.execute("SELECT fact_summary, exact_quote FROM cards WHERE mf_id=?", (str(mf),)).fetchone()
+        srcs = list(dict.fromkeys(json.loads(r["source_mf_ids_json"] or "[]")))
+        td = json.loads(r["title_json"] or "{}")
+        core_l = json.loads(r["core_signs_json"] or "[]")
+        # 2. Поиск независимых подтверждающих карточек по всей базе (FTS5, 0 токенов)
+        terms = [w for w in re.findall(r"[А-Яа-яЁёA-Za-z0-9]{4,}", f"{td.get('ru','')} {' '.join(str(x.get('metric','')) for x in core_l)}") if w.lower() not in ("после", "при", "для", "крови", "синдром", "болезни")][:5]
+        if terms:
+            fts_q = " OR ".join(f'"{t}"' for t in terms)
+            try:
+                for er in cx.execute("SELECT mf_id FROM cards_fts WHERE cards_fts MATCH ? LIMIT 6", (fts_q,)).fetchall():
+                    if er["mf_id"] not in srcs: srcs.append(er["mf_id"])
+            except Exception:
+                pass
+        ev_list, uniq_books = [], set()
+        for mf in srcs[:6]:
+            cr = cx.execute("SELECT mf_id, status, source_tier, fact_summary, exact_quote, sources_json FROM cards WHERE mf_id=?", (str(mf),)).fetchone()
             if cr:
-                ev_list.append({"mf_id": mf, "fact": cr["fact_summary"], "quote": (cr["exact_quote"] or "")[:300]})
+                b_list = json.loads(cr["sources_json"] or "[]")
+                if b_list: uniq_books.add(str(b_list[0])[:60])
+                ev_list.append({"mf_id": mf, "card_status": cr["status"], "tier": cr["source_tier"], "source": (b_list[0] if b_list else ""), "fact": cr["fact_summary"], "quote": (cr["exact_quote"] or "")[:360]})
         items_payload.append({
             "hypothesis_id": r["hypothesis_id"], "module": r["module_code"] or "biochem_cattle",
-            "code": r["code"], "title": json.loads(r["title_json"] or "{}"), "context": r["condition_context"],
-            "core_signs": json.loads(r["core_signs_json"] or "[]"), "refuting": json.loads(r["refuting_json"] or "[]"),
-            "evidence": ev_list,
+            "code": r["code"], "title": td, "context": r["condition_context"],
+            "core_signs": core_l, "refuting": json.loads(r["refuting_json"] or "[]"),
+            "distinct_sources_found": len(uniq_books), "evidence": ev_list,
         })
+
     sys_p = (
-        "Ты главный ветеринарный эксперт-аудитор платформы Биоэксперт. Проверь черновики диагностических гипотез "
-        "строго по приложенным цитатам (evidence). Верни ТОЛЬКО JSON-объект вида "
-        '{"reviews":[{"hypothesis_id":"...","verdict":"APPROVE_AUTO|NEEDS_HUMAN|REJECT_AUTO","confidence":95,"note_ru":"краткое обоснование до 120 симв."}]}. '
-        "APPROVE_AUTO ставь только если пороги, направление (up/down) и логика на 100% подтверждены цитатами."
+        "Ты главный научный рецензент ветеринарной доказательной базы Биоэксперт. Твоя задача — ЖЁСТКАЯ верификация черновиков гипотез "
+        "ИСКЛЮЧИТЕЛЬНО по буквальному тексту цитат (evidence) из базы знаний. ПРАВИЛА:\n"
+        "1. НИЧЕГО НЕ ВЫДУМЫВАТЬ. Если в core_signs есть показатель (например Ca или P), которого НЕТ в цитатах — это галлюцинация -> ставь REJECT_AUTO.\n"
+        "2. Оцени авторитетность и значимость источников (tier_1: NASEM, Radostits, рецензируемые мета-анализы; tier_2: учебники; tier_3: единичный тезис) и число независимых источников.\n"
+        "3. APPROVE_AUTO ставь ТОЛЬКО если: (а) каждый маркер ядра и направление (up/down) прямо подтверждены цитатами без домыслов; (б) есть подтверждение в >=2 независимых источниках ИЛИ в авторитетном источнике tier_1/tier_2 с чётким порогом.\n"
+        "4. Если подтверждён только 1 слабый источник или нужны уточнения врача -> ставь NEEDS_HUMAN.\n"
+        'Верни ТОЛЬКО JSON: {"reviews":[{"hypothesis_id":"...","verdict":"APPROVE_AUTO|NEEDS_HUMAN|REJECT_AUTO","confidence":95,"evidence_grade":"Tier 1 (2 источника)","confirmed_mf_ids":["MF-..."],"note_ru":"чёткий вывод по источникам до 160 симв."}]}'
     )
-    raw_resp = _call_deepseek_chat(api_key, sys_p, json.dumps(items_payload, ensure_ascii=False), model="deepseek-reasoner", max_tokens=2500, stage_label="hypothesis_reasoner_audit")
+    raw_resp = _call_deepseek_chat(api_key, sys_p, json.dumps(items_payload, ensure_ascii=False), model="deepseek-reasoner", max_tokens=3000, stage_label="hypothesis_reasoner_audit")
     parsed = _extract_json_object(raw_resp) or {}
     rev_map = {str(x.get("hypothesis_id")): x for x in (parsed.get("reviews") or []) if isinstance(x, dict)}
     c_app, c_hum, c_rej = 0, 0, 0
-    now_i = datetime.now().isoformat()
     for r in rows:
         hid = r["hypothesis_id"]
-        rv = rev_map.get(hid) or {"verdict": "NEEDS_HUMAN", "confidence": 50, "note_ru": "Не получен ответ аудитора"}
+        rv = rev_map.get(hid) or {"verdict": "NEEDS_HUMAN", "confidence": 50, "evidence_grade": "не оценено", "note_ru": "Нет ответа аудитора"}
         vd = str(rv.get("verdict") or "NEEDS_HUMAN").upper()
         if vd == "APPROVE_AUTO": c_app += 1
         elif vd == "REJECT_AUTO": c_rej += 1
         else: vd = "NEEDS_HUMAN"; c_hum += 1
-        rv["verdict"] = vd; rv["reviewed_at"] = now_i
+        prev_rv = json.loads(r["ai_review_json"] or "{}") if r["ai_review_json"] else {}
+        inc_since = prev_rv.get("incubated_since") or now_i
+        rv["verdict"] = vd; rv["reviewed_at"] = now_i; rv["incubated_since"] = inc_since
+        if vd == "NEEDS_HUMAN" and (datetime.fromisoformat(now_i) - datetime.fromisoformat(inc_since[:19])).days >= 365:
+            cx.execute("UPDATE hypotheses SET status='archived', ai_review_json=?, updated_at=? WHERE hypothesis_id=?", (json.dumps(rv, ensure_ascii=False), now_i, hid))
+            c_hum -= 1; c_rej += 1; continue
+        cmfs = [str(x) for x in (rv.get("confirmed_mf_ids") or []) if str(x).startswith("MF-")]
+        if cmfs:
+            merged_s = list(dict.fromkeys(json.loads(r["source_mf_ids_json"] or "[]") + cmfs))
+            cx.execute("UPDATE hypotheses SET source_mf_ids_json=? WHERE hypothesis_id=?", (json.dumps(merged_s, ensure_ascii=False), hid))
         cx.execute("UPDATE hypotheses SET ai_review_json=?, updated_at=? WHERE hypothesis_id=?", (json.dumps(rv, ensure_ascii=False), now_i, hid))
     cx.commit(); cx.close()
     return {"checked": len(rows), "approved": c_app, "needs_human": c_hum, "rejected": c_rej}
