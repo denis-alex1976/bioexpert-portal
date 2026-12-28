@@ -1,13 +1,13 @@
 {
   "status": "green",
-  "gz_mb": 13.75,
-  "raw_mb": 79.62,
-  "cards_cnt": 18297,
+  "gz_mb": 13.95,
+  "raw_mb": 81.33,
+  "cards_cnt": 18814,
   "inst_cnt": 629,
-  "sha256": "98dffe720e4938d1",
+  "sha256": "e6cd593cf5345a4d",
   "mode": "git",
   "s3_url": "",
   "green_max_mb": 70.0,
   "yellow_max_mb": 85.0,
-  "updated_at": "2026-12-28T15:25:47.554411"
+  "updated_at": "2026-12-28T17:31:46.480469"
 }
