@@ -1649,10 +1649,12 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
         nt = str(dc.get("note") or "").strip()
         if act == "CONFIRM":
             cx.execute("UPDATE cards SET status='partially_confirmed', quality_notes=? WHERE mf_id=?", (f"reasoner_ok: {nt}"[:240], mid))
+            cx.execute("UPDATE metrics SET status='partially_confirmed' WHERE mf_id=?", (mid,))
             cx.execute("DELETE FROM conflicts WHERE mf_id=? AND conflict_type='numeric_range'", (mid,))
             c_ok += 1
         elif act == "DEPRECATE":
             cx.execute("UPDATE cards SET status='deprecated', quality_notes=? WHERE mf_id=?", (f"reasoner_deprecated: {nt}"[:240], mid))
+            cx.execute("UPDATE metrics SET status='deprecated' WHERE mf_id=?", (mid,))
             cx.execute("DELETE FROM conflicts WHERE mf_id=?", (mid,))
             c_dep += 1
         else:
