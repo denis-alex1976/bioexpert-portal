@@ -1963,11 +1963,16 @@ def render_superadmin_cabinet() -> None:
                                 _rb = backfill_quotes_from_local_pdf(_kb, _sn_r, _fn_r, max_pages_batch=6)
                                 if _rb.get("error") or _rb["pages_done"] <= 0: break
                                 _tu += _rb["updated"]; _tusd += float(_rb.get("usd", 0.0)); _rm = _rb["remaining_cards"]
-                                _bp.progress(min(1.0, max(0, _ir - _rm) / max(1, _ir)))
-                                _bs.info(f"⏳ Доизвлечение цитат (сохранение каждые 6 стр.): осталось **{_rm}**, подтверждено цитатами **{_tu}** (${_tusd:.4f})...")
+                                _done_now = max(1, _ir - _rm)
+                                _el_m = (_tm_bf.time() - _t0_bf) / 60.0
+                                _eta_m = max(0.0, round((_el_m / _done_now) * _rm, 1))
+                                _bp.progress(min(1.0, _done_now / max(1, _ir)))
+                                _bs.info(f"⏳ Доизвлечение цитат: обработано **{_done_now} из {_ir}** · подтверждено **{_tu}** · прошло **{_el_m:.1f} мин**, осталось **~{_eta_m:.1f} мин** (${_tusd:.4f})...")
                                 if _rm <= 0: break
                             _mins_bf = max(0.1, round((_tm_bf.time() - _t0_bf) / 60.0, 1))
-                            st.session_state["bf_quotes_msg"] = f"✅ Готово за **{_mins_bf} мин** (расход: **${_tusd:.4f}** / **{round(_tusd*3.25, 4):.4f} BYN**): подтверждено цитатами **{_tu}** карт. и связанных метрик."
+                            _still_no_q = _rcx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15", (_q_pat,)).fetchone()[0]
+                            _rem_note = f"Без цитат осталось: **{_still_no_q}** карт. (оставлены в статусе `unverified` — доступны для проверки через **🤖 ИИ-арбитр Reasoner**)." if _still_no_q > 0 else "Все карточки источника подтверждены дословными цитатами (`100%`)."
+                            st.session_state["bf_quotes_msg"] = f"✅ Доизвлечение цитат завершено за **{_mins_bf} мин** (расход: **${_tusd:.4f}** / **{round(_tusd*3.25, 4):.4f} BYN**): подтверждено цитатами **{_tu}** карт. и связанных метрик. {_rem_note}"
                         finally:
                             st.session_state["bf_quotes_busy"] = False
                         st.rerun()
