@@ -2041,16 +2041,15 @@ def render_superadmin_cabinet() -> None:
                     dc1, dc2 = st.columns([1.4, 1.2], gap="medium")
                     dc1.download_button("📥 Скачать ведомость внешнего аудита (.xlsx)", data=_xl_bytes, file_name=f"Audit_KB_{au_sh_map[au_sh_lbl]}_{au_st}_{_m_cur['use_n']}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="secondary", use_container_width=True, key="ext_au_dl")
                     if au_st in ("conflict", "unverified"):
-                        _unrev_pool = [x for x in _pool if not str(x.get("quality_notes") or "").startswith("reasoner_keep:")]
-                        _kept_cnt = len(_pool) - len(_unrev_pool)
-                        _arb_n = min(len(_unrev_pool), int(au_custom_n) if int(au_custom_n) > 0 else 24)
+                        _rem_pool = [x for x in _pool if not str(x.get("quality_notes") or "").startswith("reasoner_keep_final:")]
+                        _lim_key = f"rsn_zero_lim_{au_st}_{au_sh_map[au_sh_lbl]}"
+                        _zero_locked = bool(st.session_state.get(_lim_key) == len(_pool) and len(_pool) > 0) or (len(_rem_pool) == 0 and len(_pool) > 0)
+                        _arb_n = min(len(_rem_pool) if _rem_pool else len(_pool), int(au_custom_n) if int(au_custom_n) > 0 else 24)
                         _est_am = max(0.2, round(_arb_n * 0.03, 1))
-                        _btn_lbl = f"🛑 Достигнут предел автообработки ({len(_pool)} карт. — только вручную)" if _arb_n == 0 else f"🤖 ИИ-арбитр Reasoner ({_arb_n} новых из {len(_unrev_pool)} · ~{_est_am} мин)"
-                        _rsn_clicked = dc2.button(_btn_lbl, type="primary", disabled=(_arb_n == 0), use_container_width=True, key="ext_au_rsn_btn")
-                        if _arb_n == 0 and len(_pool) > 0:
-                            st.warning(f"🛑 **Достигнут предел автоматического арбитража:** все **{len(_pool)}** оставшиеся карточки уже проверены DeepSeek-Reasoner и требуют решения эксперта (`reasoner_keep`). **Дальнейшие запуски автоматической обработки не дадут результата.** Скачайте ведомость Excel выше, проставьте окончательные вердикты и загрузите файл обратно.")
-                        elif _kept_cnt > 0:
-                            st.caption(f"ℹ️ В пуле из {len(_pool)} карт.: **{_kept_cnt}** уже достигли предела автообработки (требуют ручного вердикта), доступно для автопроверки: **{len(_unrev_pool)}** новых.")
+                        _btn_lbl = f"🛑 Достигнут предел автообработки ({len(_pool)} карт. — без изменений)" if _zero_locked else f"🤖 ИИ-арбитр Reasoner ({_arb_n} шт. · ~{_est_am} мин)"
+                        _rsn_clicked = dc2.button(_btn_lbl, type="primary", disabled=_zero_locked, use_container_width=True, key="ext_au_rsn_btn")
+                        if _zero_locked:
+                            st.warning(f"🛑 **Достигнут предел автоматического арбитража:** прогон по этому срезу завершился без изменений (**0** подтверждено, **0** в архив — сколько ушло в обработку, столько и осталось: **{len(_pool)}** карт.). **Дальнейшие запуски автоматической обработки не дадут результата.** Скачайте ведомость Excel выше для проставления ручных вердиктов.")
                         if _rsn_clicked:
                             import time as _tm_c
                             _cb = st.progress(0.0); _cs = st.empty()
@@ -2062,6 +2061,10 @@ def render_superadmin_cabinet() -> None:
                                 if _rc["checked"] <= 0: break
                                 _done_c += _rc["checked"]; _s_ok += _rc["confirmed"]; _s_dep += _rc["deprecated"]; _s_kp += _rc["kept"]
                                 _cb.progress(min(1.0, _done_c / max(1, _arb_n)))
+                            if _done_c > 0 and (_s_ok + _s_dep) == 0:
+                                st.session_state[_lim_key] = len(_pool)
+                            else:
+                                st.session_state.pop(_lim_key, None)
                             _cs.success(f"🏁 Готово за {(_tm_c.time()-_t0_c)/60.0:.1f} мин! Проверено: {_done_c} · ✅ Подтверждено: {_s_ok} · 🗑️ В архив: {_s_dep} · 🟡 Вручную: {_s_kp}")
                             st.rerun()
                 up_au = st.file_uploader("📤 Загрузить заполненную экспертом ведомость (.xlsx) для применения вердиктов:", type=["xlsx"], key="ext_au_up")

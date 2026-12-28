@@ -1615,12 +1615,14 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
         return {"checked": 0, "confirmed": 0, "deprecated": 0, "kept": 0}
     cx = sqlite3.connect(DB_PATH, timeout=15)
     cx.row_factory = sqlite3.Row
-    q_c = "SELECT * FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep:%'"
     p_c: List[Any] = [target_status]
+    sp_sql = ""
     if species_shard and species_shard != "Все":
-        q_c += " AND species_shard=?"
+        sp_sql = " AND species_shard=?"
         p_c.append(species_shard)
-    rows = cx.execute(q_c + " ORDER BY rowid ASC LIMIT ?", p_c + [int(batch_size)]).fetchall()
+    rows = cx.execute(f"SELECT * FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep%'{sp_sql} ORDER BY rowid ASC LIMIT ?", p_c + [int(batch_size)]).fetchall()
+    if not rows:
+        rows = cx.execute(f"SELECT * FROM cards WHERE status=? AND COALESCE(quality_notes,'') LIKE 'reasoner_keep:%'{sp_sql} ORDER BY rowid ASC LIMIT ?", p_c + [int(batch_size)]).fetchall()
     if not rows:
         cx.close(); return {"checked": 0, "confirmed": 0, "deprecated": 0, "kept": 0}
     payload = []
@@ -1658,7 +1660,8 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
             cx.execute("DELETE FROM conflicts WHERE mf_id=?", (mid,))
             c_dep += 1
         else:
-            cx.execute("UPDATE cards SET quality_notes=? WHERE mf_id=?", (f"reasoner_keep: {nt}"[:240], mid))
+            _kp_pref = "reasoner_keep_final:" if str(r["quality_notes"] or "").startswith("reasoner_keep:") else "reasoner_keep:"
+            cx.execute("UPDATE cards SET quality_notes=? WHERE mf_id=?", (f"{_kp_pref} {nt}"[:240], mid))
             c_kp += 1
     cx.commit(); cx.close()
     return {"checked": len(rows), "confirmed": c_ok, "deprecated": c_dep, "kept": c_kp}
