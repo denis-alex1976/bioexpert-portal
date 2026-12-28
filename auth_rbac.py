@@ -1948,7 +1948,7 @@ def render_superadmin_cabinet() -> None:
                 from pilot_kb_lab import find_local_pdf_for_source, backfill_quotes_from_local_pdf, load_deepseek_api_key as _ld_k_bf
                 _loc_pdf = find_local_pdf_for_source(_sn_r, _fn_r)
                 _no_q_cnt = _rcx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15 AND COALESCE(quality_notes,'') NOT LIKE '%quote_not_found%'", (_q_pat,)).fetchone()[0]
-                if st.session_state.get("bf_quotes_msg"): st.success(st.session_state["bf_quotes_msg"])
+                if st.session_state.get("bf_quotes_msg") and st.session_state.get("bf_quotes_msg_id") == _r[0]: st.success(st.session_state["bf_quotes_msg"])
                 if _loc_pdf and _no_q_cnt > 0:
                     _bf_busy = bool(st.session_state.get("bf_quotes_busy", False))
                     _est_bm, _est_bu = max(0.2, round(_no_q_cnt * 0.005, 1)), round(_no_q_cnt * 0.00012, 4)
@@ -1972,6 +1972,7 @@ def render_superadmin_cabinet() -> None:
                             _mins_bf = max(0.1, round((_tm_bf.time() - _t0_bf) / 60.0, 1))
                             _still_no_q = _rcx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15", (_q_pat,)).fetchone()[0]
                             _rem_note = f"Без цитат осталось: **{_still_no_q}** карт. (оставлены в статусе `unverified` — доступны для проверки через **🤖 ИИ-арбитр Reasoner**)." if _still_no_q > 0 else "Все карточки источника подтверждены дословными цитатами (`100%`)."
+                            st.session_state["bf_quotes_msg_id"] = _r[0]
                             st.session_state["bf_quotes_msg"] = f"✅ Доизвлечение цитат завершено за **{_mins_bf} мин** (расход: **${_tusd:.4f}** / **{round(_tusd*3.25, 4):.4f} BYN**): подтверждено цитатами **{_tu}** карт. и связанных метрик. {_rem_note}"
                         finally:
                             st.session_state["bf_quotes_busy"] = False
