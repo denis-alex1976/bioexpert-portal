@@ -2040,7 +2040,7 @@ def render_superadmin_cabinet() -> None:
                     _xl_bytes = build_audit_excel_bytes(_pool, _m_cur["use_n"], {"shard": au_sh_lbl, "status": au_st, "rep_pct": _m_cur["rep_pct"], "err_pct": _m_cur["err_pct"]})
                     dc1, dc2 = st.columns([1.4, 1.2], gap="medium")
                     dc1.download_button("📥 Скачать ведомость внешнего аудита (.xlsx)", data=_xl_bytes, file_name=f"Audit_KB_{au_sh_map[au_sh_lbl]}_{au_st}_{_m_cur['use_n']}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="secondary", use_container_width=True, key="ext_au_dl")
-                    if au_st in ("conflict", "unverified"):
+                    if au_st in ("conflict", "unverified", "partially_confirmed"):
                         _rem_pool = [x for x in _pool if not str(x.get("quality_notes") or "").startswith("reasoner_keep_final:")]
                         _lim_key = f"rsn_zero_lim_{au_st}_{au_sh_map[au_sh_lbl]}"
                         _zero_locked = bool(st.session_state.get(_lim_key) == len(_pool) and len(_pool) > 0) or (len(_rem_pool) == 0 and len(_pool) > 0)

@@ -1633,14 +1633,24 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
                 pr = cx.execute("SELECT mf_id, species, fact_summary, exact_quote FROM cards WHERE mf_id=?", (cf["conflict_with_id"],)).fetchone()
                 if pr: peers.append({"peer_id": pr["mf_id"], "detail": cf["detail"], "peer_fact": pr["fact_summary"], "peer_quote": (pr["exact_quote"] or "")[:240]})
         payload.append({"mf_id": r["mf_id"], "species": r["species"], "sources": r["sources_json"], "quality_notes": r["quality_notes"], "fact": r["fact_summary"], "mechanism": (r["pathogenesis_chain"] or "")[:200], "quote": (r["exact_quote"] or "")[:320], "peers": peers})
-    sys_p = (
-        "Ты главный ветеринарный эксперт-арбитр базы знаний Биоэксперт. Проверь карточки в статусе conflict или unverified. "
-        "Верни ТОЛЬКО JSON: {\"decisions\":[{\"mf_id\":\"...\",\"action\":\"CONFIRM|DEPRECATE|KEEP\",\"note\":\"краткое пояснение до 140 симв.\"}]}. "
-        "Правила: 1) CONFIRM — если: а) факт точно соответствует цитате (quote), а расхождение с peer объясняется разной стадией, методикой или видом; "
-        "ИЛИ б) quote пустая (реферат англоязычного источника), но факт научно достоверен, непротиворечив, соответствует источнику (sources) и стандартам ветеринарной науки; "
-        "2) DEPRECATE — ТОЛЬКО если текст повреждён OCR (обрывок без смысла/единиц) или содержит явную научную ошибку/искажение цитаты; "
-        "3) KEEP — если факт узкоспецифичен и без цитаты нельзя подтвердить."
-    )
+    if target_status == "partially_confirmed":
+        sys_p = (
+            "Ты строгий научный рецензент базы знаний Биоэксперт. Задача: решить, заслуживает ли карточка перевода из partially_confirmed в высший статус confirmed. "
+            "ЗАПРЕЩЕНО додумывать, экстраполировать или опираться на общие знания при отсутствии дословной цитаты! "
+            "Верни ТОЛЬКО JSON: {\"decisions\":[{\"mf_id\":\"...\",\"action\":\"CONFIRM|DEPRECATE|KEEP\",\"note\":\"краткое пояснение до 140 симв.\"}]}. "
+            "Правила: 1) CONFIRM — ТОЛЬКО если quote непустая (>=15 симв.), источник (sources) указан, и КАЖДОЕ число, вид животных и утверждение в fact на 100% дословно подтверждаются цитатой quote без малейших искажений; "
+            "2) DEPRECATE — если quote искажена OCR, противоречит fact или содержит научную/числовую ошибку; "
+            "3) KEEP — во всех остальных случаях (если quote пустая, неполная или fact шире цитаты)."
+        )
+    else:
+        sys_p = (
+            "Ты главный ветеринарный эксперт-арбитр базы знаний Биоэксперт. Проверь карточки в статусе conflict или unverified. "
+            "Верни ТОЛЬКО JSON: {\"decisions\":[{\"mf_id\":\"...\",\"action\":\"CONFIRM|DEPRECATE|KEEP\",\"note\":\"краткое пояснение до 140 симв.\"}]}. "
+            "Правила: 1) CONFIRM — если: а) факт точно соответствует цитате (quote), а расхождение с peer объясняется разной стадией, методикой или видом; "
+            "ИЛИ б) quote пустая (реферат англоязычного источника), но факт научно достоверен, непротиворечив, соответствует источнику (sources) и стандартам ветеринарной науки; "
+            "2) DEPRECATE — ТОЛЬКО если текст повреждён OCR (обрывок без смысла/единиц) или содержит явную научную ошибку/искажение цитаты; "
+            "3) KEEP — если факт узкоспецифичен и без цитаты нельзя подтвердить."
+        )
     res, _ = _call_deepseek_single_batch(json.dumps(payload, ensure_ascii=False), api_key, "deepseek-reasoner", custom_sys=sys_p)
     dec_map = {str(x.get("mf_id")): x for x in ((res.get("decisions") if isinstance(res, dict) else []) or []) if isinstance(x, dict)}
     c_ok, c_dep, c_kp = 0, 0, 0
@@ -1649,9 +1659,13 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
         dc = dec_map.get(mid) or {"action": "KEEP", "note": "Не получено решение"}
         act = str(dc.get("action") or "KEEP").upper()
         nt = str(dc.get("note") or "").strip()
+        if act == "CONFIRM" and target_status == "partially_confirmed" and len(str(r["exact_quote"] or "").strip()) < 15:
+            act = "KEEP"
+            nt = "Нет дословной цитаты (>=15 симв.) для высшего статуса confirmed"
         if act == "CONFIRM":
-            cx.execute("UPDATE cards SET status='partially_confirmed', quality_notes=? WHERE mf_id=?", (f"reasoner_ok: {nt}"[:240], mid))
-            cx.execute("UPDATE metrics SET status='partially_confirmed' WHERE mf_id=?", (mid,))
+            _new_st = "confirmed" if target_status == "partially_confirmed" else "partially_confirmed"
+            cx.execute("UPDATE cards SET status=?, quality_notes=? WHERE mf_id=?", (_new_st, f"reasoner_ok: {nt}"[:240], mid))
+            cx.execute("UPDATE metrics SET status=? WHERE mf_id=?", (_new_st, mid))
             cx.execute("DELETE FROM conflicts WHERE mf_id=? AND conflict_type='numeric_range'", (mid,))
             c_ok += 1
         elif act == "DEPRECATE":
