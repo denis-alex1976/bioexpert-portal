@@ -2041,9 +2041,17 @@ def render_superadmin_cabinet() -> None:
                     dc1, dc2 = st.columns([1.4, 1.2], gap="medium")
                     dc1.download_button("📥 Скачать ведомость внешнего аудита (.xlsx)", data=_xl_bytes, file_name=f"Audit_KB_{au_sh_map[au_sh_lbl]}_{au_st}_{_m_cur['use_n']}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="secondary", use_container_width=True, key="ext_au_dl")
                     if au_st in ("conflict", "unverified"):
-                        _arb_n = min(len(_pool), int(au_custom_n) if int(au_custom_n) > 0 else 24)
+                        _unrev_pool = [x for x in _pool if not str(x.get("quality_notes") or "").startswith("reasoner_keep:")]
+                        _kept_cnt = len(_pool) - len(_unrev_pool)
+                        _arb_n = min(len(_unrev_pool), int(au_custom_n) if int(au_custom_n) > 0 else 24)
                         _est_am = max(0.2, round(_arb_n * 0.03, 1))
-                        if dc2.button(f"🤖 ИИ-арбитр Reasoner ({_arb_n} шт. · ~{_est_am} мин)", type="primary", use_container_width=True, key="ext_au_rsn_btn"):
+                        _btn_lbl = f"🛑 Достигнут предел автообработки ({len(_pool)} карт. — только вручную)" if _arb_n == 0 else f"🤖 ИИ-арбитр Reasoner ({_arb_n} новых из {len(_unrev_pool)} · ~{_est_am} мин)"
+                        _rsn_clicked = dc2.button(_btn_lbl, type="primary", disabled=(_arb_n == 0), use_container_width=True, key="ext_au_rsn_btn")
+                        if _arb_n == 0 and len(_pool) > 0:
+                            st.warning(f"🛑 **Достигнут предел автоматического арбитража:** все **{len(_pool)}** оставшиеся карточки уже проверены DeepSeek-Reasoner и требуют решения эксперта (`reasoner_keep`). **Дальнейшие запуски автоматической обработки не дадут результата.** Скачайте ведомость Excel выше, проставьте окончательные вердикты и загрузите файл обратно.")
+                        elif _kept_cnt > 0:
+                            st.caption(f"ℹ️ В пуле из {len(_pool)} карт.: **{_kept_cnt}** уже достигли предела автообработки (требуют ручного вердикта), доступно для автопроверки: **{len(_unrev_pool)}** новых.")
+                        if _rsn_clicked:
                             import time as _tm_c
                             _cb = st.progress(0.0); _cs = st.empty()
                             _done_c, _s_ok, _s_dep, _s_kp, _t0_c = 0, 0, 0, 0, _tm_c.time()
