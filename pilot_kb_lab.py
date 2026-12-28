@@ -1651,7 +1651,13 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
             "2) DEPRECATE — ТОЛЬКО если текст повреждён OCR (обрывок без смысла/единиц) или содержит явную научную ошибку/искажение цитаты; "
             "3) KEEP — если факт узкоспецифичен и без цитаты нельзя подтвердить."
         )
-    res, _ = _call_deepseek_single_batch(json.dumps(payload, ensure_ascii=False), api_key, "deepseek-reasoner", custom_sys=sys_p)
+    try:
+        res, _ = _call_deepseek_single_batch(json.dumps(payload, ensure_ascii=False), api_key, "deepseek-reasoner", custom_sys=sys_p)
+    except Exception:
+        for r in rows:
+            cx.execute("UPDATE cards SET quality_notes=? WHERE mf_id=?", ("reasoner_keep: временный сбой ответа API, повторить", r["mf_id"]))
+        cx.commit(); cx.close()
+        return {"checked": len(rows), "confirmed": 0, "deprecated": 0, "kept": len(rows)}
     dec_map = {str(x.get("mf_id")): x for x in ((res.get("decisions") if isinstance(res, dict) else []) or []) if isinstance(x, dict)}
     c_ok, c_dep, c_kp = 0, 0, 0
     for r in rows:
