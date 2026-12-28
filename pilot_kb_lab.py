@@ -1768,52 +1768,52 @@ def find_local_pdf_for_source(source_name: str, file_name: str = "") -> Optional
 def backfill_quotes_from_local_pdf(api_key: str, source_name: str, file_name: str = "", max_pages_batch: int = 6) -> Dict[str, Any]:
     import sqlite3, re, pymupdf
     pdf_p = find_local_pdf_for_source(source_name, file_name)
-    if not pdf_p or not pdf_p.exists():
-        return {"pages_done": 0, "updated": 0, "remaining_cards": 0, "error": "PDF не найден"}
-    cx = sqlite3.connect("knowledge_core/kb.sqlite", timeout=15)
-    cx.row_factory = sqlite3.Row
+    if not pdf_p or not pdf_p.exists(): return {"pages_done": 0, "updated": 0, "remaining_cards": 0, "usd": 0.0, "error": "PDF не найден"}
+    cx = sqlite3.connect("knowledge_core/kb.sqlite", timeout=15); cx.row_factory = sqlite3.Row
     pat = f"%{str(source_name or '')[:42]}%" if len(str(source_name or "").strip()) >= 8 else f"%{str(file_name or '').replace('.pdf','')[:40]}%"
     rows = cx.execute("SELECT mf_id, page_num, fact_summary, source_tier, status, quality_notes, sources_json FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15 AND COALESCE(quality_notes,'') NOT LIKE '%quote_not_found%' ORDER BY page_num ASC, rowid ASC", (pat,)).fetchall()
-    if not rows:
-        cx.close(); return {"pages_done": 0, "updated": 0, "remaining_cards": 0, "error": ""}
+    if not rows: cx.close(); return {"pages_done": 0, "updated": 0, "remaining_cards": 0, "usd": 0.0, "error": ""}
     by_pg: Dict[int, List[Any]] = {}
     for r in rows:
-        pg_n = int(r["page_num"] or 0) or (int(m.group(1)) if (m := re.search(r"стр\.\s*(\d+)", str(r["sources_json"] or ""))) else 1)
-        by_pg.setdefault(pg_n, []).append(r)
-    target_pages = sorted(by_pg.keys())[:int(max_pages_batch)]
-    doc = pymupdf.open(str(pdf_p))
-    upd_cnt = 0
+        m = re.search(r"стр\.\s*(\d+)", str(r["sources_json"] or ""))
+        by_pg.setdefault(int(r["page_num"] or 0) or (int(m.group(1)) if m else 1), []).append(r)
+    t_pgs = sorted(by_pg.keys())[:int(max_pages_batch)]
+    doc = pymupdf.open(str(pdf_p)); upd_c, b_usd = 0, 0.0
     _nq = lambda s: re.sub(r"[^a-zа-яё0-9]+", " ", str(s or "").lower()).strip()
-    for pg_n in target_pages:
-        chunks = []
-        for i0 in range(max(0, pg_n - 2), min(len(doc), pg_n + 1)):
-            tx = (doc[i0].get_text("text") or "").strip()
+    for pg in t_pgs:
+        ch = []
+        for i in range(max(0, pg - 2), min(len(doc), pg + 1)):
+            tx = (doc[i].get_text("text") or "").strip()
             if len(tx) < 80:
-                try: tx = run_ocr_bytes(doc[i0].get_pixmap(dpi=180).tobytes("png")) or tx
+                try: tx = run_ocr_bytes(doc[i].get_pixmap(dpi=180).tobytes("png")) or tx
                 except Exception: pass
-            if tx: chunks.append(f"[PAGE {i0+1}]\n{tx}")
-        blob = "\n\n".join(chunks)[:14000]
+            if tx: ch.append(f"[PAGE {i+1}]\n{tx}")
+        blob = "\n\n".join(ch)[:14000]
         if not blob.strip():
-            for r in by_pg[pg_n]: cx.execute("UPDATE cards SET quality_notes=TRIM(COALESCE(quality_notes,'') || '; quote_not_found', '; ') WHERE mf_id=?", (r["mf_id"],))
+            for r in by_pg[pg]: cx.execute("UPDATE cards SET quality_notes=TRIM(COALESCE(quality_notes,'') || '; quote_not_found', '; ') WHERE mf_id=?", (r["mf_id"],))
             continue
-        req = [{"mf_id": r["mf_id"], "fact_summary": r["fact_summary"]} for r in by_pg[pg_n]]
-        sys_p = 'Извлеки из текста страниц ДОСЛОВНУЮ цитату НА ЯЗЫКЕ ОРИГИНАЛА (EN или RU, 20-240 симв.), подтверждающую fact_summary. Не переводи! Если нет - "". Верни JSON: {"quotes":[{"mf_id":"...","quote":"..."}]}.'
-        res, _ = _call_deepseek_single_batch(f"ТЕКСТ:\n{blob}\n\nКАРТОЧКИ:\n{json.dumps(req, ensure_ascii=False)}", api_key, "deepseek-chat", custom_sys=sys_p)
-        q_map = {str(x.get("mf_id")): str(x.get("quote") or "").strip() for x in ((res.get("quotes") if isinstance(res, dict) else []) or []) if isinstance(x, dict)}
-        np_s = _nq(blob)
-        for r in by_pg[pg_n]:
-            mid, qt = r["mf_id"], q_map.get(r["mf_id"], "")
-            probe = _nq(qt)[:28]
-            if len(qt) >= 15 and probe and probe in np_s:
+        req = [{"mf_id": r["mf_id"], "fact_summary": r["fact_summary"]} for r in by_pg[pg]]
+        sys_p = 'Извлеки ДОСЛОВНУЮ цитату НА ЯЗЫКЕ ОРИГИНАЛА (EN/RU, 20-240 симв., в одну строку без переносов), подтверждающую fact_summary. Не переводи! Если нет - "". JSON: {"quotes":[{"mf_id":"...","quote":"..."}]}.'
+        try:
+            res, stb = _call_deepseek_single_batch(f"ТЕКСТ:\n{blob}\n\nКАРТОЧКИ:\n{json.dumps(req, ensure_ascii=False)}", api_key, "deepseek-chat", custom_sys=sys_p)
+            b_usd += float((stb or {}).get("usd", 0.0) or 0.0)
+        except Exception:
+            for r in by_pg[pg]: cx.execute("UPDATE cards SET quality_notes=TRIM(COALESCE(quality_notes,'') || '; quote_not_found', '; ') WHERE mf_id=?", (r["mf_id"],))
+            continue
+        qm = {str(x.get("mf_id")): re.sub(r"\s+", " ", str(x.get("quote") or "")).strip() for x in ((res.get("quotes") if isinstance(res, dict) else []) or []) if isinstance(x, dict)}
+        nps = _nq(blob)
+        for r in by_pg[pg]:
+            mid, qt = r["mf_id"], qm.get(r["mf_id"], "")
+            if len(qt) >= 15 and _nq(qt)[:28] and _nq(qt)[:28] in nps:
                 nst = "confirmed" if r["source_tier"] == "tier_1" else ("partially_confirmed" if r["status"] == "unverified" else r["status"])
                 oqn = re.sub(r"\bquote_missing\b", "", str(r["quality_notes"] or "")).strip(" ;,")
                 cx.execute("UPDATE cards SET exact_quote=?, status=?, quality_notes=? WHERE mf_id=?", (qt[:320], nst, f"{oqn}; quote_backfilled".strip(" ;,")[:240], mid))
                 cx.execute("UPDATE cards_fts SET exact_quote=? WHERE mf_id=?", (qt[:320], mid))
                 cx.execute("UPDATE metrics SET status=? WHERE mf_id=? AND status='unverified'", (nst, mid))
-                upd_cnt += 1
+                upd_c += 1
             else:
                 cx.execute("UPDATE cards SET quality_notes=TRIM(COALESCE(quality_notes,'') || '; quote_not_found', '; ') WHERE mf_id=?", (mid,))
     cx.commit()
     rem = cx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15 AND COALESCE(quality_notes,'') NOT LIKE '%quote_not_found%'", (pat,)).fetchone()[0]
     doc.close(); cx.close()
-    return {"pages_done": len(target_pages), "updated": upd_cnt, "remaining_cards": rem, "error": ""}
+    return {"pages_done": len(t_pgs), "updated": upd_c, "remaining_cards": rem, "usd": b_usd, "error": ""}

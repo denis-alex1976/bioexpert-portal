@@ -1948,23 +1948,26 @@ def render_superadmin_cabinet() -> None:
                 from pilot_kb_lab import find_local_pdf_for_source, backfill_quotes_from_local_pdf, load_deepseek_api_key as _ld_k_bf
                 _loc_pdf = find_local_pdf_for_source(_sn_r, _fn_r)
                 _no_q_cnt = _rcx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15 AND COALESCE(quality_notes,'') NOT LIKE '%quote_not_found%'", (_q_pat,)).fetchone()[0]
+                if st.session_state.get("bf_quotes_msg"): st.success(st.session_state["bf_quotes_msg"])
                 if _loc_pdf and _no_q_cnt > 0:
                     _bf_busy = bool(st.session_state.get("bf_quotes_busy", False))
-                    if st.session_state.get("bf_quotes_msg"): st.info(st.session_state["bf_quotes_msg"])
-                    if st.button("⏳ Доизвлечение цитат..." if _bf_busy else f"📎 Доизвлечь оригинальные цитаты из PDF ({_no_q_cnt} карт.)", disabled=_bf_busy, key=f"bf_q_btn_{_r[0]}"):
+                    _est_bm, _est_bu = max(0.2, round(_no_q_cnt * 0.005, 1)), round(_no_q_cnt * 0.00012, 4)
+                    if st.button("⏳ Доизвлечение цитат..." if _bf_busy else f"📎 Доизвлечь оригинальные цитаты из PDF ({_no_q_cnt} карт. · ~{_est_bm} мин · ~${_est_bu:.4f})", disabled=_bf_busy, key=f"bf_q_btn_{_r[0]}"):
                         st.session_state["bf_quotes_busy"] = True; st.rerun()
                     if _bf_busy:
-                        _bp, _bs, _tu, _ir = st.progress(0.0), st.empty(), 0, _no_q_cnt
+                        import time as _tm_bf
+                        _bp, _bs, _tu, _tusd, _ir, _t0_bf = st.progress(0.0), st.empty(), 0, 0.0, _no_q_cnt, _tm_bf.time()
                         try:
                             _kb = _ld_k_bf()
                             while True:
                                 _rb = backfill_quotes_from_local_pdf(_kb, _sn_r, _fn_r, max_pages_batch=6)
                                 if _rb.get("error") or _rb["pages_done"] <= 0: break
-                                _tu += _rb["updated"]; _rm = _rb["remaining_cards"]
+                                _tu += _rb["updated"]; _tusd += float(_rb.get("usd", 0.0)); _rm = _rb["remaining_cards"]
                                 _bp.progress(min(1.0, max(0, _ir - _rm) / max(1, _ir)))
-                                _bs.info(f"⏳ Доизвлечение цитат (сохранение каждые 6 стр.): осталось **{_rm}**, подтверждено цитатами **{_tu}**...")
+                                _bs.info(f"⏳ Доизвлечение цитат (сохранение каждые 6 стр.): осталось **{_rm}**, подтверждено цитатами **{_tu}** (${_tusd:.4f})...")
                                 if _rm <= 0: break
-                            st.session_state["bf_quotes_msg"] = f"✅ Готово: подтверждено дословными цитатами из PDF **{_tu}** карт. и связанных метрик."
+                            _mins_bf = max(0.1, round((_tm_bf.time() - _t0_bf) / 60.0, 1))
+                            st.session_state["bf_quotes_msg"] = f"✅ Готово за **{_mins_bf} мин** (расход: **${_tusd:.4f}** / **{round(_tusd*3.25, 4):.4f} BYN**): подтверждено цитатами **{_tu}** карт. и связанных метрик."
                         finally:
                             st.session_state["bf_quotes_busy"] = False
                         st.rerun()

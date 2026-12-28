@@ -188,6 +188,13 @@ def run_worker_once() -> bool:
             (fin_st, json.dumps(sdiff, ensure_ascii=False), "Готово", datetime.now().isoformat(), jid),
         )
         try:
+            try:
+                from pilot_kb_lab import backfill_quotes_from_local_pdf as _bf_w
+                for _ in range(40):
+                    _rw = _bf_w(api_key, src_name, fname, max_pages_batch=8)
+                    if _rw.get("error") or _rw["pages_done"] <= 0 or _rw["remaining_cards"] <= 0: break
+            except Exception:
+                pass
             from pilot_kb_lab import extract_module_hypotheses_for_source
             if fin_st == "completed" and tot_saved > 0:
                 extract_module_hypotheses_for_source(row["source_name"] or row["file_name"] or "", load_deepseek_api_key(), max_cards=40)
