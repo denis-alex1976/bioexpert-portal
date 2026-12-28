@@ -2041,31 +2041,40 @@ def render_superadmin_cabinet() -> None:
                     dc1, dc2 = st.columns([1.4, 1.2], gap="medium")
                     dc1.download_button("📥 Скачать ведомость внешнего аудита (.xlsx)", data=_xl_bytes, file_name=f"Audit_KB_{au_sh_map[au_sh_lbl]}_{au_st}_{_m_cur['use_n']}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="secondary", use_container_width=True, key="ext_au_dl")
                     if au_st in ("conflict", "unverified", "partially_confirmed"):
+                        if st.session_state.get("rsn_last_summary"):
+                            st.success(st.session_state["rsn_last_summary"])
                         _rem_pool = [x for x in _pool if not str(x.get("quality_notes") or "").startswith("reasoner_keep_final:")]
                         _lim_key = f"rsn_zero_lim_{au_st}_{au_sh_map[au_sh_lbl]}"
                         _zero_locked = bool(st.session_state.get(_lim_key) == len(_pool) and len(_pool) > 0) or (len(_rem_pool) == 0 and len(_pool) > 0)
+                        _arb_busy = bool(st.session_state.get("rsn_arb_busy", False))
                         _arb_n = min(len(_rem_pool) if _rem_pool else len(_pool), int(au_custom_n) if int(au_custom_n) > 0 else 24)
                         _est_am = max(0.2, round(_arb_n * 0.03, 1))
-                        _btn_lbl = f"🛑 Достигнут предел автообработки ({len(_pool)} карт. — без изменений)" if _zero_locked else f"🤖 ИИ-арбитр Reasoner ({_arb_n} шт. · ~{_est_am} мин)"
-                        _rsn_clicked = dc2.button(_btn_lbl, type="primary", disabled=_zero_locked, use_container_width=True, key="ext_au_rsn_btn")
-                        if _zero_locked:
+                        _btn_lbl = "⏳ Выполняется ИИ-арбитраж..." if _arb_busy else (f"🛑 Достигнут предел автообработки ({len(_pool)} карт. — без изменений)" if _zero_locked else f"🤖 ИИ-арбитр Reasoner ({_arb_n} шт. · ~{_est_am} мин)")
+                        _rsn_clicked = dc2.button(_btn_lbl, type="primary", disabled=(_zero_locked or _arb_busy), use_container_width=True, key="ext_au_rsn_btn")
+                        if _zero_locked and not _arb_busy:
                             st.warning(f"🛑 **Достигнут предел автоматического арбитража:** прогон по этому срезу завершился без изменений (**0** подтверждено, **0** в архив — сколько ушло в обработку, столько и осталось: **{len(_pool)}** карт.). **Дальнейшие запуски автоматической обработки не дадут результата.** Скачайте ведомость Excel выше для проставления ручных вердиктов.")
-                        if _rsn_clicked:
+                        if _rsn_clicked and not _arb_busy:
+                            st.session_state["rsn_arb_busy"] = True
+                            st.rerun()
+                        if _arb_busy:
                             import time as _tm_c
                             _cb = st.progress(0.0); _cs = st.empty()
                             _done_c, _s_ok, _s_dep, _s_kp, _t0_c = 0, 0, 0, 0, _tm_c.time()
-                            while _done_c < _arb_n:
-                                _cs.info(f"⏳ Арбитраж Reasoner: проверено **{_done_c} из {_arb_n}** (✅ {_s_ok} | 🗑️ {_s_dep} | 🟡 {_s_kp})...")
-                                from pilot_kb_lab import audit_kb_conflicts_and_unverified_with_reasoner
-                                _rc = audit_kb_conflicts_and_unverified_with_reasoner(ds_key, target_status=au_st, batch_size=min(12, _arb_n - _done_c), species_shard=au_sh_map[au_sh_lbl])
-                                if _rc["checked"] <= 0: break
-                                _done_c += _rc["checked"]; _s_ok += _rc["confirmed"]; _s_dep += _rc["deprecated"]; _s_kp += _rc["kept"]
-                                _cb.progress(min(1.0, _done_c / max(1, _arb_n)))
-                            if _done_c > 0 and (_s_ok + _s_dep) == 0:
-                                st.session_state[_lim_key] = len(_pool)
-                            else:
-                                st.session_state.pop(_lim_key, None)
-                            _cs.success(f"🏁 Готово за {(_tm_c.time()-_t0_c)/60.0:.1f} мин! Проверено: {_done_c} · ✅ Подтверждено: {_s_ok} · 🗑️ В архив: {_s_dep} · 🟡 Вручную: {_s_kp}")
+                            try:
+                                while _done_c < _arb_n:
+                                    _cs.info(f"⏳ Арбитраж Reasoner: проверено **{_done_c} из {_arb_n}** (✅ {_s_ok} | 🗑️ {_s_dep} | 🟡 {_s_kp})...")
+                                    from pilot_kb_lab import audit_kb_conflicts_and_unverified_with_reasoner
+                                    _rc = audit_kb_conflicts_and_unverified_with_reasoner(ds_key, target_status=au_st, batch_size=min(12, _arb_n - _done_c), species_shard=au_sh_map[au_sh_lbl])
+                                    if _rc["checked"] <= 0: break
+                                    _done_c += _rc["checked"]; _s_ok += _rc["confirmed"]; _s_dep += _rc["deprecated"]; _s_kp += _rc["kept"]
+                                    _cb.progress(min(1.0, _done_c / max(1, _arb_n)))
+                                if _done_c > 0 and (_s_ok + _s_dep) == 0:
+                                    st.session_state[_lim_key] = len(_pool)
+                                else:
+                                    st.session_state.pop(_lim_key, None)
+                                st.session_state["rsn_last_summary"] = f"🏁 Готово за {(_tm_c.time()-_t0_c)/60.0:.1f} мин! Проверено: {_done_c} · ✅ Подтверждено: {_s_ok} · 🗑️ В архив: {_s_dep} · 🟡 Вручную: {_s_kp}"
+                            finally:
+                                st.session_state["rsn_arb_busy"] = False
                             st.rerun()
                 up_au = st.file_uploader("📤 Загрузить заполненную экспертом ведомость (.xlsx) для применения вердиктов:", type=["xlsx"], key="ext_au_up")
                 if up_au is not None:
