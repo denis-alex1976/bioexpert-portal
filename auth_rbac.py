@@ -739,19 +739,23 @@ def render_superadmin_cabinet() -> None:
                     st.caption(p_meta["desc"])
                     with st.expander(f"Перечень опций ({len(p_meta['keys'])} шт.)"):
                         for k_item in p_meta["keys"]:
-                            st.markdown(f"- {FEATURE_CATALOG[k_item]['label']}")
+                            _fm = FEATURE_CATALOG.get(k_item)
+                            st.markdown(f"- {_fm['label'] if isinstance(_fm, dict) else str(_fm or k_item)}")
 
             st.markdown("**Ручная настройка отдельных модулей, блоков и опций:**")
             current_feats = set(t_rec.get("features", []))
             updated_feats: List[str] = []
             by_cat: Dict[str, List[str]] = {}
             for f_key, f_meta in FEATURE_CATALOG.items():
-                by_cat.setdefault(f_meta["cat"], []).append(f_key)
+                _c_name = f_meta.get("cat", "Дополнительные модули и опции") if isinstance(f_meta, dict) else "Дополнительные модули и опции"
+                by_cat.setdefault(_c_name, []).append(f_key)
 
             for cat_title, keys_in_cat in by_cat.items():
                 st.markdown(f"<div style='color:#8b0000; font-weight:700; font-size:1.02rem; margin-top:10px; margin-bottom:4px;'>{cat_title}</div>", unsafe_allow_html=True)
                 for f_key in keys_in_cat:
-                    if st.checkbox(FEATURE_CATALOG[f_key]["label"], value=(f_key in current_feats), key=f"chk_{target_uname}_{f_key}"):
+                    _fm = FEATURE_CATALOG.get(f_key)
+                    _lbl = _fm.get("label", str(f_key)) if isinstance(_fm, dict) else str(_fm or f_key)
+                    if st.checkbox(_lbl, value=(f_key in current_feats), key=f"chk_{target_uname}_{f_key}"):
                         updated_feats.append(f_key)
 
             st.markdown("**Коммерческие параметры подписки и защита от раздачи логина:**")
@@ -2024,7 +2028,7 @@ def render_superadmin_cabinet() -> None:
                 au_sh_map = {"Все": "Все", "🐄 КРС": "cattle", "🐖 Свиньи": "swine", "🐔 Птица": "poultry", "🐑 МРС": "small_ruminants", "🐎 Лошади": "equine", "🐕🐈 МДЖ": "pets", "🌐 Общий слой": "general"}
                 au_sh_lbl = ac3.selectbox("Видовой срез:", list(au_sh_map.keys()), key="ext_au_sh")
                 au_q = ac4.text_input("Тематический фильтр:", placeholder="кетоз, кальций...", key="ext_au_q")
-                st.caption("Легенда статусов: 🔴 **conflict** — авто-аудит выявил расхождение или неполноту цитаты | 🟡 **unverified** — скан/иностр. источник без сверки с эталоном РБ | 🟠 **quarantine** — сбой числовых границ | 🔵 **partially_confirmed** — частично подтверждено | 🟢 **confirmed** — верифицировано")
+                st.caption("Легенда статусов: 🔴 **conflict** — авто-аудит выявил расхождение или неполноту цитаты | 🟡 **unverified** — реферат без дословной цитаты или требующий проверки OCR | 🟠 **quarantine** — сбой числовых границ | 🔵 **partially_confirmed** — частично подтверждено | 🟢 **confirmed** — верифицировано")
                 _pool = query_audit_pool("knowledge_core/kb.sqlite", au_st, au_sh_map[au_sh_lbl], au_q, _sc_opts[au_sc_lbl])
                 _m_auto = calc_audit_sample_metrics(len(_pool), 0)
                 rc1, rc2, rc3 = st.columns(3)
@@ -2094,12 +2098,41 @@ def render_superadmin_cabinet() -> None:
                         left_n, rem_n = deduplicate_semantic_kb(ds_key, progress_cb=_on_dd_prog)
                         st.session_state["rag_dedup_notice"] = f"✅ Дедупликация по всей базе выполнена: склеено похожих карточек {rem_n}, осталось {left_n}."
                         st.rerun()
-                sq1, sq2, sq3 = st.columns(3)
-                q_str = sq1.text_input("Поисковый запрос (RU / EN):", placeholder="жировая дистрофия, NEFA, BHB...", key="rag_q_str")
-                f_sp = sq2.selectbox("Вид:", ["Все", "КРС", "Телята", "Свиньи", "Птица", "МРС", "Мелкие домашние", "Общая"], key="rag_f_sp")
-                f_lvl = sq3.selectbox("Уровень:", ["Все", "Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный"], key="rag_f_lvl")
-                for h in search_pilot_kb(q_str, f_sp, f_lvl)[:15]:
-                    st.markdown(f"- **`{h.get('mf_id', str())}`** ({h.get('species', 'Все виды')} | *{', '.join(h.get('bio_levels') or list())}* | **{h.get('chain_role', '')}**): {h.get('fact_summary', '')} *(Источники: {', '.join(h.get('sources') or list())})*")
+                _insp_mode = st.radio("Режим инспектора:", ["📚 Научные карточки знаний", "📊 Числовые нормы и метрики (metrics)"], horizontal=True, key="rag_insp_mode")
+                if _insp_mode == "📚 Научные карточки знаний":
+                    sq1, sq2, sq3 = st.columns(3)
+                    q_str = sq1.text_input("Поисковый запрос (RU / EN):", placeholder="жировая дистрофия, NEFA, BHB...", key="rag_q_str")
+                    f_sp = sq2.selectbox("Вид:", ["Все", "КРС", "Телята", "Свиньи", "Птица", "МРС", "Мелкие домашние", "Общая"], key="rag_f_sp")
+                    f_lvl = sq3.selectbox("Уровень:", ["Все", "Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный"], key="rag_f_lvl")
+                    for h in search_pilot_kb(q_str, f_sp, f_lvl)[:15]:
+                        st.markdown(f"- **`{h.get('mf_id', str())}`** ({h.get('species', 'Все виды')} | *{', '.join(h.get('bio_levels') or list())}* | **{h.get('chain_role', '')}**): {h.get('fact_summary', '')} *(Источники: {', '.join(h.get('sources') or list())})*")
+                else:
+                    mc1, mc2, mc3, mc4 = st.columns([1.4, 1.0, 1.1, 1.0])
+                    m_q = mc1.text_input("Показатель (analyte):", placeholder="calcium, glucose, bhb, lysine...", key="rag_m_q").strip()
+                    _m_sh_map = {"Все": "", "🐄 КРС": "cattle", "🐖 Свиньи": "swine", "🐔 Птица": "poultry", "🐑 МРС": "small_ruminants", "🐎 Лошади": "equine", "🐕 МДЖ": "pets", "🌾 Корма": "feeds_raw", "🌐 Общая": "general"}
+                    m_sh_lbl = mc2.selectbox("Видовой срез:", list(_m_sh_map.keys()), key="rag_m_sh")
+                    m_mod = mc3.selectbox("Профильный модуль:", ["Все", "biochem_cattle", "rations_cattle", "lactation_milk", "colostrum_krs", "general_norms"], key="rag_m_mod")
+                    m_st = mc4.selectbox("Статус нормы:", ["Все", "confirmed", "partially_confirmed", "unverified", "conflict", "deprecated"], key="rag_m_st")
+                    import sqlite3 as _sq_m, pandas as _pd_m
+                    _cx_m = _sq_m.connect(str(KC_DIR / "kb.sqlite"), timeout=5)
+                    _wq, _wp = ["1=1"], []
+                    if m_q:
+                        _wq.append("(LOWER(analyte_canon) LIKE ? OR LOWER(source_table) LIKE ?)")
+                        _wp.extend([f"%{m_q.lower()}%", f"%{m_q.lower()}%"])
+                    if _m_sh_map[m_sh_lbl]:
+                        _wq.append("species_shard=?"); _wp.append(_m_sh_map[m_sh_lbl])
+                    if m_mod != "Все":
+                        _wq.append("module_code=?"); _wp.append(m_mod)
+                    if m_st != "Все":
+                        _wq.append("status=?"); _wp.append(m_st)
+                    _where_s = " AND ".join(_wq)
+                    _tot_found = _cx_m.execute(f"SELECT COUNT(*) FROM metrics WHERE {_where_s}", _wp).fetchone()[0]
+                    _m_rows = _cx_m.execute(f"SELECT analyte_canon, species, age_group, min_val, max_val, exact_val, unit, condition, status, source_name, mf_id FROM metrics WHERE {_where_s} ORDER BY CASE status WHEN 'confirmed' THEN 1 WHEN 'partially_confirmed' THEN 2 WHEN 'unverified' THEN 3 ELSE 4 END, id DESC LIMIT 100", _wp).fetchall()
+                    _cx_m.close()
+                    st.caption(f"Найдено числовых норм по фильтру: **{_tot_found:,}** (показаны первые {len(_m_rows)} шт.)".replace(",", " "))
+                    if _m_rows:
+                        _df_m = _pd_m.DataFrame(_m_rows, columns=["Показатель", "Вид", "Группа", "Мин", "Макс", "Точно", "Ед. изм.", "Условие", "Статус", "Источник", "ID карточки"])
+                        st.dataframe(_df_m, use_container_width=True, hide_index=True)
 
 def render_instructions_registry_page():
     st.markdown("## 💊 Реестр официальных инструкций (Вакцины / Ветпрепараты / Кормовые добавки)")
