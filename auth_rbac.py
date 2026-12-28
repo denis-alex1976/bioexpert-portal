@@ -2073,7 +2073,8 @@ def render_superadmin_cabinet() -> None:
                     dc1, dc2 = st.columns([1.4, 1.2], gap="medium")
                     dc1.download_button("📥 Скачать ведомость внешнего аудита (.xlsx)", data=_xl_bytes, file_name=f"Audit_KB_{au_sh_map[au_sh_lbl]}_{au_st}_{_m_cur['use_n']}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="secondary", use_container_width=True, key="ext_au_dl")
                     if au_st in ("conflict", "unverified", "partially_confirmed"):
-                        if st.session_state.get("rsn_last_summary"):
+                        _rsn_scope = f"{au_st}_{au_sh_map[au_sh_lbl]}"
+                        if st.session_state.get("rsn_last_summary") and st.session_state.get("rsn_last_scope") == _rsn_scope:
                             st.success(st.session_state["rsn_last_summary"])
                         _rem_pool = [x for x in _pool if not str(x.get("quality_notes") or "").startswith("reasoner_keep_final:")]
                         _lim_key = f"rsn_zero_lim_{au_st}_{au_sh_map[au_sh_lbl]}"
@@ -2104,6 +2105,7 @@ def render_superadmin_cabinet() -> None:
                                     st.session_state[_lim_key] = len(_pool)
                                 else:
                                     st.session_state.pop(_lim_key, None)
+                                st.session_state["rsn_last_scope"] = _rsn_scope
                                 st.session_state["rsn_last_summary"] = f"🏁 Готово за {(_tm_c.time()-_t0_c)/60.0:.1f} мин! Проверено: {_done_c} · ✅ Подтверждено: {_s_ok} · 🗑️ В архив: {_s_dep} · 🟡 Вручную: {_s_kp}"
                             finally:
                                 st.session_state["rsn_arb_busy"] = False
