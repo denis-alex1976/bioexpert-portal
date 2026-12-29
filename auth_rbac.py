@@ -1427,7 +1427,10 @@ def render_superadmin_cabinet() -> None:
                 _def_rate = round(_cur_v_el + _cur_v_rem, 1) if (_cur_v_el + _cur_v_rem) > 12.0 else (21.5 if (_is_ocr_now or _el_min > 7.5) else 4.5)
                 _fresh_rate = (sum(_fresh_mins[-3:]) / len(_fresh_mins[-3:])) if _fresh_mins else _def_rate
                 _avg_v = ((_revisit_n * 2.5 + _fresh_n * _fresh_rate) / max(1, len(_rem_vols))) if _rem_vols else _def_rate
-                from pilot_kb_lab import estimate_job_eta as _est_eta_fn
+                import importlib as _imp_e, pilot_kb_lab as _pkl_e
+                if not hasattr(_pkl_e, "estimate_job_eta"):
+                    _pkl_e = _imp_e.reload(_pkl_e)
+                _est_eta_fn = _pkl_e.estimate_job_eta
                 _rem_v_cnt = max(0, int(_jtot_t or 1) - int(_jcur_t or 0))
                 _rem_p_est = _rem_v_cnt * 20
                 if _fresh_mins:
