@@ -7,7 +7,8 @@ REPORT_PATH = Path("knowledge_core/kb_validator_report.json")
 
 def auto_heal_kb() -> int:
     cx = sqlite3.connect(DB_PATH, timeout=20)
-    healed = cx.execute("UPDATE metrics SET status='deprecated' WHERE status != 'deprecated' AND (TRIM(COALESCE(unit,''))='' OR (min_val IS NOT NULL AND max_val IS NOT NULL AND min_val > max_val))").rowcount
+    healed = cx.execute("UPDATE cards SET status='unverified', quality_notes=TRIM(COALESCE(quality_notes,'')||'; quote_missing','; ') WHERE status IN ('confirmed','partially_confirmed') AND LENGTH(TRIM(COALESCE(exact_quote,'')))<15 AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_ok:%'").rowcount
+    healed += cx.execute("UPDATE metrics SET status='deprecated' WHERE status != 'deprecated' AND (TRIM(COALESCE(unit,''))='' OR (min_val IS NOT NULL AND max_val IS NOT NULL AND min_val > max_val))").rowcount
     seen = set()
     for rid, mf_id, ac, sp, cond, mn, mx, ex in cx.execute("SELECT id, mf_id, analyte_canon, species, condition, min_val, max_val, exact_val FROM metrics WHERE status != 'deprecated' ORDER BY id ASC").fetchall():
         k = (mf_id, str(ac).lower(), str(sp).lower(), str(cond).lower(), mn, mx, ex)

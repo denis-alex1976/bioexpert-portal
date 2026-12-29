@@ -1,8 +1,8 @@
 {
-  "checked_at": "2026-12-29T14:46:29",
-  "health_score": 99.7,
+  "checked_at": "2026-12-29T14:51:40",
+  "health_score": 100,
   "active_cards": 18080,
-  "total_issues": 1,
+  "total_issues": 0,
   "enrichment_coverage_pct": {
     "biomarkers": 58.8,
     "matrix_type": 27.1,
@@ -17,7 +17,7 @@
     },
     {
       "name": "Честные статусы (нет confirmed/partial без цитаты и Reasoner)",
-      "issues": 1,
+      "issues": 0,
       "weight": 15
     },
     {
