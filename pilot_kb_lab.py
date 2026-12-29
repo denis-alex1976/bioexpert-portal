@@ -1348,7 +1348,7 @@ def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20, 
     done_set = set(done_v)
     rem_pages = sum((pe - ps + 1) for idx_v, (ps, pe) in enumerate(vols, 1) if idx_v not in done_set)
     doc_cls = "scan" if ocr_ratio >= 0.5 else ("tables" if tbl_ratio >= 0.35 else "text")
-    sec_pg = (78.0 if doc_cls == "scan" else (26.0 if doc_cls == "tables" else 12.0)) * (0.80 + 0.35 * dens_k) * (1.25 if ai_audit else 1.0)
+    sec_pg = (54.0 if doc_cls == "scan" else (22.0 if doc_cls == "tables" else 10.5)) * (0.80 + 0.30 * dens_k) * (1.15 if ai_audit else 1.0)
     usd_pg_hist = None
     try:
         from kb_engine.kb_storage import get_kb_conn
