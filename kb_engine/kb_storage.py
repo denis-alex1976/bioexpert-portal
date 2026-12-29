@@ -592,4 +592,53 @@ def sanitize_card_record(card: Dict[str, Any]) -> Dict[str, Any]:
         c["status"] = "unverified"
         if "quote_missing" not in qn:
             c["quality_notes"] = f"{qn}; quote_missing".strip(" ;,")
+    if not str(c.get("clinical_signs") or "").strip():
+        blob_s = f"{c.get('fact_summary') or ''} {c.get('pathogenesis_chain') or ''}".lower()
+        sign_d = [
+            ("кетоз / кетонемия", ("кетоз", "кетонеми", "ketosis", "ketonemia")),
+            ("гипокальциемия / родильный парез", ("гипокальциеми", "родильный парез", "hypocalcemia", "milk fever")),
+            ("смещение сычуга", ("смещение сычуга", "displaced abomasum", "lda", "rda")),
+            ("жировая дистрофия печени", ("жировая дистрофия печени", "жировая инфильтрация печени", "hepatic lipidosis", "fatty liver")),
+            ("рубцовый ацидоз", ("ацидоз рубца", "рубцовый ацидоз", "ruminal acidosis", "sara")),
+            ("диарея / дегидратация", ("диаре", "дегидратац", "diarrhea", "diarrhoea")),
+            ("мастит", ("мастит", "mastitis")),
+            ("задержание последа / метрит", ("задержание последа", "эндометрит", "метрит", "retained placenta", "metritis")),
+            ("хромота / ламинит", ("хромот", "ламинит", "lameness", "laminitis")),
+        ]
+        found_s = [lbl for lbl, kws in sign_d if any(w in blob_s for w in kws)]
+        if found_s:
+            c["clinical_signs"] = ", ".join(found_s)
     return c
+
+
+def sanitize_metric_record(m: Dict[str, Any]) -> Dict[str, Any]:
+    """Входной барьер качества числовых норм (metrics): нормализация синонимов аналитов, разметка module_code и отсев шума."""
+    import re
+    rec = dict(m)
+    ac_raw = str(rec.get("analyte_canon") or "").strip()
+    ac_low = ac_raw.lower()
+    canon_map = {
+        "белок общий": "total_protein", "общий белок": "total_protein", "total protein": "total_protein", "белок общий (total protein)": "total_protein",
+        "сырой белок": "crude_protein", "сырой белок (сб)": "crude_protein", "кальций": "calcium", "кальций (ca)": "calcium",
+        "фосфор": "phosphorus_inorg", "фосфор (p)": "phosphorus_inorg", "фосфор общий": "phosphorus_inorg", "общий фосфор": "phosphorus_inorg",
+        "глюкоза": "glucose", "мочевина": "urea", "мочевина (bun)": "urea", "альбумин": "albumin", "креатинин": "creatinine",
+        "натрий": "sodium", "калий": "potassium", "магний": "magnesium", "обменная энергия": "metabolizable_energy", "обменная энергия (оэ)": "metabolizable_energy",
+        "лизин": "lysine", "метионин": "methionine", "триптофан": "tryptophan", "треонин": "threonine", "аргинин": "arginine",
+    }
+    ac_norm = canon_map.get(ac_low, ac_raw)
+    rec["analyte_canon"] = ac_norm
+    sp_low = str(rec.get("species") or "").strip().lower()
+    un_low = str(rec.get("unit") or "").strip().lower()
+    if (
+        ac_low.startswith("параметр_") or "не указан" in ac_low or not un_low
+        or sp_low in ("человек", "крысы", "крыса", "мыши", "мышь", "слон")
+        or re.search(r"(коэффициент мета-регрессии|se коэффициента|корреляция_|p-value)", ac_low)
+    ):
+        rec["status"] = "deprecated"
+    sh = str(rec.get("species_shard") or "general")
+    if not rec.get("module_code") or rec.get("module_code") == "general_norms":
+        if ac_norm.lower() in ("calcium", "phosphorus_inorg", "glucose", "urea", "total_protein", "albumin", "creatinine", "sodium", "potassium", "magnesium", "bhb", "nefa", "ast", "alt", "ggt"):
+            rec["module_code"] = "biochem_cattle" if sh == "cattle" else "biochem_general"
+        elif ac_norm.lower() in ("crude_protein", "metabolizable_energy", "nel", "crude_fiber", "ndf", "adf", "lysine", "methionine", "tryptophan", "threonine", "arginine"):
+            rec["module_code"] = "rations_cattle" if sh == "cattle" else "rations_general"
+    return rec
