@@ -640,7 +640,10 @@ def sanitize_metric_record(m: Dict[str, Any]) -> Dict[str, Any]:
     ac_norm = canon_map.get(ac_low, ac_raw)
     rec["analyte_canon"] = ac_norm
     sp_low = str(rec.get("species") or "").strip().lower()
-    un_low = str(rec.get("unit") or "").strip().lower()
+    _u_map = {"mmol/l": "ммоль/л", "mmol/л": "ммоль/л", "umol/l": "мкмоль/л", "µmol/l": "мкмоль/л", "meq/l": "мЭкв/л", "мэкв/л": "мЭкв/л", "g/l": "г/л", "g/dl": "г/дл", "mg/dl": "мг/дл", "mg/kg": "мг/кг", "u/l": "Ед/л", "iu/l": "МЕ/л", "days": "дней", "hours": "ч", "min": "мин", "months": "мес", "years": "лет"}
+    _u_raw = str(rec.get("unit") or "").strip()
+    rec["unit"] = _u_map.get(_u_raw.lower(), _u_raw)
+    un_low = rec["unit"].lower()
     if (
         ac_low.startswith("параметр_") or "не указан" in ac_low or not un_low
         or sp_low in ("человек", "крысы", "крыса", "мыши", "мышь", "слон")

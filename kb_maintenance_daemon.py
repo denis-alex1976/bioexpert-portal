@@ -144,6 +144,11 @@ def run_daemon_loop():
             st["stage_idx"] = 5; st["stage_name"] = "Этап 5/5: Матрица альтернативных пар"; save_maint_state(st)
             aa = _step_rebuild_alternatives()
             if aa > 0: st["stats"]["alts_added"] += aa
+            try:
+                from kb_engine.cloud_sync_pack import build_cloud_snapshot
+                build_cloud_snapshot()
+            except Exception:
+                pass
             s = st["stats"]
             rep = f"Авто-аудит завершён ({datetime.now().strftime('%d.%m %H:%M')}): гигиена +{s['hygiene_fixed']}, цитаты +{s['quotes_added']}, подтв. карт. +{s['cards_confirmed']}, архив +{s['cards_deprecated']}, гипотез +{s['hyp_activated']}, альт. пар +{s['alts_added']}."
             st["status"] = "completed_idle"; st["stage_name"] = "✅ Все 5 этапов выполнены (ожидание новых данных)"; st["last_completed_at"] = datetime.now().isoformat(); st["last_report"] = rep; st["unread_alert"] = rep

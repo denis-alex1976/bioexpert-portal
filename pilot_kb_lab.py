@@ -753,7 +753,9 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
                     if not _ra or (_mn is None and _mx is None and _ex is None): continue
                     _ac = _amap.get(_ra.lower(), _ra.lower())
                     if not _scx.execute("SELECT 1 FROM metrics WHERE mf_id=? AND analyte_canon=? AND IFNULL(condition,'')=?", (_mf, _ac, str(_item.get("condition") or ""))).fetchone():
-                        _scx.execute("INSERT INTO metrics (mf_id, analyte_canon, species, age_group, condition, unit, min_val, max_val, exact_val, source_table, status, source_tier) VALUES (?,?,?,?,?,?,?,?,?,?,'unverified',?)", (_mf, _ac, str(_item.get("species") or ""), str(_item.get("age_group") or ""), str(_item.get("condition") or ""), str(_item.get("unit") or ""), _mn, _mx, _ex, str(_item.get("source_table") or ""), _st))
+                        from kb_engine.kb_storage import sanitize_metric_record as _san_m
+                        _sm = _san_m({"mf_id": _mf, "analyte_canon": _ac, "species": str(_item.get("species") or ""), "age_group": str(_item.get("age_group") or ""), "condition": str(_item.get("condition") or ""), "unit": str(_item.get("unit") or ""), "min_val": _mn, "max_val": _mx, "exact_val": _ex, "status": "unverified", "source_tier": _st})
+                        _scx.execute("INSERT INTO metrics (mf_id, analyte_canon, species, age_group, condition, unit, min_val, max_val, exact_val, source_table, status, source_tier, matrix_type, lifecycle_stage, module_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (_mf, _sm["analyte_canon"], _sm["species"], _sm["age_group"], _sm["condition"], _sm["unit"], _mn, _mx, _ex, str(_item.get("source_table") or ""), _sm["status"], _st, _sm.get("matrix_type",""), _sm.get("lifecycle_stage","general"), _sm.get("module_code","general_norms")))
             _scx.commit()
             auto_extract_metrics_from_cards(cards)
         except Exception:
