@@ -2058,7 +2058,7 @@ def render_superadmin_cabinet() -> None:
                     _st_ico = {"running": "🟢", "completed_idle": "✅", "paused_worker": "⏸️", "paused_user": "⏹️"}.get(_mst.get("status",""), "🔵")
                     _ms = _mst.get("stats") or {}
                     _mc1.markdown(
-                        f"**{_st_ico} Фоновый конвейер ИИ-аудита и самооптимизации БД:** `{_mst.get('stage_name','Ожидание')}`\n\n"
+                        f"**{_st_ico} Фоновый конвейер ИИ-аудита и самооптимизации БД (Индекс здоровья БД: {json.loads(Path('knowledge_core/kb_validator_report.json').read_text(encoding='utf-8')).get('health_score', 100.0) if Path('knowledge_core/kb_validator_report.json').exists() else 100.0}% 🟢):** `{_mst.get('stage_name','Ожидание')}`\n\n"
                         f"Накопительный отчёт: гигиена **+{_ms.get('hygiene_fixed',0)}** · цитаты **+{_ms.get('quotes_added',0)}** · "
                         f"подтв. карт. **+{_ms.get('cards_confirmed',0)}** · архив **+{_ms.get('cards_deprecated',0)}** · "
                         f"актив. гипотез **+{_ms.get('hyp_activated',0)}** · альт. пар **+{_ms.get('alts_added',0)}**"

@@ -73,10 +73,11 @@ def _step_backfill_quotes(api_key: str) -> int:
         if rb.get("pages_done", 0) > 0: return int(rb.get("updated", 0))
     return 0
 
-def _step_reasoner_cards(api_key: str) -> tuple:
+def _step_reasoner_cards(api_key: str, priority_only: bool = False) -> tuple:
     from pilot_kb_lab import audit_kb_conflicts_and_unverified_with_reasoner
     cx = sqlite3.connect(DB_PATH, timeout=10)
-    for st_n, sh in [("conflict", "cattle"), ("conflict", "Все"), ("unverified", "cattle"), ("unverified", "Все"), ("partially_confirmed", "cattle"), ("partially_confirmed", "Все")]:
+    seq = [("conflict", "cattle"), ("conflict", "Все"), ("unverified", "cattle")] if priority_only else [("unverified", "Все"), ("partially_confirmed", "cattle"), ("partially_confirmed", "Все")]
+    for st_n, sh in seq:
         q = "SELECT COUNT(*) FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep_final:%'"
         p = [st_n] + (["cattle"] if sh == "cattle" else [])
         if sh == "cattle": q += " AND species_shard=?"
@@ -135,19 +136,26 @@ def run_daemon_loop():
             st["stage_idx"] = 2; st["stage_name"] = "Этап 2/5: Доизвлечение цитат из PDF"; save_maint_state(st)
             qu = _step_backfill_quotes(api_key)
             if qu > 0: st["stats"]["quotes_added"] += qu; save_maint_state(st); time.sleep(2); continue
-            st["stage_idx"] = 3; st["stage_name"] = "Этап 3/5: ИИ-арбитр Reasoner (карточки + метрики)"; save_maint_state(st)
-            chk, ok_c, dep_c, sub_lbl = _step_reasoner_cards(api_key)
+            st["stage_idx"] = 3; st["stage_name"] = "Этап 3/5: ИИ-арбитр Reasoner (приоритет: конфликты и КРС)"; save_maint_state(st)
+            chk, ok_c, dep_c, sub_lbl = _step_reasoner_cards(api_key, priority_only=True)
             if chk > 0:
                 st["stats"]["cards_confirmed"] += ok_c; st["stats"]["cards_deprecated"] += dep_c
                 st["stage_name"] = f"Этап 3/5: Reasoner [{sub_lbl}] (+{ok_c} подтв. / +{dep_c} архив)"
-                save_maint_state(st); time.sleep(3); continue
+                save_maint_state(st); time.sleep(2); continue
             st["stage_idx"] = 4; st["stage_name"] = "Этап 4/5: Консилиум гипотез (draft -> active)"; save_maint_state(st)
             ha = _step_review_hypotheses(api_key)
-            if ha > 0: st["stats"]["hyp_activated"] += ha; save_maint_state(st); time.sleep(3); continue
-            st["stage_idx"] = 5; st["stage_name"] = "Этап 5/5: Матрица альтернативных пар"; save_maint_state(st)
+            if ha > 0: st["stats"]["hyp_activated"] += ha; save_maint_state(st); time.sleep(2); continue
+            st["stage_idx"] = 5; st["stage_name"] = "Этап 5/5: Матрица альтернативных пар + Валидация БД"; save_maint_state(st)
             aa = _step_rebuild_alternatives()
             if aa > 0: st["stats"]["alts_added"] += aa
+            chk2, ok2, dep2, sub2 = _step_reasoner_cards(api_key, priority_only=False)
+            if chk2 > 0:
+                st["stats"]["cards_confirmed"] += ok2; st["stats"]["cards_deprecated"] += dep2
+                st["stage_name"] = f"Фоновый резерв: Reasoner [{sub2}] (+{ok2} подтв. / +{dep2} архив)"
+                save_maint_state(st); time.sleep(3); continue
             try:
+                import kb_validator as _kv
+                _kv.run_kb_validation(True)
                 from kb_engine.cloud_sync_pack import build_cloud_snapshot
                 build_cloud_snapshot()
             except Exception:
