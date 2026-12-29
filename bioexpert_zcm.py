@@ -272,3 +272,12 @@ with tab3:
         {"Физиологический показатель (база s007–s011)": "Сердечный выброс и объём крови (s007, s010)", "Значение": f"{CALVES_PROF['systemic']['Cardiac_Output_L_h_kg']['mean']*bw_kg:.1f} л/ч | {db.calculate_organ_volume_L('pbpk_cattle_calves', 'Blood', bw_kg):.2f} л"},
     ])
     render_centered_table(df_phys)
+    try:
+        from kb_engine.kb_platform_bridge import query_verified_evidence as _qve_zcm
+        _ev_zcm = _qve_zcm("телят рубец", species_shard="cattle", lifecycle_stage="calf_weaning", limit=3)
+        if _ev_zcm:
+            with st.expander(f"📚 Физиология пищеварения телят из Единой базы знаний ({len(_ev_zcm)} факт.)", expanded=False):
+                for _ez in _ev_zcm:
+                    st.markdown(f"- **`{_ez['mf_id']}`** [Ур. **{_ez.get('evidence_grade','C')}**]: {_ez['fact_summary']}")
+    except Exception:
+        pass

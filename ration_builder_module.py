@@ -437,6 +437,15 @@ def render_ration_builder_module() -> None:
     from pilot_kb_lab import render_rag_knowledge_box
     render_rag_knowledge_box([sel_grp, "жировая дистрофия", "кетоз", "кормление"], "🔬 Научное обоснование из базы знаний knowledge_core/")
 
+    try:
+        from kb_engine.kb_platform_bridge import query_verified_evidence as _qve_rat
+        _ev_rat = _qve_rat(f"рацион {sel_grp}", species_shard="cattle", matrix_type="feed", limit=3)
+        if _ev_rat:
+            with st.expander(f"📚 Научные рекомендации из Единой базы знаний по группе «{sel_grp}» ({len(_ev_rat)} факт.)", expanded=False):
+                for _er in _ev_rat:
+                    st.markdown(f"- **`{_er['mf_id']}`** [Ур. **{_er.get('evidence_grade','C')}**]: {_er['fact_summary']}")
+    except Exception:
+        pass
     st.markdown("<hr class='block-sep'>", unsafe_allow_html=True)
     active_lines = [f"- {fn}: {kg:.2f} кг/сут" for fn, kg in updated_ration.items() if kg > 0]
     rat_doc_txt = (

@@ -417,6 +417,15 @@ def render_colostrum_bank_module() -> None:
             if sales_hist:
                 st.dataframe(pd.DataFrame([{"Дата": x["sale_date"], "Покупатель": x["buyer_name"], "Партия": x["batch_code"], "Объём (л)": fmt_sp(x["sold_l"]), "Цена (BYN/л)": fmt_sp(x["price_byn_l"], 2), "Сумма (BYN)": fmt_sp(x["total_byn"], 2)} for x in sales_hist]), use_container_width=True, hide_index=True)
 
+    try:
+        from kb_engine.kb_platform_bridge import query_verified_evidence as _qve_col
+        _ev_col = _qve_col("молозиво", species_shard="cattle", matrix_type="colostrum", limit=3)
+        if _ev_col:
+            with st.expander(f"📚 Доказательные нормы молозива и колострального иммунитета из БД ({len(_ev_col)} факт.)", expanded=False):
+                for _ec in _ev_col:
+                    st.markdown(f"- **`{_ec['mf_id']}`** [Ур. **{_ec.get('evidence_grade','C')}**]: {_ec['fact_summary']}")
+    except Exception:
+        pass
     uname_cur = st.session_state.get("auth_user", {}).get("username", "user")
     if st.button("📑 Сохранить ведомость Банка молозива в Личный кабинет", key="cb_save_rep"):
         rep_h = render_printable_html(
