@@ -370,6 +370,7 @@ def _render_instructions_registry_ui():
                     st.json(dict(_det))
 
 def _render_global_active_jobs():
+    return  # Отображается в единой верхней панели конвейера (без дублирования)
     from kb_engine.kb_storage import ensure_jobs_schema, sweep_stale_jobs
     cx = ensure_jobs_schema()
     sweep_stale_jobs(60.0, cx)
