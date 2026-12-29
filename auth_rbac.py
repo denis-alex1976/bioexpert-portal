@@ -1424,7 +1424,7 @@ def render_superadmin_cabinet() -> None:
                 _cur_v_el = next((float(m) for m in re.findall(r'прошло\s+([0-9.]+)\s+мин', str(_jstep_t or ''))), 0.0)
                 _cur_v_rem = next((float(m) for m in re.findall(r'осталось\s+~?([0-9.]+)\s+мин', str(_jstep_t or ''))), 0.0)
                 _is_ocr_now = ("OCR" in str(_jstep_t or "") or "Tesseract" in str(_jstep_t or "") or any(x > 10.0 for x in _v_mins) or (_cur_v_el + _cur_v_rem) > 12.0)
-                _def_rate = round(_cur_v_el + _cur_v_rem, 1) if (_cur_v_el + _cur_v_rem) > 2.0 else (21.5 if _is_ocr_now else 4.5)
+                _def_rate = round(_cur_v_el + _cur_v_rem, 1) if (_cur_v_el + _cur_v_rem) > 12.0 else (21.5 if (_is_ocr_now or _el_min > 7.5) else 4.5)
                 _fresh_rate = (sum(_fresh_mins[-3:]) / len(_fresh_mins[-3:])) if _fresh_mins else _def_rate
                 _avg_v = ((_revisit_n * 2.5 + _fresh_n * _fresh_rate) / max(1, len(_rem_vols))) if _rem_vols else _def_rate
                 _init_est = float(_rep_d.get("est_min") or st.session_state.get("last_prescan_est_min") or 0.0)
