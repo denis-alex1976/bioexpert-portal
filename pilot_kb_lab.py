@@ -1300,7 +1300,7 @@ def _is_corrupted_pdf_text(txt: str) -> bool:
     if len(t) < 120: return True
     ru = len(re.findall(r'[А-Яа-яЁё]', t))
     lat = len(re.findall(r'[A-Za-z]', t))
-    if lat > 20 and (lat / max(1, ru + lat)) > 0.08: return True
+    if ru > 15 and lat > 20 and 0.08 < (lat / max(1, ru + lat)) < 0.75: return True
     if len(re.findall(r'[А-Яа-яЁё][A-Za-z0-9]|[A-Za-z0-9][А-Яа-яЁё]', t)) >= 6: return True
     words = t.split()
     short_w = sum(1 for w in words if len(w) <= 2)
@@ -1393,7 +1393,7 @@ def process_pdf_volume_with_audit(
         def _ocr_one(t): return t[0], sanitize_extracted_text(run_ocr_bytes(t[2]) or "")
         with ThreadPoolExecutor(max_workers=min(6, len(ocr_tasks))) as _ex:
             for _idx_o, _tx_o in _ex.map(_ocr_one, ocr_tasks):
-                raw_items[_idx_o]["text"] = _tx_o
+                if len(_tx_o.strip()) > len(raw_items[_idx_o]["text"].strip()): raw_items[_idx_o]["text"] = _tx_o
                 raw_items[_idx_o]["layer"] = "ocr" if len(_tx_o.strip()) >= 40 else "scan_no_ocr"
     vol_pages = raw_items
     scan = prescan_document_value_and_cost(vol_pages, file_name=fallback_source or file_name, workers=workers)
