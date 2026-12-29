@@ -1958,91 +1958,40 @@ def render_superadmin_cabinet() -> None:
                         st.session_state["bf_quotes_busy"] = True; st.rerun()
                     if _bf_busy:
                         import time as _tm_bf
-                        from kb_maintenance_daemon import load_maint_state as _lms, save_maint_state as _sms
-                        _ms_u = _lms(); _ms_u["ui_manual_busy"] = True; _sms(_ms_u)
-                        _bp, _bs, _tu, _tusd, _ir, _t0_bf = st.progress(0.0), st.empty(), 0, 0.0, _no_q_cnt, _tm_bf.time()
                         try:
-                            _kb = _ld_k_bf()
-                            while True:
-                                _rb = backfill_quotes_from_local_pdf(_kb, _sn_r, _fn_r, max_pages_batch=6)
-                                if _rb.get("error") or _rb["pages_done"] <= 0: break
-                                _tu += _rb["updated"]; _tusd += float(_rb.get("usd", 0.0)); _rm = _rb["remaining_cards"]
-                                _done_now = max(1, _ir - _rm)
-                                _el_m = (_tm_bf.time() - _t0_bf) / 60.0
-                                _eta_m = max(0.0, round((_el_m / _done_now) * _rm, 1))
-                                _bp.progress(min(1.0, _done_now / max(1, _ir)))
-                                _bs.info(f"⏳ Доизвлечение цитат: обработано **{_done_now} из {_ir}** · подтверждено **{_tu}** · прошло **{_el_m:.1f} мин**, осталось **~{_eta_m:.1f} мин** (${_tusd:.4f})...")
-                                if _rm <= 0: break
-                            _mins_bf = max(0.1, round((_tm_bf.time() - _t0_bf) / 60.0, 1))
-                            _still_no_q = _rcx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15", (_q_pat,)).fetchone()[0]
-                            _rem_note = f"Без цитат осталось: **{_still_no_q}** карт. (оставлены в статусе `unverified` — доступны для проверки через **🤖 ИИ-арбитр Reasoner**)." if _still_no_q > 0 else "Все карточки источника подтверждены дословными цитатами (`100%`)."
-                            st.session_state["bf_quotes_msg_id"] = _r[0]
-                            st.session_state["bf_quotes_msg"] = f"✅ Доизвлечение цитат завершено за **{_mins_bf} мин** (расход: **${_tusd:.4f}** / **{round(_tusd*3.25, 4):.4f} BYN**): подтверждено цитатами **{_tu}** карт. и связанных метрик. {_rem_note}"
-                        finally:
-                            st.session_state["bf_quotes_busy"] = False
-                            _ms_u = _lms(); _ms_u["ui_manual_busy"] = False; _sms(_ms_u)
-                        st.rerun()
-                st.dataframe([{"ID": x[0], "Дата": str(x[1])[:16].replace("T"," "), "Файл": x[3], "Стр.": x[4], "+Карт.": x[5], "Полнота %": x[10], "USD": round(float(x[8] or 0), 4), "BYN": round(float(x[9] or 0), 4)} for x in _ir_rows], use_container_width=True, hide_index=True)
-
-        with st.expander(f"📚 Накопительный Реестр первоисточников (Всего: {len(backlog_items)} | В поиске: {in_search_cnt} | ✅ Выполнено: {done_cnt})", expanded=False):
-            st.caption(f"📊 **Статистика поиска литературы:** Обязательных стандартов — **{len(mand_items)}**, рекомендаций — **{len(rec_items)}**, в поиске — **{in_search_cnt}**, **✅ выполнено (автоматически закрыто при загрузке) — {done_cnt}**.")
-            if mand_items:
-                _act_m = [x for x in mand_items if x.get("status") == "В поиске"]
-                _sc1, _sc2, _sc3, _sc4 = st.columns([1.5, 1.2, 1.3, 1.2])
-                _lim_opt = _sc1.selectbox("Партия для кэш-потока:", ["Вся очередь (макс. кэш ~60%)", "60 шт. (оптимально, кэш ~55%)", "30 шт. (оптимально, кэш ~50%)", "15 шт.", "9 шт. (тест)"], key="std_q_lim")
-                _lim_n = 0 if "Вся" in _lim_opt else int(re.search(r"\d+", _lim_opt).group(0))
-                _win_opt = _sc2.selectbox("Окно времени:", ["Без ограничений", "15 мин", "30 мин", "60 мин"], key="std_q_win")
-                _win_m = 0 if "Без" in _win_opt else int(re.search(r"\d+", _win_opt).group(0))
-                _q_run = len(_act_m) if (_lim_n == 0 or _lim_n > len(_act_m)) else _lim_n
-                _batches_n = max(1, (_q_run + 2) // 3)
-                from kb_engine.deepseek_pricing import estimate_batch_cache_economics
-                _ec_s = estimate_batch_cache_economics(_batches_n, 480, 540, 1650)
-                _est_min_s = round(_batches_n * 39.0 / 60.0, 1)
-                _fin_s = datetime.now() + timedelta(minutes=_est_min_s)
-                st.caption(f"⚡ **Оптимизация Context Caching ($0.028/1M):** стандартов к обработке **{_q_run}** ({_batches_n} микро-батчей по 3 шт.) | Доля Cache Hit: **{_ec_s['hit_pct']}%** | Время: **~{_est_min_s} мин** (финиш ~**{_fin_s.strftime('%H:%M')} Минск**) | К оплате с кэшем: **~{_ec_s['with_cache_usd']:.3f} USD / {_ec_s['with_cache_byn']:.2f} BYN** (экономия **~{_ec_s['saved_usd']:.3f} USD / {_ec_s['saved_byn']:.2f} BYN, -{_ec_s['save_pct']}%**)")
-                if _sc3.button("🚀 Запустить очередь стандартов в фоне", type="primary", disabled=(_has_active_job or _q_run == 0), key="btn_run_std_q", use_container_width=True):
-                    if not ds_key: st.error("Укажите API-ключ DeepSeek.")
-                    else:
-                        from kb_engine.kb_storage import ensure_jobs_schema
-                        _jcx = ensure_jobs_schema()
-                        _sjid = "STD_BATCH_" + datetime.now().strftime("%y%m%d_%H%M%S")
-                        _jcx.execute("INSERT INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (_sjid, "std_backlog", f"Генерация стандартов ({_q_run} шт.)", _sjid, "std_backlog", json.dumps({"limit": _lim_n, "max_minutes": _win_m}), "queued", 0, max(1, _q_run), "В очереди...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
-                        _jcx.commit()
-                        import os, subprocess, sys
-                        subprocess.Popen([sys.executable, "worker.py"], cwd=os.path.dirname(os.path.abspath(__file__)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
-                        st.rerun()
-                if _sc4.button("🔄 Сверка 2026 (3 шт.)", key="btn_reval_stds_2026", use_container_width=True):
-                    if ds_key:
-                        cnt_upd, usd_spent = revalidate_backlog_standards(ds_key)
-                        st.success(f"Проверено: {cnt_upd} (${usd_spent:.5f})"); st.rerun()
-                st.markdown("#### 🚨 1. Обязательно к извлечению (Актуальные стандарты на замену устаревшим):")
-                for m_idx, mi in enumerate(mand_items):
-                    mc1, mc2 = st.columns([3.2, 0.8])
-                    box_fn = mc1.success if "✅" in str(mi.get("status", "")) else mc1.error
-                    box_fn(f"**{mi['status']}** | **{mi['citation']}** — {mi['why_valuable']}  \n*Запрос:* `{mi.get('search_query') or mi.get('citation', '')}`")
-                    if mc2.button("✅ Закрыть" if mi["status"] == "В поиске" else "↩️ В поиск", key=f"tog_m_{mi['rec_hash']}_{m_idx}", use_container_width=True):
-                        toggle_recommended_source_status(mi["rec_hash"])
-                        st.rerun()
-            if rec_items:
-                st.markdown("#### 🔭 2. Рекомендованные первоисточники для расширения базы знаний:")
-                for b_idx, bi in enumerate(rec_items):
-                    bc1, bc2 = st.columns([3.2, 0.8])
-                    bc1.markdown(f"**{bi['status']}** | **{bi['citation']}** — {bi['why_valuable']}  \n*Запрос:* `{bi['search_query']}` *(из: {bi.get('from_source', '—')})*")
-                    if bc2.button("✅ Закрыть" if bi["status"] == "В поиске" else "↩️ В поиск", key=f"tog_rec_{bi['rec_hash']}_{b_idx}", use_container_width=True):
-                        toggle_recommended_source_status(bi["rec_hash"])
-                        st.rerun()
-            if not backlog_items:
-                st.info("Реестр пока пуст. Выберите вид и орган в «Радаре Цифрового двойника» выше и нажмите «🔭 Подобрать первоисточники» — или загрузите новую научную статью.")
-
-        kb_all = load_pilot_kb()
-        kc_files = sorted(KC_DIR.glob("kb_*.jsonl"))
-        try:
-            from kb_engine.kb_storage import get_kb_conn as _gkc_i
-            _icx = _gkc_i()
-            _db_c = _icx.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
-            _db_m = _icx.execute("SELECT COUNT(*) FROM metrics").fetchone()[0]
-        except Exception:
-            _db_c, _db_m = len(kb_all), 0
+                            from kb_maintenance_daemon import load_maint_state, save_maint_state, ensure_maintenance_daemon_running, EVENTS_FILE
+                            _mst = load_maint_state()
+                            if _mst.get("unread_alert"):
+                                st.success(f"🔔 **Уведомление фонового ИИ-аудита:** {_mst['unread_alert']}")
+                            with st.container(border=True):
+                                st.markdown("<style>div[data-testid='stHorizontalBlock'] button {white-space: nowrap !important; min-height: 40px !important;}</style>", unsafe_allow_html=True)
+                                _mc1, _mc2, _mc3 = st.columns([3.4, 1.35, 1.05], vertical_alignment="center")
+                                _st_val = str(_mst.get("status", ""))
+                                _is_en = bool(_mst.get("enabled", True)) and _st_val != "paused_user"
+                                _st_ico = {"running": "🟢", "completed_idle": "✅", "paused_worker": "⏸️", "paused_user": "⏹️"}.get(_st_val, "🔵")
+                                _ms = _mst.get("stats") or {}
+                                _h_sc = json.loads(Path("knowledge_core/kb_validator_report.json").read_text(encoding="utf-8")).get("health_score", 100.0) if Path("knowledge_core/kb_validator_report.json").exists() else 100.0
+                                _mc1.markdown(
+                                    f"**{_st_ico} Фоновый конвейер ИИ-аудита и самооптимизации БД (Индекс здоровья БД: {_h_sc}% 🟢):**  \n"
+                                    f"`{_mst.get('stage_name', 'Ожидание')}`\n\n"
+                                    f"**Накопительный отчёт:**  \n"
+                                    f"гигиена **+{_ms.get('hygiene_fixed',0)}** · цитаты **+{_ms.get('quotes_added',0)}** · "
+                                    f"подтв. карт. **+{_ms.get('cards_confirmed',0)}** · архив **+{_ms.get('cards_deprecated',0)}** · "
+                                    f"актив. гипотез **+{_ms.get('hyp_activated',0)}** · альт. пар **+{_ms.get('alts_added',0)}**"
+                                )
+                                if _mc2.button("▶️ Запустить / Продолжить", key="maint_start_btn", type=("primary" if _is_en else "secondary"), use_container_width=True):
+                                    _mst["enabled"] = True; _mst["unread_alert"] = ""; save_maint_state(_mst)
+                                    ensure_maintenance_daemon_running("Ручной запуск фонового конвейера")
+                                    st.rerun()
+                                if _mc3.button("⏸️ Пауза", key="maint_pause_btn", type=("secondary" if _is_en else "primary"), use_container_width=True):
+                                    _mst["enabled"] = False; _mst["status"] = "paused_user"; save_maint_state(_mst)
+                                    st.rerun()
+                                if EVENTS_FILE.exists():
+                                    _ev_lns = [json.loads(x) for x in EVENTS_FILE.read_text(encoding="utf-8").splitlines() if x.strip()][-4:]
+                                    if _ev_lns:
+                                        st.caption("📋 **Журнал событий фонового аудита:** " + " | ".join(f"`{e['ts'][11:16]}` {e['msg']}" for e in reversed(_ev_lns)))
+                        except Exception:
+                            pass
         from kb_engine.hypothesis_review_ui import render_hypothesis_review_workbench
         import importlib as _imp_h, kb_engine.hypothesis_review_ui as _hrui; _imp_h.reload(_hrui); _hrui.render_hypothesis_review_workbench()
         st.markdown("""<style>
