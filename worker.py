@@ -143,7 +143,7 @@ def run_worker_once() -> bool:
             st_now = cx.execute("SELECT status FROM jobs WHERE job_id=?", (jid,)).fetchone()
             if st_now and st_now["status"] == "paused":
                 break
-            _fh_w = plan["file_hash"]; _dv_w = {x for k, v in load_doc_checkpoints().items() if k == _fh_w or k.startswith(_fh_w[:16]) or _fh_w.startswith(k[:16]) for x in (v.get("done_vols") or list())}
+            _fh_w = plan["file_hash"]; _dv_w = {x for k, v in load_doc_checkpoints().items() if k == _fh_w for x in (v.get("done_vols") or list())}
             if vi in _dv_w:
                 continue
             ps, pe = plan["volumes"][vi - 1]
