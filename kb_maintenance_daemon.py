@@ -97,7 +97,7 @@ def _step_reasoner_cards(api_key: str, priority_only: bool = False) -> tuple:
 def _step_review_hypotheses(api_key: str) -> int:
     from pilot_kb_lab import audit_draft_hypotheses_with_reasoner
     cx = sqlite3.connect(DB_PATH, timeout=10)
-    cnt = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft'").fetchone()[0]
+    cnt = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft' AND TRIM(COALESCE(ai_review_json,'')) = ''").fetchone()[0]
     cx.close()
     if cnt <= 0:
         return 0
