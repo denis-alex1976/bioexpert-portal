@@ -88,11 +88,14 @@ def _step_reasoner_cards(api_key: str) -> tuple:
     cx.close(); return 0, 0, 0, ""
 
 def _step_review_hypotheses(api_key: str) -> int:
-    from pilot_kb_lab import review_draft_hypotheses_with_reasoner
+    from pilot_kb_lab import audit_draft_hypotheses_with_reasoner
     cx = sqlite3.connect(DB_PATH, timeout=10)
     cnt = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft'").fetchone()[0]
     cx.close()
-    return int((review_draft_hypotheses_with_reasoner(api_key, batch_size=6) or {}).get("activated", 0)) if cnt > 0 else 0
+    if cnt <= 0:
+        return 0
+    res = audit_draft_hypotheses_with_reasoner(api_key, batch_size=6, module_filter="Все") or {}
+    return int(res.get("activated", 0) or res.get("confirmed", 0) or res.get("checked", 0))
 
 def _step_rebuild_alternatives() -> int:
     cx = sqlite3.connect(DB_PATH, timeout=15)

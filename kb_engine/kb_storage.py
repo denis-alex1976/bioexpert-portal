@@ -613,8 +613,9 @@ def sanitize_card_record(card: Dict[str, Any]) -> Dict[str, Any]:
         for mc, kws in [("colostrum", ("молозив", "colostrum")), ("milk", ("молок", "milk")), ("urine", ("моч", "urine")), ("rumen_fluid", ("рубец", "рубц", "rumen")), ("feed", ("корм", "рацион", "diet", "feed")), ("serum", ("сыворот", "плазм", "кров", "serum", "plasma", "blood"))]:
             if any(w in blob_all for w in kws):
                 c["matrix_type"] = mc; break
+    c.setdefault("lifecycle_stage", "general")
     if not c.get("lifecycle_stage") or c.get("lifecycle_stage") == "general":
-        for sc, kws in [("dry_close_up", ("предотёл", "предотел", "close-up", "prepartum")), ("dry_early", ("сухостой", "dry cow")), ("fresh_0_21", ("новотел", "послеотёл", "postpartum", "fresh cow")), ("calf_neonatal", ("новорожден", "neonatal")), ("calf_weaning", ("телят", "calf", "weaning"))]:
+        for sc, kws in [("dry_close_up", ("предотёл", "предотел", "перед отёл", "перед отел", "до отёл", "до отел", "close-up", "prepartum")), ("dry_early", ("сухостой", "dry cow")), ("fresh_0_21", ("новотел", "послеотёл", "после отёл", "после отел", "postpartum", "fresh cow")), ("calf_neonatal", ("новорожден", "neonatal")), ("calf_weaning", ("телят", "calf", "weaning"))]:
             if any(w in blob_all for w in kws):
                 c["lifecycle_stage"] = sc; break
     if not c.get("evidence_grade"):
@@ -662,7 +663,7 @@ def sanitize_metric_record(m: Dict[str, Any]) -> Dict[str, Any]:
             if any(w in blob_m for w in kws):
                 rec["matrix_type"] = mc; break
     if not rec.get("lifecycle_stage") or rec.get("lifecycle_stage") == "general":
-        for sc, kws in [("dry_close_up", ("предотёл", "предотел", "close-up", "prepartum")), ("dry_early", ("сухостой", "dry cow")), ("fresh_0_21", ("новотел", "послеотёл", "postpartum", "fresh cow")), ("calf_neonatal", ("новорожден", "neonatal")), ("calf_weaning", ("телят", "calf", "weaning"))]:
+        for sc, kws in [("dry_close_up", ("предотёл", "предотел", "перед отёл", "перед отел", "до отёл", "до отел", "close-up", "prepartum")), ("dry_early", ("сухостой", "dry cow")), ("fresh_0_21", ("новотел", "послеотёл", "после отёл", "после отел", "postpartum", "fresh cow")), ("calf_neonatal", ("новорожден", "neonatal")), ("calf_weaning", ("телят", "calf", "weaning"))]:
             if any(w in blob_m for w in kws):
                 rec["lifecycle_stage"] = sc; break
     return rec
