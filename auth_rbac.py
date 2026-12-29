@@ -2002,7 +2002,7 @@ def render_superadmin_cabinet() -> None:
                     f"<b style='display:inline-block;margin-top:4px;'>Накопительный отчёт:</b><br>"
                     f"гигиена <b>+{_ms.get('hygiene_fixed',0)}</b> · цитаты <b>+{_ms.get('quotes_added',0)}</b> · "
                     f"подтв. карт. <b>+{_ms.get('cards_confirmed',0)}</b> · архив <b>+{_ms.get('cards_deprecated',0)}</b> · "
-                    f"актив. гипотез <b>+{_ms.get('hyp_activated',0)}</b> · альт. пар <b>+{_ms.get('alts_added',0)}</b>"
+                    f"актив. гипотез <b>+{_ms.get('hyp_activated',0)}</b> · альт. пар <b>+{_ms.get('alts_added',0)}</b> · расход <b>${float(_ms.get('usd',0.0)):.3f}</b> ({float(_ms.get('usd',0.0))*3.25:.2f} BYN)"
                     f"</div>",
                     unsafe_allow_html=True,
                 )

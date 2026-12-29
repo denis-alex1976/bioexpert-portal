@@ -32,6 +32,14 @@ def log_maint_event(msg: str, level: str = "info"):
     with EVENTS_FILE.open("a", encoding="utf-8") as f:
         f.write(json.dumps({"ts": datetime.now().isoformat(timespec="seconds"), "level": level, "msg": msg}, ensure_ascii=False) + "\n")
 
+
+def _get_ledger_usd() -> float:
+    try:
+        p = Path("knowledge_core/ds_pricing_state.json")
+        return float(json.loads(p.read_text(encoding="utf-8")).get("total_usd", 0.0)) if p.exists() else 0.0
+    except Exception:
+        return 0.0
+
 def is_worker_busy() -> bool:
     try:
         cx = sqlite3.connect(DB_PATH, timeout=5)
@@ -104,22 +112,32 @@ def _step_review_hypotheses(api_key: str) -> int:
     res = audit_draft_hypotheses_with_reasoner(api_key, batch_size=6, module_filter="Все") or {}
     return int(res.get("activated", 0) or res.get("confirmed", 0) or res.get("checked", 0))
 
-def _step_rebuild_alternatives() -> int:
+def _step_rebuild_alternatives(api_key: str = "") -> int:
     cx = sqlite3.connect(DB_PATH, timeout=15)
-    act = cx.execute("SELECT hypothesis_id, condition_context, core_signs_json FROM hypotheses WHERE status='active'").fetchall()
+    act = cx.execute("SELECT hypothesis_id, code, title_json, condition_context, core_signs_json FROM hypotheses WHERE status='active'").fetchall()
     ex = {(r[0], r[1]) for r in cx.execute("SELECT hypothesis_id, alternative_id FROM hypothesis_alternatives").fetchall()}
     added = 0
     for i in range(len(act)):
         for j in range(i + 1, len(act)):
-            h1, ctx1, s1 = act[i]; h2, ctx2, s2 = act[j]
+            h1, c1, t1, ctx1, s1 = act[i]; h2, c2, t2, ctx2, s2 = act[j]
             if (h1, h2) in ex or ctx1 != ctx2: continue
             try: inter = {str(x).lower() for x in json.loads(s1 or "[]")} & {str(x).lower() for x in json.loads(s2 or "[]")}
             except Exception: continue
-            if len(inter) >= 2:
-                note = json.dumps({"note": f"Общие маркеры ({', '.join(sorted(inter)[:3])})"}, ensure_ascii=False)
-                cx.execute("INSERT OR IGNORE INTO hypothesis_alternatives VALUES (?, ?, 0.15, ?)", (h1, h2, note))
-                cx.execute("INSERT OR IGNORE INTO hypothesis_alternatives VALUES (?, ?, 0.15, ?)", (h2, h1, note))
-                ex.add((h1, h2)); ex.add((h2, h1)); added += 1
+            if len(inter) >= 2 and api_key:
+                try:
+                    from pilot_kb_lab import call_deepseek_json
+                    ru1 = json.loads(t1 or "{}").get("ru") or c1
+                    ru2 = json.loads(t2 or "{}").get("ru") or c2
+                    pr = f"Проверь, являются ли две ветеринарные гипотезы КРС дифференциальными альтернативами в контексте '{ctx1}': 1) {ru1}; 2) {ru2}. Верни JSON: {{\"is_alt\": true/false, \"weight_delta\": 0.10..0.25, \"reason\": \"кратко\"}}"
+                    ans = call_deepseek_json(api_key, "Ты клинический патофизиолог КРС. Отвечай строго JSON.", pr, model="deepseek-reasoner") or {}
+                    if ans.get("is_alt"):
+                        wd = max(0.05, min(0.30, float(ans.get("weight_delta") or 0.15)))
+                        note = json.dumps({"note": str(ans.get("reason") or f"Общие маркеры ({', '.join(sorted(inter)[:3])})")[:180]}, ensure_ascii=False)
+                        cx.execute("INSERT OR IGNORE INTO hypothesis_alternatives VALUES (?, ?, ?, ?)", (h1, h2, wd, note))
+                        cx.execute("INSERT OR IGNORE INTO hypothesis_alternatives VALUES (?, ?, ?, ?)", (h2, h1, wd, note))
+                        ex.add((h1, h2)); ex.add((h2, h1)); added += 1
+                except Exception:
+                    pass
     cx.commit(); cx.close(); return added
 
 def run_daemon_loop():
@@ -137,24 +155,25 @@ def run_daemon_loop():
                 st["status"] = "paused_worker"
                 st["stage_name"] = "⏸ Пауза: выполняется ручной аудит в интерфейсе" if st.get("ui_manual_busy") else "⏸ Пауза: уступает ресурсы воркеру книг"
                 save_maint_state(st); time.sleep(10); continue
-            api_key = load_deepseek_api_key(); st["status"] = "running"
+            api_key = load_deepseek_api_key(); st["status"] = "running"; _u0 = _get_ledger_usd()
+            st["stats"].setdefault("usd", 0.0)
             st["stage_idx"] = 1; st["stage_name"] = "Этап 1/5: Гигиена БД"; save_maint_state(st)
             fx = _step_hygiene()
             if fx > 0: st["stats"]["hygiene_fixed"] += fx; save_maint_state(st)
             st["stage_idx"] = 2; st["stage_name"] = "Этап 2/5: Доизвлечение цитат из PDF"; save_maint_state(st)
             qu = _step_backfill_quotes(api_key)
-            if qu > 0: st["stats"]["quotes_added"] += qu; save_maint_state(st); time.sleep(2); continue
+            if qu > 0: st["stats"]["quotes_added"] += qu; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4); save_maint_state(st); time.sleep(2); continue
             st["stage_idx"] = 3; st["stage_name"] = "Этап 3/5: ИИ-арбитр Reasoner (приоритет: конфликты и КРС)"; save_maint_state(st)
             chk, ok_c, dep_c, sub_lbl = _step_reasoner_cards(api_key, priority_only=True)
             if chk > 0:
                 st["stats"]["cards_confirmed"] += ok_c; st["stats"]["cards_deprecated"] += dep_c
                 st["stage_name"] = f"Этап 3/5: Reasoner [{sub_lbl}] (+{ok_c} подтв. / +{dep_c} архив)"
-                save_maint_state(st); time.sleep(2); continue
+                st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4); save_maint_state(st); time.sleep(2); continue
             st["stage_idx"] = 4; st["stage_name"] = "Этап 4/5: Консилиум гипотез (draft -> active)"; save_maint_state(st)
             ha = _step_review_hypotheses(api_key)
-            if ha > 0: st["stats"]["hyp_activated"] += ha; save_maint_state(st); time.sleep(2); continue
+            if ha > 0: st["stats"]["hyp_activated"] += ha; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4); save_maint_state(st); time.sleep(2); continue
             st["stage_idx"] = 5; st["stage_name"] = "Этап 5/5: Матрица альтернативных пар + Валидация БД"; save_maint_state(st)
-            aa = _step_rebuild_alternatives()
+            aa = _step_rebuild_alternatives(api_key)
             if aa > 0: st["stats"]["alts_added"] += aa
             chk2, ok2, dep2, sub2 = _step_reasoner_cards(api_key, priority_only=False)
             if chk2 > 0:
