@@ -185,7 +185,9 @@ def run_worker_once() -> bool:
         snap_after = get_kb_storage_snapshot()
         sdiff = diff_kb_storage_snapshots(snap_before, snap_after)
         st_end = cx.execute("SELECT status FROM jobs WHERE job_id=?", (jid,)).fetchone()
-        fin_st = "paused" if (st_end and st_end["status"] == "paused") else "completed"
+        _dv_end = load_doc_checkpoints().get(plan["file_hash"], {}).get("done_vols", [])
+        _all_done = all(v in _dv_end for v in targets)
+        fin_st = "paused" if ((st_end and st_end["status"] == "paused") or not _all_done) else "completed"
         cx.execute(
             "UPDATE jobs SET status=?, storage_diff_json=?, step_text=?, updated_at=? WHERE job_id=?",
             (fin_st, json.dumps(sdiff, ensure_ascii=False), "Готово", datetime.now().isoformat(), jid),
