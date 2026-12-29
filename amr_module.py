@@ -317,6 +317,16 @@ def render_amr_module() -> None:
                     st.rerun()
             else:
                 st.info("Для этого препарата можно вручную задать ФК-параметры в модуле PBPK (раздел «Ручная коррекция ФК-параметров АДВ»).")
+            try:
+                from kb_engine.kb_platform_bridge import query_verified_evidence as _qve_amr
+                _drug_q = str(pbpk_ru_name or sel_ab_name or "")
+                _ev_amr = _qve_amr(_drug_q, species_shard="cattle", limit=3)
+                if _ev_amr:
+                    with st.expander(f"📚 Доказательная база по «{_drug_q}» ({len(_ev_amr)} факт.)", expanded=False):
+                        for _ea in _ev_amr:
+                            st.caption(f"• [{_ea['mf_id']} | Ур. {_ea.get('evidence_grade','C')}] {_ea['fact_summary']}")
+            except Exception:
+                pass
 
     if selected_mo in VET_CLSI_MASTITIS_BP:
         with st.expander(f"🐄 Ветеринарные пограничные значения CLSI VET08 / CA-SFM для {selected_mo}", expanded=True):

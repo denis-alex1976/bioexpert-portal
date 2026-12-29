@@ -128,6 +128,16 @@ def render_b2c_assistant_module(current_user: Optional[Dict[str, Any]] = None) -
                 _ac3.download_button("🧪 Скачать направление: ПЦР / ИФА", data=("НАПРАВЛЕНИЕ НА ЛАБОРАТОРНЫЕ ИССЛЕДОВАНИЯ (БИОЭКСПЕРТ)\n\n" + _sum_clean).encode("utf-8"), file_name="Bioexpert_Lab_Referral.txt", mime="text/plain", use_container_width=True)
             if r_out.get("mf_ids"):
                 st.caption("🔗 Использованные карточки ядра знаний: " + ", ".join(r_out["mf_ids"]))
+            try:
+                from kb_engine.kb_platform_bridge import query_verified_evidence as _qve_b2c
+                _ev_b2c = _qve_b2c(f"{last_pack.get('anamnesis','')} {last_pack.get('organ_sys','')}", species_shard=last_pack.get("shard","cattle"), limit=4)
+                if _ev_b2c:
+                    with st.expander(f"📚 Подтверждённые факты и протоколы из Единой базы знаний ({len(_ev_b2c)} шт.)", expanded=False):
+                        for _it in _ev_b2c:
+                            _ap_s = f" | **Протокол:** {_it['actionable_protocol']}" if _it.get("actionable_protocol") else ""
+                            st.markdown(f"- **`{_it['mf_id']}`** [Уровень **{_it.get('evidence_grade','C')}**]: {_it['fact_summary']}{_ap_s}")
+            except Exception:
+                pass
             from kb_engine.concierge_engine import match_concierge_bridge, log_concierge_event
             from auth_rbac import has_access as _ha_c
             _q_comb = f"{last_pack.get('anamnesis', '')} {last_pack.get('macro_desc', '')} {last_pack.get('organ_sys', '')}"

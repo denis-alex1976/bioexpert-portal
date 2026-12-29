@@ -8,6 +8,7 @@ def _ro_conn() -> sqlite3.Connection:
     cx = sqlite3.connect(str(DB_PATH), timeout=30.0)
     cx.row_factory = sqlite3.Row
     cx.execute("PRAGMA query_only = ON;")
+    cx.create_function("RU_LOW", 1, lambda s: str(s or "").lower())
     return cx
 
 def query_verified_evidence(
@@ -37,7 +38,7 @@ def query_verified_evidence(
             sql += " AND (lifecycle_stage = ? OR lifecycle_stage = 'general')"
             params.append(lifecycle_stage)
         for t in tokens:
-            sql += " AND (LOWER(fact_summary) LIKE ? OR LOWER(pathogenesis_chain) LIKE ? OR LOWER(clinical_signs) LIKE ?)"
+            sql += " AND (RU_LOW(fact_summary) LIKE ? OR RU_LOW(pathogenesis_chain) LIKE ? OR RU_LOW(clinical_signs) LIKE ?)"
             pat = f"%{t}%"
             params.extend([pat, pat, pat])
         sql += " ORDER BY CASE evidence_grade WHEN 'A' THEN 1 WHEN 'B' THEN 2 WHEN 'C' THEN 3 ELSE 4 END, CASE status WHEN 'confirmed' THEN 1 ELSE 2 END LIMIT ?"
@@ -64,7 +65,7 @@ def query_drug_instruction_official(inn_or_name: str, species_shard: str = "catt
         rows = cx.execute(
             "SELECT inst_id, category, trade_name, species_shard, antigens_or_inn, indications, route, dose, regimen, "
             "withdrawal_milk_days, withdrawal_meat_days, reg_number "
-            "FROM product_instructions WHERE (LOWER(trade_name) LIKE ? OR LOWER(antigens_or_inn) LIKE ? OR LOWER(indications) LIKE ?) "
+            "FROM product_instructions WHERE (RU_LOW(trade_name) LIKE ? OR RU_LOW(antigens_or_inn) LIKE ? OR RU_LOW(indications) LIKE ?) "
             "AND (species_shard = ? OR species_shard = 'general' OR species_shard LIKE ?) LIMIT ?",
             (q, q, q, species_shard, f"%{species_shard}%", int(limit)),
         ).fetchall()
@@ -88,7 +89,7 @@ def query_stage_metrics(
             f"SELECT m.analyte_canon, m.species, m.age_group, m.condition, m.unit, m.min_val, m.max_val, m.exact_val, "
             f"m.status, m.matrix_type, m.lifecycle_stage, c.sources_json "
             f"FROM metrics m LEFT JOIN cards c ON m.mf_id = c.mf_id "
-            f"WHERE LOWER(m.analyte_canon) IN ({ph}) AND m.status IN ('confirmed', 'partially_confirmed') "
+            f"WHERE RU_LOW(m.analyte_canon) IN ({ph}) AND m.status IN ('confirmed', 'partially_confirmed') "
             f"AND m.species_shard IN (?, 'general')"
         )
         params: List[Any] = [a.lower().strip() for a in analyte_canons] + [species_shard]
