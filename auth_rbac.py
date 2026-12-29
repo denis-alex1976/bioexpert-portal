@@ -1440,7 +1440,7 @@ def render_superadmin_cabinet() -> None:
                 else:
                     _rem_min = max(0.5, round(_est_eta_fn(0 if _is_ocr_now else _rem_p_est, _rem_p_est if _is_ocr_now else 0) - _cur_v_el, 1))
                 _fin_hm = (datetime.now() + timedelta(minutes=_rem_min)).strftime("%H:%M")
-                _eta_txt = f"Файлов: {_jcur_t}/{_jtot_t} (~{int(_eff_pgs)}/{_pg_tot} стр.) | Прошло: {round(_el_min, 1)} мин | Осталось: ~{_rem_min} мин (финиш ~{_fin_hm} Минск)"
+                _eta_txt = f"{'Файлов' if _rep_d else 'Томов'}: {_jcur_t}/{_jtot_t} (~{int(_eff_pgs)}/{_pg_tot} стр.) | Прошло: {round(_el_min, 1)} мин | Осталось: ~{_rem_min} мин (финиш ~{_fin_hm} Минск)"
                 st.info(f"⚙️ **Фоновый конвейер (`{_jid_t}`):** {_jstep_t} — {_st_lbl}")
                 _mc1, _mc2, _mc3 = st.columns([3.2, 1.0, 1.0])
                 _mc1.progress(_frac, text=_eta_txt)
@@ -1917,7 +1917,7 @@ def render_superadmin_cabinet() -> None:
         with st.expander("📑 Отчёты по обработанным источникам (детальные сводки по каждому файлу)", expanded=False):
             from kb_engine.kb_storage import get_kb_conn, ensure_jobs_schema
             _rcx = ensure_jobs_schema(get_kb_conn())
-            _ir_rows = _rcx.execute("SELECT id, ts, source_name, file_name, pages, cards_added, metrics_added, elapsed_sec, cost_usd, cost_byn, completeness_pct, storage_diff_json FROM ingest_runs WHERE file_name IS NOT NULL AND file_name != '' ORDER BY id DESC LIMIT 50").fetchall()
+            _ir_rows = _rcx.execute("SELECT id, ts, source_name, file_name, pages, cards_added, metrics_added, elapsed_sec, cost_usd, cost_byn, completeness_pct, storage_diff_json FROM ingest_runs WHERE file_name IS NOT NULL AND file_name != '' AND (COALESCE(cards_added,0) > 0 OR COALESCE(cost_usd,0) > 0) ORDER BY id DESC LIMIT 50").fetchall()
             _jb_map = {r[0]: (r[1], r[2], r[3], r[4], r[5], r[6]) for r in _rcx.execute("SELECT file_name, job_id, status, cur_vol, tot_vols, updated_at, storage_diff_json FROM jobs WHERE status IN ('completed','done','archived') ORDER BY rowid DESC").fetchall()}
             if not _ir_rows:
                 st.info("Завершённых прогонов по файлам пока нет.")
