@@ -1,3 +1,6 @@
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import os, sys, time, json, sqlite3, subprocess
 from pathlib import Path
 from datetime import datetime
@@ -53,6 +56,9 @@ def ensure_maintenance_daemon_running(trigger_reason: str = "Автозапус�
 
 def _step_hygiene() -> int:
     from kb_engine.kb_storage import sanitize_card_record
+    import kb_validator
+    healed_v = int(kb_validator.auto_heal_kb() or 0)
+    kb_validator.run_kb_validation(True)
     cx = sqlite3.connect(DB_PATH, timeout=15); cx.row_factory = sqlite3.Row; fixed = 0
     for r in cx.execute("SELECT * FROM cards WHERE status != 'deprecated' AND (species_shard='general' OR TRIM(COALESCE(clinical_signs,''))='' OR TRIM(COALESCE(matrix_type,''))='') LIMIT 400").fetchall():
         rd = dict(r); clean = sanitize_card_record(rd)
@@ -61,7 +67,7 @@ def _step_hygiene() -> int:
                        (clean.get("species_shard"), clean.get("clinical_signs",""), clean.get("matrix_type",""), clean.get("lifecycle_stage","general"), clean.get("evidence_grade","C"), rd["mf_id"]))
             cx.execute("UPDATE metrics SET species_shard=? WHERE mf_id=?", (clean.get("species_shard"), rd["mf_id"]))
             fixed += 1
-    cx.commit(); cx.close(); return fixed
+    cx.commit(); cx.close(); return fixed + healed_v
 
 def _step_backfill_quotes(api_key: str) -> int:
     from pilot_kb_lab import backfill_quotes_from_local_pdf
@@ -127,8 +133,10 @@ def run_daemon_loop():
             st = load_maint_state()
             if not st.get("enabled", True):
                 st["status"] = "paused_user"; st["stage_name"] = "Приостановлен пользователем"; save_maint_state(st); time.sleep(15); continue
-            if is_worker_busy():
-                st["status"] = "paused_worker"; st["stage_name"] = "⏸ Пауза: уступает ресурсы воркеру книг"; save_maint_state(st); time.sleep(20); continue
+            if is_worker_busy() or bool(st.get("ui_manual_busy", False)):
+                st["status"] = "paused_worker"
+                st["stage_name"] = "⏸ Пауза: выполняется ручной аудит в интерфейсе" if st.get("ui_manual_busy") else "⏸ Пауза: уступает ресурсы воркеру книг"
+                save_maint_state(st); time.sleep(10); continue
             api_key = load_deepseek_api_key(); st["status"] = "running"
             st["stage_idx"] = 1; st["stage_name"] = "Этап 1/5: Гигиена БД"; save_maint_state(st)
             fx = _step_hygiene()

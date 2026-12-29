@@ -1956,6 +1956,8 @@ def render_superadmin_cabinet() -> None:
                         st.session_state["bf_quotes_busy"] = True; st.rerun()
                     if _bf_busy:
                         import time as _tm_bf
+                        from kb_maintenance_daemon import load_maint_state as _lms, save_maint_state as _sms
+                        _ms_u = _lms(); _ms_u["ui_manual_busy"] = True; _sms(_ms_u)
                         _bp, _bs, _tu, _tusd, _ir, _t0_bf = st.progress(0.0), st.empty(), 0, 0.0, _no_q_cnt, _tm_bf.time()
                         try:
                             _kb = _ld_k_bf()
@@ -1976,6 +1978,7 @@ def render_superadmin_cabinet() -> None:
                             st.session_state["bf_quotes_msg"] = f"✅ Доизвлечение цитат завершено за **{_mins_bf} мин** (расход: **${_tusd:.4f}** / **{round(_tusd*3.25, 4):.4f} BYN**): подтверждено цитатами **{_tu}** карт. и связанных метрик. {_rem_note}"
                         finally:
                             st.session_state["bf_quotes_busy"] = False
+                            _ms_u = _lms(); _ms_u["ui_manual_busy"] = False; _sms(_ms_u)
                         st.rerun()
                 st.dataframe([{"ID": x[0], "Дата": str(x[1])[:16].replace("T"," "), "Файл": x[3], "Стр.": x[4], "+Карт.": x[5], "Полнота %": x[10], "USD": round(float(x[8] or 0), 4), "BYN": round(float(x[9] or 0), 4)} for x in _ir_rows], use_container_width=True, hide_index=True)
 

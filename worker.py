@@ -198,6 +198,8 @@ def run_worker_once() -> bool:
             from pilot_kb_lab import extract_module_hypotheses_for_source
             if fin_st == "completed" and tot_saved > 0:
                 extract_module_hypotheses_for_source(row["source_name"] or row["file_name"] or "", load_deepseek_api_key(), max_cards=40)
+                from kb_maintenance_daemon import ensure_maintenance_daemon_running
+                ensure_maintenance_daemon_running(f"Автозапуск после загрузки: {fname[:45]}")
         except Exception:
             pass
         cx.execute(
