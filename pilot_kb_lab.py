@@ -1433,7 +1433,8 @@ def process_pdf_volume_with_audit(
     if p_end >= len(doc): rebuild_kb_metrics_sqlite_index()
     f_hash = hashlib.sha256(file_bytes).hexdigest()
     ck = load_doc_checkpoints().get(f_hash, {"done_vols": [], "saved_cards": 0, "spent_usd": 0.0})
-    done_v = sorted(set(ck.get("done_vols", [])) | {vol_idx})
+    _vol_ok = bool(len(cards) > 0 or float(res.get("stats", {}).get("usd", 0.0)) > 0.0)
+    done_v = sorted(set(ck.get("done_vols", [])) | ({vol_idx} if _vol_ok else set()))
     tot_saved = int(ck.get("saved_cards", 0)) + saved
     tot_usd = round(float(ck.get("spent_usd", 0.0)) + float(res.get("stats", {}).get("usd", 0.0)), 5)
     inh_src = fallback_source or ck.get("inherited_source") or res.get("citation", file_name)

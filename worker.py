@@ -131,7 +131,10 @@ def run_worker_once() -> bool:
             _fmsg = f"Пауза (осталось {_qres['remaining']} стандартов)" if _fst == "paused" else f"Стандарты сформированы (+{_qres['saved_cards']} карт., расход ${_qres['usd']:.4f})"
             cx.execute("UPDATE jobs SET status=?, step_text=?, updated_at=? WHERE job_id=?", (_fst, _fmsg, datetime.now().isoformat(), jid)); cx.commit()
             return True
-        fb = Path(row["file_path"]).read_bytes()
+        _fp = Path(str(row["file_path"] or ""))
+        if not _fp.is_file() or _fp.stat().st_size == 0:
+            raise FileNotFoundError(f"Файл отсутствует в очереди ({_fp.name}) — выберите PDF заново в окне загрузки")
+        fb = _fp.read_bytes()
         plan = probe_large_pdf_plan(fb, row["file_name"], 20)
         tot_v = len(plan["volumes"])
         targets = json.loads(row["targets_json"] or "[]")
