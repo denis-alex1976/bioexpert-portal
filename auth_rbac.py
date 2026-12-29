@@ -2048,6 +2048,35 @@ def render_superadmin_cabinet() -> None:
         }
         </style>""", unsafe_allow_html=True)
         with st.container(key="kb_audit_exp"):
+            try:
+                from kb_maintenance_daemon import load_maint_state, save_maint_state, ensure_maintenance_daemon_running, EVENTS_FILE
+                _mst = load_maint_state()
+                if _mst.get("unread_alert"):
+                    st.success(f"🔔 **Уведомление фонового ИИ-аудита:** {_mst['unread_alert']}")
+                with st.container(border=True):
+                    _mc1, _mc2, _mc3 = st.columns([4, 1, 1])
+                    _st_ico = {"running": "🟢", "completed_idle": "✅", "paused_worker": "⏸️", "paused_user": "⏹️"}.get(_mst.get("status",""), "🔵")
+                    _ms = _mst.get("stats") or {}
+                    _mc1.markdown(
+                        f"**{_st_ico} Фоновый конвейер ИИ-аудита и самооптимизации БД:** `{_mst.get('stage_name','Ожидание')}`\n\n"
+                        f"Накопительный отчёт: гигиена **+{_ms.get('hygiene_fixed',0)}** · цитаты **+{_ms.get('quotes_added',0)}** · "
+                        f"подтв. карт. **+{_ms.get('cards_confirmed',0)}** · архив **+{_ms.get('cards_deprecated',0)}** · "
+                        f"актив. гипотез **+{_ms.get('hyp_activated',0)}** · альт. пар **+{_ms.get('alts_added',0)}**"
+                    )
+                    if _mc2.button("▶️ Запустить / Продолжить", key="maint_start_btn", use_container_width=True):
+                        _mst["enabled"] = True; _mst["unread_alert"] = ""; save_maint_state(_mst)
+                        ensure_maintenance_daemon_running("Ручной запуск фонового конвейера")
+                        st.rerun()
+                    if _mc3.button("⏸️ Пауза", key="maint_pause_btn", use_container_width=True):
+                        _mst["enabled"] = False; save_maint_state(_mst)
+                        st.rerun()
+                    if EVENTS_FILE.exists():
+                        _ev_lns = [json.loads(x) for x in EVENTS_FILE.read_text(encoding="utf-8").splitlines() if x.strip()][-4:]
+                        if _ev_lns:
+                            st.caption("📋 **Журнал событий фонового аудита:** " + " | ".join(f"`{e['ts'][11:16]}` {e['msg']}" for e in reversed(_ev_lns)))
+            except Exception:
+                pass
+
             with st.expander("🗂️ Верификация БД, внешний экспертный аудит и поиск по Единой базе знаний", expanded=False):
                 import importlib.util as _ilu; _sp_ea = _ilu.spec_from_file_location('external_audit_excel', str(Path(__file__).resolve().parent / 'kb_engine' / 'external_audit_excel.py')); _ea = _ilu.module_from_spec(_sp_ea); _sp_ea.loader.exec_module(_ea); calc_audit_sample_metrics, query_audit_pool, build_audit_excel_bytes, parse_and_apply_audit_excel = _ea.calc_audit_sample_metrics, _ea.query_audit_pool, _ea.build_audit_excel_bytes, _ea.parse_and_apply_audit_excel
                 st.markdown("#### 🧑‍⚕️ Независимый внешний экспертный аудит (ведомость Excel с расчётом репрезентативности)")
