@@ -303,7 +303,7 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: byt
     }
 
 def _init_cache_db() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(LLM_CACHE_DB), timeout=15)
+    conn = sqlite3.connect(str(LLM_CACHE_DB, timeout=60.0), timeout=60.0)
     conn.execute("CREATE TABLE IF NOT EXISTS llm_cache (cache_key TEXT PRIMARY KEY, model TEXT, response_json TEXT, created_at TEXT)")
     conn.commit()
     return conn
@@ -836,7 +836,7 @@ def deduplicate_semantic_kb(api_key: str = "", _auto_mode: bool = False, progres
         jf.unlink(missing_ok=True)
     save_verified_cards_to_kb(kept, is_dedup_rewrite=True)
     try:
-        _cx = sqlite3.connect(str(KC_DIR / "kb.sqlite"), timeout=10)
+        _cx = sqlite3.connect(str(KC_DIR / "kb.sqlite", timeout=60.0), timeout=60.0)
         _cx.execute("DELETE FROM cards_fts WHERE mf_id NOT IN (SELECT mf_id FROM cards)")
         _cx.commit()
         _cx.close()
@@ -1240,7 +1240,7 @@ def rebuild_kb_metrics_sqlite_index() -> int:
     """Перестраивает SQLite-индекс структурированных норм kb_metrics_index."""
     cnt = 0
     try:
-        with sqlite3.connect(Path(__file__).resolve().parent / "rag_llm_cache.sqlite") as cx:
+        with sqlite3.connect(Path(__file__, timeout=60.0).resolve().parent / "rag_llm_cache.sqlite") as cx:
             cx.execute("CREATE TABLE IF NOT EXISTS kb_metrics_index (mf_id TEXT, analyte_canon TEXT, analyte TEXT, species TEXT, age_group TEXT, condition TEXT, min_val REAL, max_val REAL, exact_val REAL, unit TEXT, source_table TEXT)")
             cx.execute("DELETE FROM kb_metrics_index")
             for r in load_pilot_kb():
@@ -1482,7 +1482,7 @@ def audit_draft_hypotheses_with_reasoner(api_key: str, batch_size: int = 8, modu
     from kb_engine.hypothesis_validator import DB_PATH
     if not api_key or not DB_PATH.exists():
         return {"checked": 0, "approved": 0, "needs_human": 0, "rejected": 0}
-    cx = sqlite3.connect(DB_PATH, timeout=15)
+    cx = sqlite3.connect(DB_PATH, timeout=60.0)
     cx.row_factory = sqlite3.Row
     now_i = datetime.now().isoformat()
     # 1. Предварительная склейка дублей черновиков по одинаковому code + module_code (0 токенов)
@@ -1578,7 +1578,7 @@ def extract_module_hypotheses_for_source(source_name: str, api_key: str, target_
     s_low = str(source_name or "").lower()
     if not api_key or not DB_PATH.exists() or any(k in s_low for k in ("анатоми", "anatomy", "dyce")):
         return 0, 0
-    cx = sqlite3.connect(DB_PATH, timeout=15)
+    cx = sqlite3.connect(DB_PATH, timeout=60.0)
     hyp_mfs = {str(m) for (sj,) in cx.execute("SELECT source_mf_ids_json FROM hypotheses").fetchall() for m in json.loads(sj or "[]")}
     cands = []
     for mfid, st, sjson, fact, quote, pchain in cx.execute("SELECT mf_id, status, sources_json, fact_summary, exact_quote, pathogenesis_chain FROM cards WHERE sources_json LIKE ? ORDER BY rowid ASC", (f"%{source_name[:45]}%",)).fetchall():
@@ -1616,7 +1616,7 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
     from kb_engine.hypothesis_validator import DB_PATH
     if not api_key or not DB_PATH.exists():
         return {"checked": 0, "confirmed": 0, "deprecated": 0, "kept": 0}
-    cx = sqlite3.connect(DB_PATH, timeout=15)
+    cx = sqlite3.connect(DB_PATH, timeout=60.0)
     cx.row_factory = sqlite3.Row
     p_c: List[Any] = [target_status]
     sp_sql = ""
@@ -1737,7 +1737,7 @@ def check_source_already_ingested(file_hash: str, file_name: str, biblio_title: 
     DB_PATH = Path('knowledge_core/kb.sqlite')
     if not DB_PATH.exists():
         return {"already_processed": False, "saved_cards": 0, "info": ""}
-    cx = sqlite3.connect(DB_PATH, timeout=5)
+    cx = sqlite3.connect(DB_PATH, timeout=60.0)
     fn_c = str(file_name or "").strip()
     bib_c = str(biblio_title or "").strip()
     c_cnt = 0
@@ -1764,7 +1764,7 @@ def check_source_already_ingested(file_hash: str, file_name: str, biblio_title: 
 
 def find_local_pdf_for_source(source_name: str, file_name: str = "") -> Optional[Path]:
     import sqlite3
-    cx = sqlite3.connect("knowledge_core/kb.sqlite", timeout=5)
+    cx = sqlite3.connect("knowledge_core/kb.sqlite", timeout=60.0)
     for pat in [x for x in (str(source_name or "").strip()[:45], str(file_name or "").strip()[:45]) if len(x) >= 6]:
         for fp_s, h_s in cx.execute("SELECT file_path, file_hash FROM jobs WHERE (source_name LIKE ? OR file_name LIKE ?) ORDER BY rowid DESC", (f"%{pat}%", f"%{pat}%")).fetchall():
             if fp_s and Path(fp_s).exists(): cx.close(); return Path(fp_s)
@@ -1778,7 +1778,7 @@ def backfill_quotes_from_local_pdf(api_key: str, source_name: str, file_name: st
     import sqlite3, re, pymupdf
     pdf_p = find_local_pdf_for_source(source_name, file_name)
     if not pdf_p or not pdf_p.exists(): return {"pages_done": 0, "updated": 0, "remaining_cards": 0, "usd": 0.0, "error": "PDF не найден"}
-    cx = sqlite3.connect("knowledge_core/kb.sqlite", timeout=15); cx.row_factory = sqlite3.Row
+    cx = sqlite3.connect("knowledge_core/kb.sqlite", timeout=60.0); cx.row_factory = sqlite3.Row
     pat = f"%{str(source_name or '')[:42]}%" if len(str(source_name or "").strip()) >= 8 else f"%{str(file_name or '').replace('.pdf','')[:40]}%"
     rows = cx.execute("SELECT mf_id, page_num, fact_summary, source_tier, status, quality_notes, sources_json FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15 AND COALESCE(quality_notes,'') NOT LIKE '%quote_not_found%' ORDER BY page_num ASC, rowid ASC", (pat,)).fetchall()
     if not rows: cx.close(); return {"pages_done": 0, "updated": 0, "remaining_cards": 0, "usd": 0.0, "error": ""}

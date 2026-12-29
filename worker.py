@@ -25,7 +25,7 @@ def _acquire_singleton_lock() -> bool:
 
 def _open_cx():
     cx = ensure_jobs_schema()
-    cx.execute("PRAGMA busy_timeout = 30000")
+    cx.execute("PRAGMA busy_timeout=60.0")
     return cx
 
 def _hb_loop(job_id: str, stop_ev: threading.Event):
@@ -222,8 +222,12 @@ if __name__ == "__main__":
     if _acquire_singleton_lock():
         try:
             while True:
-                if not run_worker_once():
-                    time.sleep(2.0)
+                try:
+                    if not run_worker_once():
+                        time.sleep(2.0)
+                except Exception as _w_exc:
+                    print(f"[WORKER RETRY] {_w_exc}", flush=True)
+                    time.sleep(3.0)
         finally:
             try:
                 LOCK_PATH.unlink(missing_ok=True)
