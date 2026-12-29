@@ -1362,7 +1362,8 @@ def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20, 
     is_offpeak = False
     est_usd = round(ec["with_cache_usd"], 3)
     est_off_usd = round(ec["no_cache_usd"], 3)
-    est_min = round((rem_pages * sec_pg) / 60.0, 1)
+    _rem_ocr = int(round(rem_pages * ocr_ratio))
+    est_min = estimate_job_eta(max(0, rem_pages - _rem_ocr), _rem_ocr, ds_workers=4)
     auto_src = re.sub(r"\s+", " ", (doc[0].get_text("text")[:140] if tot > 0 else file_name)).strip() or file_name
     _dup_st = check_source_already_ingested(f_hash, file_name, ck.get("inherited_source") or auto_src)
     return {"file_hash": f_hash, "file_name": file_name, "total_pages": tot, "volumes": vols, "done_vols": done_v, "saved_cards": _dup_st["saved_cards"], "already_processed": _dup_st["already_processed"], "already_info": _dup_st["info"], "is_scan": ocr_ratio >= 0.25, "ocr_pct": round(ocr_ratio*100), "est_total_usd": est_usd, "est_total_byn": round(est_usd*3.25, 2), "est_off_usd": est_off_usd, "est_off_byn": round(est_off_usd*3.25, 2), "is_offpeak": is_offpeak, "est_total_min": est_min, "inherited_source": ck.get("inherited_source") or auto_src}
@@ -1825,3 +1826,26 @@ def backfill_quotes_from_local_pdf(api_key: str, source_name: str, file_name: st
     rem = cx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15 AND COALESCE(quality_notes,'') NOT LIKE '%quote_not_found%'", (pat,)).fetchone()[0]
     doc.close(); cx.close()
     return {"pages_done": len(t_pgs), "updated": upd_c, "remaining_cards": rem, "usd": b_usd, "error": ""}
+
+
+def estimate_job_eta(text_pages: int, ocr_pages: int, ds_workers: int = 4, completed_vol_mins: list = None, rem_vols_count: int = 0) -> float:
+    """Единая математическая модель прогноза времени (мин): медиана из ingest_runs по классу страниц + фактическая медиана текущих томов."""
+    import statistics
+    vols_done = [float(x) for x in (completed_vol_mins or []) if float(x) > 1.0]
+    if vols_done and rem_vols_count > 0:
+        med_vol = statistics.median(vols_done[-5:])
+        return round(max(0.5, med_vol * rem_vols_count), 1)
+    t_rates, o_rates = [], []
+    try:
+        from kb_engine.kb_storage import get_kb_conn
+        rows = get_kb_conn().execute("SELECT pages, elapsed_sec FROM ingest_runs WHERE pages >= 10 AND elapsed_sec > 0 ORDER BY rowid DESC LIMIT 40").fetchall()
+        for pg, sec in rows:
+            r = float(sec) / float(pg)
+            (o_rates if r >= 25.0 else t_rates).append(r)
+    except Exception:
+        pass
+    sec_text = statistics.median(t_rates) if t_rates else 11.0
+    sec_ocr = statistics.median(o_rates) if o_rates else 60.0
+    w_factor = 4.0 / max(1.0, float(ds_workers or 4))
+    tot_sec = (max(0, int(text_pages)) * sec_text + max(0, int(ocr_pages)) * sec_ocr) * w_factor
+    return round(max(0.5, tot_sec / 60.0), 1)
