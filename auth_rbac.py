@@ -1958,6 +1958,7 @@ def render_superadmin_cabinet() -> None:
                         st.session_state["bf_quotes_busy"] = True; st.rerun()
                     if _bf_busy:
                         import time as _tm_bf
+        kc_files = sorted(KC_DIR.glob("kb_*.jsonl"))
         try:
             from kb_engine.kb_storage import get_kb_conn as _gkc_i
             _icx = _gkc_i()
@@ -1985,12 +1986,16 @@ def render_superadmin_cabinet() -> None:
                 _ms = _mst.get("stats") or {}
                 _h_sc = json.loads(Path("knowledge_core/kb_validator_report.json").read_text(encoding="utf-8")).get("health_score", 100.0) if Path("knowledge_core/kb_validator_report.json").exists() else 100.0
                 _mc1.markdown(
-                    f"**{_st_ico} Фоновый конвейер ИИ-аудита и самооптимизации БД (Индекс здоровья БД: {_h_sc}% 🟢):**\n\n"
-                    f"`{_mst.get('stage_name', 'Ожидание')}`\n\n"
-                    f"**Накопительный отчёт:**\n\n"
-                    f"гигиена **+{_ms.get('hygiene_fixed',0)}** · цитаты **+{_ms.get('quotes_added',0)}** · "
-                    f"подтв. карт. **+{_ms.get('cards_confirmed',0)}** · архив **+{_ms.get('cards_deprecated',0)}** · "
-                    f"актив. гипотез **+{_ms.get('hyp_activated',0)}** · альт. пар **+{_ms.get('alts_added',0)}**"
+                    f"<div style='line-height:1.38;'>"
+                    f"<b>{_st_ico} Фоновый конвейер ИИ-аудита и самооптимизации БД</b><br>"
+                    f"<b>(Индекс здоровья БД: {_h_sc}% 🟢):</b><br>"
+                    f"<code style='font-size:0.86rem;'>{_mst.get('stage_name', 'Ожидание')}</code><br>"
+                    f"<b style='display:inline-block;margin-top:4px;'>Накопительный отчёт:</b><br>"
+                    f"гигиена <b>+{_ms.get('hygiene_fixed',0)}</b> · цитаты <b>+{_ms.get('quotes_added',0)}</b> · "
+                    f"подтв. карт. <b>+{_ms.get('cards_confirmed',0)}</b> · архив <b>+{_ms.get('cards_deprecated',0)}</b> · "
+                    f"актив. гипотез <b>+{_ms.get('hyp_activated',0)}</b> · альт. пар <b>+{_ms.get('alts_added',0)}</b>"
+                    f"</div>",
+                    unsafe_allow_html=True,
                 )
                 if _mc2.button("▶️ Запустить / Продолжить", key="maint_start_btn", type=("primary" if _is_en else "secondary"), use_container_width=True):
                     _mst["enabled"] = True; _mst["unread_alert"] = ""; save_maint_state(_mst)
