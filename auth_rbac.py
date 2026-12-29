@@ -1427,7 +1427,11 @@ def render_superadmin_cabinet() -> None:
                 _def_rate = round(_cur_v_el + _cur_v_rem, 1) if (_cur_v_el + _cur_v_rem) > 2.0 else (21.5 if _is_ocr_now else 4.5)
                 _fresh_rate = (sum(_fresh_mins[-3:]) / len(_fresh_mins[-3:])) if _fresh_mins else _def_rate
                 _avg_v = ((_revisit_n * 2.5 + _fresh_n * _fresh_rate) / max(1, len(_rem_vols))) if _rem_vols else _def_rate
-                _rem_min = max(0.5, round(max(0.0, _pg_tot - _eff_pgs) * (_el_min / max(1.0, _eff_pgs)), 1)) if _rep_d else round(max(1.0, (int(_jtot_t or 1) - int(_jcur_t or 0)) * _avg_v - _cur_v_el), 1)
+                _init_est = float(_rep_d.get("est_min") or st.session_state.get("last_prescan_est_min") or 0.0)
+                if _pg_done == 0 and not _v_mins and _init_est > 1.0:
+                    _rem_min = max(0.5, round(_init_est - _el_min, 1))
+                else:
+                    _rem_min = max(0.5, round(max(0.0, _pg_tot - _eff_pgs) * (_el_min / max(1.0, _eff_pgs)), 1)) if _rep_d else round(max(1.0, (int(_jtot_t or 1) - int(_jcur_t or 0)) * _avg_v - _cur_v_el), 1)
                 _fin_hm = (datetime.now() + timedelta(minutes=_rem_min)).strftime("%H:%M")
                 _eta_txt = f"Файлов: {_jcur_t}/{_jtot_t} (~{int(_eff_pgs)}/{_pg_tot} стр.) | Прошло: {round(_el_min, 1)} мин | Осталось: ~{_rem_min} мин (финиш ~{_fin_hm} Минск)"
                 st.info(f"⚙️ **Фоновый конвейер (`{_jid_t}`):** {_jstep_t} — {_st_lbl}")
