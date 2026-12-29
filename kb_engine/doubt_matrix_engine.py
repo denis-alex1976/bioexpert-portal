@@ -79,9 +79,14 @@ def _resolve_metric_ref(m_name: str, al: Dict[str, Any], core_refs: Dict[str, Tu
     if (str(al.get("reference_source") or "").startswith("biochem_") or str(al.get("reference_source") or "").startswith("MF-")) and b_code in core_refs:
         return core_refs[b_code][0], core_refs[b_code][1], "v6.4_main"
     for ac in (al.get("kb_analytes") or [m_name]):
-        r = cx.execute("SELECT MIN(min_val), MAX(max_val) FROM metrics WHERE LOWER(analyte_canon)=LOWER(?) AND status IN ('verified','confirmed','partially_confirmed') AND (LOWER(IFNULL(species,'')) LIKE '%???%' OR LOWER(IFNULL(species,'')) LIKE '%cattle%' OR LOWER(IFNULL(species,'')) LIKE '%?????%' OR TRIM(IFNULL(species,''))='')", (ac,)).fetchone()
+        r = cx.execute(
+            "SELECT MIN(min_val), MAX(max_val) FROM metrics "
+            "WHERE LOWER(analyte_canon)=LOWER(?) AND status IN ('verified','confirmed','partially_confirmed') "
+            "AND species_shard IN ('cattle','general') AND COALESCE(NULLIF(matrix_type,''),'serum')='serum'",
+            (ac,),
+        ).fetchone()
         if r and r[0] is not None and r[1] is not None and float(r[1]) > float(r[0]):
-            return float(r[0]), float(r[1]), "kb_metrics"
+            return float(r[0]), float(r[1]), "kb_metrics_serum"
     fb = al.get("fallback_ref")
     if isinstance(fb, list) and len(fb) == 2: return float(fb[0]), float(fb[1]), "fallback_ref"
     return None, None, "none"
@@ -158,9 +163,20 @@ def evaluate_active_hypotheses(protocol_obj: Dict[str, Any], tech_grp_label: str
             else: continue
             share = round((aff_an / max(1, tst_an)) * 100.0, 1) if (st_ev == "core_matched" and tst_an >= 5) else None
             alts_lbl = [id_meta.get(r["alternative_id"], r["alternative_id"]) for r in cx.execute("SELECT alternative_id FROM hypothesis_alternatives WHERE hypothesis_id=?", (h["hypothesis_id"],)).fetchall()]
+            ev_weights, act_protos, best_grade = [], [], "C"
+            g_map = {"A": 1.5, "B": 1.25, "C": 1.0, "D": 0.7}
+            if srcs:
+                ph = ",".join("?" for _ in srcs)
+                for cr in cx.execute(f"SELECT evidence_grade, actionable_protocol FROM cards WHERE mf_id IN ({ph}) AND status != 'deprecated'", srcs).fetchall():
+                    g = str(cr["evidence_grade"] or "C")
+                    ev_weights.append(g_map.get(g, 1.0))
+                    if g < best_grade: best_grade = g
+                    ap_s = str(cr["actionable_protocol"] or "").strip()
+                    if ap_s and ap_s not in act_protos and len(act_protos) < 3: act_protos.append(ap_s)
+            ev_w = round(sum(ev_weights) / len(ev_weights), 2) if ev_weights else 1.0
             td = json.loads(h["title_json"] or "{}"); tru = td.get("ru") or td.get("en") or h["code"]
-            results.append({"hypothesis_id": h["hypothesis_id"], "code": h["code"], "title_ru": tru, "eval_state": st_ev, "markers_dev": len(dev_m), "markers_tested": len(tst_m), "markers_total": len(core_s), "part_supp_animals": p_supp_an, "part_ref_animals": p_ref_an, "condition_context": ctx, "is_general_ctx": (ctx == "general"), "ruleset_version": h["ruleset_version"], "animals_matched": aff_an, "animals_tested": tst_an, "animals_total": len(animals), "share_pct": share, "ci_95": wilson_ci_95(aff_an, max(1, tst_an)), "core_hits": chits, "supp_hits": shits, "refut_hits": list(dict.fromkeys(cnorms + rhits)), "alternatives": alts_lbl, "missing_hints": [x for x in miss_h if not str(x.get("why") or "").startswith("[")], "missing_in_protocol": mproto, "source_mf_ids": srcs, "engine_aligned": any(tok in eng_blob for tok in tru.lower().split()[:2] if len(tok) > 4)})
-        return sorted(results, key=lambda x: ({"core_matched": 0, "core_partial_support": 1, "core_partial_refuted": 2}[x["eval_state"]], -(x["share_pct"] or 0.0)))
+            results.append({"hypothesis_id": h["hypothesis_id"], "code": h["code"], "title_ru": tru, "eval_state": st_ev, "markers_dev": len(dev_m), "markers_tested": len(tst_m), "markers_total": len(core_s), "part_supp_animals": p_supp_an, "part_ref_animals": p_ref_an, "condition_context": ctx, "is_general_ctx": (ctx == "general"), "ruleset_version": h["ruleset_version"], "animals_matched": aff_an, "animals_tested": tst_an, "animals_total": len(animals), "share_pct": share, "ci_95": wilson_ci_95(aff_an, max(1, tst_an)), "core_hits": chits, "supp_hits": shits, "refut_hits": list(dict.fromkeys(cnorms + rhits)), "alternatives": alts_lbl, "missing_hints": [x for x in miss_h if not str(x.get("why") or "").startswith("[")], "missing_in_protocol": mproto, "source_mf_ids": srcs, "evidence_grade": best_grade, "evidence_weight": ev_w, "actionable_protocols": act_protos, "engine_aligned": any(tok in eng_blob for tok in tru.lower().split()[:2] if len(tok) > 4)})
+        return sorted(results, key=lambda x: ({"core_matched": 0, "core_partial_support": 1, "core_partial_refuted": 2}[x["eval_state"]], -((x["share_pct"] or 0.0) * x.get("evidence_weight", 1.0))))
     finally: cx.close()
 
 def _save_clinician_observation(user_login: str, hypothesis_id: str, code: str, action: str, reason: str, ctx_obj: Dict[str, Any]) -> None:
