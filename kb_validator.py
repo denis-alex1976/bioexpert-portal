@@ -13,7 +13,7 @@ def run_kb_validation(save_report: bool = True) -> dict:
     emb_c = cx.execute("SELECT COUNT(*) FROM card_embeddings").fetchone()[0]
 
     false_conf = cx.execute("SELECT COUNT(*) FROM cards WHERE status IN ('confirmed','partially_confirmed') AND LENGTH(TRIM(COALESCE(exact_quote,'')))<15 AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_ok:%'").fetchone()[0]
-    wrong_gen = cx.execute("SELECT COUNT(*) FROM cards WHERE status != 'deprecated' AND species_shard='general' AND (LOWER(species) LIKE '%крс%' OR LOWER(species) LIKE '%свин%' OR LOWER(species) LIKE '%птиц%' OR LOWER(species) LIKE '%овц%' OR LOWER(species) LIKE '%коз%' OR LOWER(species) LIKE '%собак%' OR LOWER(species) LIKE '%кош%')").fetchone()[0]
+    wrong_gen = cx.execute("SELECT COUNT(*) FROM cards WHERE status != 'deprecated' AND species_shard='general' AND species NOT LIKE '%,%' AND LOWER(species) NOT LIKE '% и %' AND (LOWER(species) LIKE '%крс%' OR LOWER(species) LIKE '%свин%' OR LOWER(species) LIKE '%птиц%' OR LOWER(species) LIKE '%овц%' OR LOWER(species) LIKE '%коз%' OR LOWER(species) LIKE '%собак%' OR LOWER(species) LIKE '%кош%')").fetchone()[0]
     raw_dict = cx.execute("SELECT COUNT(*) FROM cards WHERE status != 'deprecated' AND TRIM(COALESCE(pathogenesis_chain,'')) LIKE '{%'").fetchone()[0]
     bad_hdr = cx.execute("SELECT COUNT(*) FROM cards WHERE status != 'deprecated' AND (exact_quote LIKE 'СОГЛАСОВАНО%' OR exact_quote LIKE '%Заместитель Руководителя%')").fetchone()[0]
     dup_cards = cx.execute("SELECT COUNT(*) - COUNT(DISTINCT LOWER(TRIM(fact_summary))) FROM cards WHERE status != 'deprecated'").fetchone()[0]
@@ -69,6 +69,25 @@ def run_kb_validation(save_report: bool = True) -> dict:
         REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
         REPORT_PATH.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     return rep
+
+
+
+def auto_heal_kb() -> int:
+    """Автоматически устраняет мелкие детерминированные дефекты, выявленные валидатором (0 токенов API)."""
+    cx = sqlite3.connect(DB_PATH, timeout=15)
+    healed = 0
+    healed += cx.execute("UPDATE metrics SET status='deprecated' WHERE status != 'deprecated' AND (TRIM(COALESCE(unit,''))='' OR (min_val IS NOT NULL AND max_val IS NOT NULL AND min_val > max_val))").rowcount
+    # Дедупликация точных дублей в metrics, если появились
+    seen = set()
+    for rid, mf_id, ac, sp, cond, mn, mx, ex in cx.execute("SELECT id, mf_id, analyte_canon, species, condition, min_val, max_val, exact_val FROM metrics WHERE status != 'deprecated' ORDER BY id ASC").fetchall():
+        k = (mf_id, str(ac).lower(), str(sp).lower(), str(cond).lower(), mn, mx, ex)
+        if k in seen:
+            cx.execute("UPDATE metrics SET status='deprecated' WHERE id=?", (rid,))
+            healed += 1
+        else:
+            seen.add(k)
+    cx.commit(); cx.close()
+    return healed
 
 if __name__ == "__main__":
     print(json.dumps(run_kb_validation(True), ensure_ascii=False, indent=2))

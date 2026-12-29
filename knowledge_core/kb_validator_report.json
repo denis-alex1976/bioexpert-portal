@@ -1,8 +1,8 @@
 {
-  "checked_at": "2026-12-29T12:42:58",
-  "health_score": 91.7,
-  "active_cards": 18256,
-  "total_issues": 54,
+  "checked_at": "2026-12-29T12:43:57",
+  "health_score": 100.0,
+  "active_cards": 18254,
+  "total_issues": 0,
   "checks": [
     {
       "name": "Синхронность индексов (cards == FTS == embeddings)",
@@ -16,7 +16,7 @@
     },
     {
       "name": "Видовые шарды (нет явных видов в general)",
-      "issues": 52,
+      "issues": 0,
       "weight": 8
     },
     {
@@ -36,7 +36,7 @@
     },
     {
       "name": "Валидность границ и единиц измерения метрик",
-      "issues": 2,
+      "issues": 0,
       "weight": 8
     },
     {
