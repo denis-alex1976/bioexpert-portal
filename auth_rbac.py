@@ -1963,13 +1963,29 @@ def render_superadmin_cabinet() -> None:
                 _loc_pdf = find_local_pdf_for_source(_sn_r, _fn_r)
                 _no_q_cnt = _rcx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15 AND COALESCE(quality_notes,'') NOT LIKE '%quote_not_found%'", (_q_pat,)).fetchone()[0]
                 if st.session_state.get("bf_quotes_msg") and st.session_state.get("bf_quotes_msg_id") == _r[0]: st.success(st.session_state["bf_quotes_msg"])
-                if _loc_pdf and _no_q_cnt > 0:
+                if _no_q_cnt > 0:
                     _bf_busy = bool(st.session_state.get("bf_quotes_busy", False))
                     _est_bm, _est_bu = max(0.2, round(_no_q_cnt * 0.005, 1)), round(_no_q_cnt * 0.00012, 4)
-                    if st.button("⏳ Доизвлечение цитат..." if _bf_busy else f"📎 Доизвлечь оригинальные цитаты из PDF ({_no_q_cnt} карт. · ~{_est_bm} мин · ~${_est_bu:.4f})", disabled=_bf_busy, key=f"bf_q_btn_{_r[0]}"):
-                        st.session_state["bf_quotes_busy"] = True; st.rerun()
-                    if _bf_busy:
-                        import time as _tm_bf
+                    _up_bf_pdf = None
+                    if not _loc_pdf:
+                        _up_bf_pdf = st.file_uploader(f"Укажите PDF-файл источника для добора {_no_q_cnt} цитат:", type=["pdf"], key=f"bf_up_pdf_{_r[0]}")
+                        if _up_bf_pdf is not None:
+                            _q_dir = Path("backups/_job_queue"); _q_dir.mkdir(parents=True, exist_ok=True)
+                            _saved_p = _q_dir / _up_bf_pdf.name
+                            _saved_p.write_bytes(_up_bf_pdf.getvalue())
+                            _loc_pdf = str(_saved_p)
+                    if _loc_pdf:
+                        if st.button("⏳ Доизвлечение цитат..." if _bf_busy else f"📎 Доизвлечь оригинальные цитаты из PDF ({_no_q_cnt} карт. · ~{_est_bm} мин · ~${_est_bu:.4f})", disabled=_bf_busy, key=f"bf_q_btn_{_r[0]}"):
+                            st.session_state["bf_quotes_busy"] = True; st.rerun()
+                        if _bf_busy:
+                            import time as _tm_bf
+                            _t0_bf = _tm_bf.time()
+                            with st.spinner(f"Извлечение дословных цитат из PDF ({_no_q_cnt} карт.)..."):
+                                _bf_res = backfill_quotes_from_local_pdf(_loc_pdf, _q_pat, _ld_k_bf(), workers=4)
+                            st.session_state["bf_quotes_busy"] = False
+                            st.session_state["bf_quotes_msg_id"] = _r[0]
+                            st.session_state["bf_quotes_msg"] = f"Готово за {round((_tm_bf.time()-_t0_bf)/60.0, 1)} мин: добавлено цитат {_bf_res.get('added', 0)}, не найдено в тексте {_bf_res.get('not_found', 0)}."
+                            st.rerun()
         kc_files = sorted(KC_DIR.glob("kb_*.jsonl"))
         try:
             from kb_engine.kb_storage import get_kb_conn as _gkc_i
