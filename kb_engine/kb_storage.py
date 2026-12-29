@@ -608,6 +608,18 @@ def sanitize_card_record(card: Dict[str, Any]) -> Dict[str, Any]:
         found_s = [lbl for lbl, kws in sign_d if any(w in blob_s for w in kws)]
         if found_s:
             c["clinical_signs"] = ", ".join(found_s)
+    blob_all = f"{c.get('fact_summary') or ''} {c.get('pathogenesis_chain') or ''} {c.get('age_group') or ''}".lower()
+    if not c.get("matrix_type"):
+        for mc, kws in [("colostrum", ("молозив", "colostrum")), ("milk", ("молок", "milk")), ("urine", ("моч", "urine")), ("rumen_fluid", ("рубец", "рубц", "rumen")), ("feed", ("корм", "рацион", "diet", "feed")), ("serum", ("сыворот", "плазм", "кров", "serum", "plasma", "blood"))]:
+            if any(w in blob_all for w in kws):
+                c["matrix_type"] = mc; break
+    if not c.get("lifecycle_stage") or c.get("lifecycle_stage") == "general":
+        for sc, kws in [("dry_close_up", ("предотёл", "предотел", "close-up", "prepartum")), ("dry_early", ("сухостой", "dry cow")), ("fresh_0_21", ("новотел", "послеотёл", "postpartum", "fresh cow")), ("calf_neonatal", ("новорожден", "neonatal")), ("calf_weaning", ("телят", "calf", "weaning"))]:
+            if any(w in blob_all for w in kws):
+                c["lifecycle_stage"] = sc; break
+    if not c.get("evidence_grade"):
+        t_v = str(c.get("source_tier") or "tier_3")
+        c["evidence_grade"] = "A" if t_v == "tier_1" else ("B" if t_v == "tier_2" else ("C" if t_v == "tier_3" else "D"))
     return c
 
 
@@ -641,4 +653,13 @@ def sanitize_metric_record(m: Dict[str, Any]) -> Dict[str, Any]:
             rec["module_code"] = "biochem_cattle" if sh == "cattle" else "biochem_general"
         elif ac_norm.lower() in ("crude_protein", "metabolizable_energy", "nel", "crude_fiber", "ndf", "adf", "lysine", "methionine", "tryptophan", "threonine", "arginine"):
             rec["module_code"] = "rations_cattle" if sh == "cattle" else "rations_general"
+    blob_m = f"{rec.get('condition') or ''} {rec.get('age_group') or ''} {rec.get('unit') or ''}".lower()
+    if not rec.get("matrix_type"):
+        for mc, kws in [("colostrum", ("молозив", "colostrum")), ("milk", ("молок", "milk")), ("urine", ("моч", "urine")), ("rumen_fluid", ("рубец", "рубц", "rumen")), ("feed", ("корм", "рацион", "dmi", "feed", "diet", "мдж/кг")), ("serum", ("сыворот", "плазм", "кров", "serum", "plasma", "ммоль/л", "мкмоль/л", "мэкв/л", "ед/л", "г/л"))]:
+            if any(w in blob_m for w in kws):
+                rec["matrix_type"] = mc; break
+    if not rec.get("lifecycle_stage") or rec.get("lifecycle_stage") == "general":
+        for sc, kws in [("dry_close_up", ("предотёл", "предотел", "close-up", "prepartum")), ("dry_early", ("сухостой", "dry cow")), ("fresh_0_21", ("новотел", "послеотёл", "postpartum", "fresh cow")), ("calf_neonatal", ("новорожден", "neonatal")), ("calf_weaning", ("телят", "calf", "weaning"))]:
+            if any(w in blob_m for w in kws):
+                rec["lifecycle_stage"] = sc; break
     return rec
