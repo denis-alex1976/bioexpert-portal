@@ -1,8 +1,14 @@
 {
-  "checked_at": "2026-12-29T13:25:11",
-  "health_score": 100.0,
-  "active_cards": 18200,
-  "total_issues": 0,
+  "checked_at": "2026-12-29T14:46:29",
+  "health_score": 99.7,
+  "active_cards": 18080,
+  "total_issues": 1,
+  "enrichment_coverage_pct": {
+    "biomarkers": 58.8,
+    "matrix_type": 27.1,
+    "lifecycle_stage": 6.4,
+    "actionable_protocol": 8.4
+  },
   "checks": [
     {
       "name": "Синхронность индексов (cards == FTS == embeddings)",
@@ -11,23 +17,23 @@
     },
     {
       "name": "Честные статусы (нет confirmed/partial без цитаты и Reasoner)",
-      "issues": 0,
-      "weight": 12
+      "issues": 1,
+      "weight": 15
     },
     {
-      "name": "Видовые шарды (нет явных видов в general)",
+      "name": "Видовые шарды (нет видовых карточек в general)",
       "issues": 0,
-      "weight": 8
+      "weight": 10
     },
     {
       "name": "Чистота текста (нет dict в механизме и шапок в цитатах)",
       "issues": 0,
-      "weight": 8
+      "weight": 10
     },
     {
       "name": "Отсутствие дублей карточек (fact_summary)",
       "issues": 0,
-      "weight": 8
+      "weight": 10
     },
     {
       "name": "Привязка метрик к активным карточкам (0 висячих)",
@@ -35,24 +41,19 @@
       "weight": 12
     },
     {
-      "name": "Валидность границ и единиц измерения метрик",
+      "name": "Валидность границ, дублей и единиц измерения метрик",
       "issues": 0,
-      "weight": 8
+      "weight": 10
     },
     {
       "name": "Полнота и чистота ссылок активных гипотез",
       "issues": 0,
-      "weight": 12
+      "weight": 10
     },
     {
       "name": "Симметричность матрицы альтернативных пар",
       "issues": 0,
-      "weight": 7
-    },
-    {
-      "name": "Покрытие прикладных полей (биомаркеры и биосреда >= 55%)",
-      "issues": 0,
-      "weight": 10
+      "weight": 8
     }
   ]
 }

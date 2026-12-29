@@ -573,6 +573,8 @@ def sanitize_card_record(card: Dict[str, Any]) -> Dict[str, Any]:
         matched = [sh for sh, kws in sp_rules if any(w in sp_low for w in kws)]
         if len(matched) == 1:
             c["species_shard"] = matched[0]
+        elif len(matched) > 1:
+            c["species_shard"] = "multi_species"
     pc = str(c.get("pathogenesis_chain") or "").strip()
     if pc.startswith("{") and pc.endswith("}"):
         try:
@@ -610,7 +612,7 @@ def sanitize_card_record(card: Dict[str, Any]) -> Dict[str, Any]:
             c["clinical_signs"] = ", ".join(found_s)
     blob_all = f"{c.get('fact_summary') or ''} {c.get('pathogenesis_chain') or ''} {c.get('age_group') or ''}".lower()
     if not c.get("matrix_type"):
-        for mc, kws in [("colostrum", ("молозив", "colostrum")), ("milk", ("молок", "milk")), ("urine", ("моч", "urine")), ("rumen_fluid", ("рубец", "рубц", "rumen")), ("feed", ("корм", "рацион", "diet", "feed")), ("serum", ("сыворот", "плазм", "кров", "serum", "plasma", "blood"))]:
+        for mc, kws in [("colostrum", ("молозив", "colostrum")), ("serum", ("сыворот", "плазм", "в крови", "биохимич", "serum", "plasma", "blood")), ("urine", ("в моче", "кетонури", "urine")), ("rumen_fluid", ("рубцов", "ацидоз рубца", "rumen")), ("milk", ("в молоке", "состав молока", "удой", "in milk")), ("feed", ("в корме", "в рационе", "dmi", "dietary")), ("tissue", ("в печени", "в мышцах", "hepatic", "tissue"))]:
             if any(w in blob_all for w in kws):
                 c["matrix_type"] = mc; break
     c.setdefault("lifecycle_stage", "general")
