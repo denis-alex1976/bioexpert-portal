@@ -1,0 +1,155 @@
+import os, sys, time, json, sqlite3, subprocess
+from pathlib import Path
+from datetime import datetime
+
+STATE_FILE = Path("knowledge_core/kb_maintenance_state.json")
+EVENTS_FILE = Path("knowledge_core/kb_maintenance_events.jsonl")
+PID_FILE = Path("backups/_job_queue/kb_maint.pid")
+DB_PATH = "knowledge_core/kb.sqlite"
+
+def load_maint_state() -> dict:
+    default = {
+        "enabled": True, "status": "idle", "stage_idx": 1, "stage_name": "Ожидание запуска",
+        "trigger_reason": "", "started_at": "", "updated_at": "", "last_completed_at": "",
+        "stats": {"hygiene_fixed": 0, "quotes_added": 0, "cards_confirmed": 0, "cards_deprecated": 0, "hyp_activated": 0, "alts_added": 0},
+        "last_report": "", "unread_alert": "",
+    }
+    if STATE_FILE.exists():
+        try: default.update(json.loads(STATE_FILE.read_text(encoding="utf-8")))
+        except Exception: pass
+    return default
+
+def save_maint_state(st: dict):
+    st["updated_at"] = datetime.now().isoformat()
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    STATE_FILE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+
+def log_maint_event(msg: str, level: str = "info"):
+    EVENTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with EVENTS_FILE.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"ts": datetime.now().isoformat(timespec="seconds"), "level": level, "msg": msg}, ensure_ascii=False) + "\n")
+
+def is_worker_busy() -> bool:
+    try:
+        cx = sqlite3.connect(DB_PATH, timeout=5)
+        cnt = cx.execute("SELECT COUNT(*) FROM jobs WHERE status='running'").fetchone()[0]
+        cx.close(); return cnt > 0
+    except Exception: return False
+
+def ensure_maintenance_daemon_running(trigger_reason: str = "Автозапуск платформы"):
+    PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    if PID_FILE.exists():
+        try:
+            pid = int(PID_FILE.read_text(encoding="utf-8").strip())
+            res = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True)
+            if str(pid) in res.stdout: return False
+        except Exception: pass
+    st = load_maint_state()
+    if not st.get("enabled", True): return False
+    st["trigger_reason"] = trigger_reason
+    save_maint_state(st)
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve())], creationflags=0x00000008)
+    return True
+
+def _step_hygiene() -> int:
+    from kb_engine.kb_storage import sanitize_card_record
+    cx = sqlite3.connect(DB_PATH, timeout=15); cx.row_factory = sqlite3.Row; fixed = 0
+    for r in cx.execute("SELECT * FROM cards WHERE status != 'deprecated' AND (species_shard='general' OR TRIM(COALESCE(clinical_signs,''))='' OR TRIM(COALESCE(matrix_type,''))='') LIMIT 400").fetchall():
+        rd = dict(r); clean = sanitize_card_record(rd)
+        if clean.get("species_shard") != rd.get("species_shard") or clean.get("clinical_signs") != rd.get("clinical_signs") or clean.get("matrix_type") != rd.get("matrix_type"):
+            cx.execute("UPDATE cards SET species_shard=?, clinical_signs=?, matrix_type=?, lifecycle_stage=?, evidence_grade=? WHERE mf_id=?",
+                       (clean.get("species_shard"), clean.get("clinical_signs",""), clean.get("matrix_type",""), clean.get("lifecycle_stage","general"), clean.get("evidence_grade","C"), rd["mf_id"]))
+            cx.execute("UPDATE metrics SET species_shard=? WHERE mf_id=?", (clean.get("species_shard"), rd["mf_id"]))
+            fixed += 1
+    cx.commit(); cx.close(); return fixed
+
+def _step_backfill_quotes(api_key: str) -> int:
+    from pilot_kb_lab import backfill_quotes_from_local_pdf
+    cx = sqlite3.connect(DB_PATH, timeout=10)
+    jobs = cx.execute("SELECT DISTINCT source_name, file_name FROM jobs WHERE status='completed' ORDER BY rowid DESC LIMIT 15").fetchall()
+    cx.close()
+    for sn, fn in jobs:
+        rb = backfill_quotes_from_local_pdf(api_key, sn or "", fn or "", max_pages_batch=4)
+        if rb.get("pages_done", 0) > 0: return int(rb.get("updated", 0))
+    return 0
+
+def _step_reasoner_cards(api_key: str) -> tuple:
+    from pilot_kb_lab import audit_kb_conflicts_and_unverified_with_reasoner
+    cx = sqlite3.connect(DB_PATH, timeout=10)
+    for st_n, sh in [("conflict", "cattle"), ("conflict", "Все"), ("unverified", "cattle"), ("unverified", "Все"), ("partially_confirmed", "cattle"), ("partially_confirmed", "Все")]:
+        q = "SELECT COUNT(*) FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep_final:%'"
+        p = [st_n] + (["cattle"] if sh == "cattle" else [])
+        if sh == "cattle": q += " AND species_shard=?"
+        if st_n == "partially_confirmed": q += " AND LENGTH(TRIM(COALESCE(exact_quote,''))) >= 15"
+        if cx.execute(q, p).fetchone()[0] > 0:
+            cx.close()
+            rc = audit_kb_conflicts_and_unverified_with_reasoner(api_key, target_status=st_n, batch_size=8, species_shard=sh)
+            return int(rc.get("checked", 0)), int(rc.get("confirmed", 0)), int(rc.get("deprecated", 0)), f"{st_n} ({sh})"
+    cx.close(); return 0, 0, 0, ""
+
+def _step_review_hypotheses(api_key: str) -> int:
+    from pilot_kb_lab import review_draft_hypotheses_with_reasoner
+    cx = sqlite3.connect(DB_PATH, timeout=10)
+    cnt = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft'").fetchone()[0]
+    cx.close()
+    return int((review_draft_hypotheses_with_reasoner(api_key, batch_size=6) or {}).get("activated", 0)) if cnt > 0 else 0
+
+def _step_rebuild_alternatives() -> int:
+    cx = sqlite3.connect(DB_PATH, timeout=15)
+    act = cx.execute("SELECT hypothesis_id, condition_context, core_signs_json FROM hypotheses WHERE status='active'").fetchall()
+    ex = {(r[0], r[1]) for r in cx.execute("SELECT hypothesis_id, alternative_id FROM hypothesis_alternatives").fetchall()}
+    added = 0
+    for i in range(len(act)):
+        for j in range(i + 1, len(act)):
+            h1, ctx1, s1 = act[i]; h2, ctx2, s2 = act[j]
+            if (h1, h2) in ex or ctx1 != ctx2: continue
+            try: inter = {str(x).lower() for x in json.loads(s1 or "[]")} & {str(x).lower() for x in json.loads(s2 or "[]")}
+            except Exception: continue
+            if len(inter) >= 2:
+                note = json.dumps({"note": f"Общие маркеры ({', '.join(sorted(inter)[:3])})"}, ensure_ascii=False)
+                cx.execute("INSERT OR IGNORE INTO hypothesis_alternatives VALUES (?, ?, 0.15, ?)", (h1, h2, note))
+                cx.execute("INSERT OR IGNORE INTO hypothesis_alternatives VALUES (?, ?, 0.15, ?)", (h2, h1, note))
+                ex.add((h1, h2)); ex.add((h2, h1)); added += 1
+    cx.commit(); cx.close(); return added
+
+def run_daemon_loop():
+    PID_FILE.parent.mkdir(parents=True, exist_ok=True); PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
+    from pilot_kb_lab import load_deepseek_api_key
+    st = load_maint_state()
+    if not st.get("started_at"): st["started_at"] = datetime.now().isoformat()
+    log_maint_event(f"Фоновый авто-аудит запущен ({st.get('trigger_reason') or 'штатный цикл'})")
+    try:
+        while True:
+            st = load_maint_state()
+            if not st.get("enabled", True):
+                st["status"] = "paused_user"; st["stage_name"] = "Приостановлен пользователем"; save_maint_state(st); time.sleep(15); continue
+            if is_worker_busy():
+                st["status"] = "paused_worker"; st["stage_name"] = "⏸ Пауза: уступает ресурсы воркеру книг"; save_maint_state(st); time.sleep(20); continue
+            api_key = load_deepseek_api_key(); st["status"] = "running"
+            st["stage_idx"] = 1; st["stage_name"] = "Этап 1/5: Гигиена БД"; save_maint_state(st)
+            fx = _step_hygiene()
+            if fx > 0: st["stats"]["hygiene_fixed"] += fx; save_maint_state(st)
+            st["stage_idx"] = 2; st["stage_name"] = "Этап 2/5: Доизвлечение цитат из PDF"; save_maint_state(st)
+            qu = _step_backfill_quotes(api_key)
+            if qu > 0: st["stats"]["quotes_added"] += qu; save_maint_state(st); time.sleep(2); continue
+            st["stage_idx"] = 3; st["stage_name"] = "Этап 3/5: ИИ-арбитр Reasoner (карточки + метрики)"; save_maint_state(st)
+            chk, ok_c, dep_c, sub_lbl = _step_reasoner_cards(api_key)
+            if chk > 0:
+                st["stats"]["cards_confirmed"] += ok_c; st["stats"]["cards_deprecated"] += dep_c
+                st["stage_name"] = f"Этап 3/5: Reasoner [{sub_lbl}] (+{ok_c} подтв. / +{dep_c} архив)"
+                save_maint_state(st); time.sleep(3); continue
+            st["stage_idx"] = 4; st["stage_name"] = "Этап 4/5: Консилиум гипотез (draft -> active)"; save_maint_state(st)
+            ha = _step_review_hypotheses(api_key)
+            if ha > 0: st["stats"]["hyp_activated"] += ha; save_maint_state(st); time.sleep(3); continue
+            st["stage_idx"] = 5; st["stage_name"] = "Этап 5/5: Матрица альтернативных пар"; save_maint_state(st)
+            aa = _step_rebuild_alternatives()
+            if aa > 0: st["stats"]["alts_added"] += aa
+            s = st["stats"]
+            rep = f"Авто-аудит завершён ({datetime.now().strftime('%d.%m %H:%M')}): гигиена +{s['hygiene_fixed']}, цитаты +{s['quotes_added']}, подтв. карт. +{s['cards_confirmed']}, архив +{s['cards_deprecated']}, гипотез +{s['hyp_activated']}, альт. пар +{s['alts_added']}."
+            st["status"] = "completed_idle"; st["stage_name"] = "✅ Все 5 этапов выполнены (ожидание новых данных)"; st["last_completed_at"] = datetime.now().isoformat(); st["last_report"] = rep; st["unread_alert"] = rep
+            save_maint_state(st); log_maint_event(rep, "success"); time.sleep(60)
+    finally:
+        PID_FILE.unlink(missing_ok=True)
+
+if __name__ == "__main__":
+    run_daemon_loop()
