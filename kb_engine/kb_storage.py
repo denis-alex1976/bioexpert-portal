@@ -553,3 +553,43 @@ def ensure_runtime_tables(db_path: str | pathlib.Path = "knowledge_core/kb.sqlit
         cx.commit()
     finally:
         cx.close()
+
+
+def sanitize_card_record(card: Dict[str, Any]) -> Dict[str, Any]:
+    """Входной барьер качества карточки перед записью в kb.sqlite: исправляет видовой шард, чистит dict в механизме и шапки Россельхознадзора."""
+    import ast, re
+    c = dict(card)
+    sp_low = str(c.get("species") or "").lower()
+    cur_sh = str(c.get("species_shard") or "general").strip()
+    if cur_sh in ("", "general"):
+        sp_rules = [
+            ("cattle", ("крс", "коров", "телят", "бычк", "нетел", "bovine", "cattle", "dairy", "calf")),
+            ("swine", ("свин", "порос", "хряк", "свиномат", "swine", "pig", "porcine")),
+            ("poultry", ("птиц", "кур", "цыпл", "бройлер", "индейк", "уток", "гус", "poultry", "chicken", "avian")),
+            ("small_ruminants", ("овц", "овец", "коз", "ягнят", "мрс", "sheep", "goat", "ovine", "caprine")),
+            ("equine", ("лошад", "жереб", "кобыл", "equine", "horse")),
+            ("pets", ("собак", "кош", "щен", "кот", "canine", "feline", "dog", "cat")),
+        ]
+        matched = [sh for sh, kws in sp_rules if any(w in sp_low for w in kws)]
+        if len(matched) == 1:
+            c["species_shard"] = matched[0]
+    pc = str(c.get("pathogenesis_chain") or "").strip()
+    if pc.startswith("{") and pc.endswith("}"):
+        try:
+            d_obj = ast.literal_eval(pc)
+            if isinstance(d_obj, dict):
+                lbl = {"nature_of_object": "Природа препарата", "natural_pathogenesis_reference": "Естественный патогенез", "immunological_mechanism": "Иммунологический механизм", "mechanism_limitation": "Ограничения", "pharmacodynamics": "Фармакодинамика", "pharmacokinetics": "Фармакокинетика"}
+                parts = [f"{lbl.get(k, k)}: {str(v).strip()}" for k, v in d_obj.items() if str(v or "").strip()]
+                if parts:
+                    c["pathogenesis_chain"] = " | ".join(parts)
+        except Exception:
+            pass
+    eq = str(c.get("exact_quote") or "").strip()
+    if eq.startswith("СОГЛАСОВАНО") or "Заместитель Руководителя" in eq:
+        c["exact_quote"] = ""
+    qn = str(c.get("quality_notes") or "")
+    if str(c.get("status") or "") in ("confirmed", "partially_confirmed") and len(str(c.get("exact_quote") or "").strip()) < 15 and "reasoner_ok:" not in qn:
+        c["status"] = "unverified"
+        if "quote_missing" not in qn:
+            c["quality_notes"] = f"{qn}; quote_missing".strip(" ;,")
+    return c
