@@ -303,7 +303,7 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: byt
     }
 
 def _init_cache_db() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(LLM_CACHE_DB, timeout=60.0), timeout=60.0)
+    conn = sqlite3.connect(str(LLM_CACHE_DB), timeout=60.0)
     conn.execute("CREATE TABLE IF NOT EXISTS llm_cache (cache_key TEXT PRIMARY KEY, model TEXT, response_json TEXT, created_at TEXT)")
     conn.commit()
     return conn
@@ -836,7 +836,7 @@ def deduplicate_semantic_kb(api_key: str = "", _auto_mode: bool = False, progres
         jf.unlink(missing_ok=True)
     save_verified_cards_to_kb(kept, is_dedup_rewrite=True)
     try:
-        _cx = sqlite3.connect(str(KC_DIR / "kb.sqlite", timeout=60.0), timeout=60.0)
+        _cx = sqlite3.connect(str(KC_DIR / "kb.sqlite"), timeout=60.0)
         _cx.execute("DELETE FROM cards_fts WHERE mf_id NOT IN (SELECT mf_id FROM cards)")
         _cx.commit()
         _cx.close()
