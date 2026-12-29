@@ -1958,42 +1958,53 @@ def render_superadmin_cabinet() -> None:
                         st.session_state["bf_quotes_busy"] = True; st.rerun()
                     if _bf_busy:
                         import time as _tm_bf
-                        try:
-                            from kb_maintenance_daemon import load_maint_state, save_maint_state, ensure_maintenance_daemon_running, EVENTS_FILE
-                            _mst = load_maint_state()
-                            if _mst.get("unread_alert"):
-                                st.success(f"🔔 **Уведомление фонового ИИ-аудита:** {_mst['unread_alert']}")
-                            with st.container(border=True):
-                                st.markdown("<style>div[data-testid='stHorizontalBlock'] button {white-space: nowrap !important; min-height: 40px !important;}</style>", unsafe_allow_html=True)
-                                _mc1, _mc2, _mc3 = st.columns([3.4, 1.35, 1.05], vertical_alignment="center")
-                                _st_val = str(_mst.get("status", ""))
-                                _is_en = bool(_mst.get("enabled", True)) and _st_val != "paused_user"
-                                _st_ico = {"running": "🟢", "completed_idle": "✅", "paused_worker": "⏸️", "paused_user": "⏹️"}.get(_st_val, "🔵")
-                                _ms = _mst.get("stats") or {}
-                                _h_sc = json.loads(Path("knowledge_core/kb_validator_report.json").read_text(encoding="utf-8")).get("health_score", 100.0) if Path("knowledge_core/kb_validator_report.json").exists() else 100.0
-                                _mc1.markdown(
-                                    f"**{_st_ico} Фоновый конвейер ИИ-аудита и самооптимизации БД (Индекс здоровья БД: {_h_sc}% 🟢):**  \n"
-                                    f"`{_mst.get('stage_name', 'Ожидание')}`\n\n"
-                                    f"**Накопительный отчёт:**  \n"
-                                    f"гигиена **+{_ms.get('hygiene_fixed',0)}** · цитаты **+{_ms.get('quotes_added',0)}** · "
-                                    f"подтв. карт. **+{_ms.get('cards_confirmed',0)}** · архив **+{_ms.get('cards_deprecated',0)}** · "
-                                    f"актив. гипотез **+{_ms.get('hyp_activated',0)}** · альт. пар **+{_ms.get('alts_added',0)}**"
-                                )
-                                if _mc2.button("▶️ Запустить / Продолжить", key="maint_start_btn", type=("primary" if _is_en else "secondary"), use_container_width=True):
-                                    _mst["enabled"] = True; _mst["unread_alert"] = ""; save_maint_state(_mst)
-                                    ensure_maintenance_daemon_running("Ручной запуск фонового конвейера")
-                                    st.rerun()
-                                if _mc3.button("⏸️ Пауза", key="maint_pause_btn", type=("secondary" if _is_en else "primary"), use_container_width=True):
-                                    _mst["enabled"] = False; _mst["status"] = "paused_user"; save_maint_state(_mst)
-                                    st.rerun()
-                                if EVENTS_FILE.exists():
-                                    _ev_lns = [json.loads(x) for x in EVENTS_FILE.read_text(encoding="utf-8").splitlines() if x.strip()][-4:]
-                                    if _ev_lns:
-                                        st.caption("📋 **Журнал событий фонового аудита:** " + " | ".join(f"`{e['ts'][11:16]}` {e['msg']}" for e in reversed(_ev_lns)))
-                        except Exception:
-                            pass
+        try:
+            from kb_engine.kb_storage import get_kb_conn as _gkc_i
+            _icx = _gkc_i()
+            _db_c = _icx.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
+            _db_m = _icx.execute("SELECT COUNT(*) FROM metrics").fetchone()[0]
+        except Exception:
+            _db_c, _db_m = len(kb_all), 0
         from kb_engine.hypothesis_review_ui import render_hypothesis_review_workbench
         import importlib as _imp_h, kb_engine.hypothesis_review_ui as _hrui; _imp_h.reload(_hrui); _hrui.render_hypothesis_review_workbench()
+        try:
+            from kb_maintenance_daemon import load_maint_state, save_maint_state, ensure_maintenance_daemon_running, EVENTS_FILE
+            _mst = load_maint_state()
+            if _mst.get("unread_alert"):
+                st.success(f"🔔 **Уведомление фонового ИИ-аудита:** {_mst['unread_alert']}")
+            _st_val = str(_mst.get("status", ""))
+            _is_en = bool(_mst.get("enabled", True)) and _st_val != "paused_user"
+            _act_bg = "#16a34a" if _is_en else "#dc2626"
+            st.markdown(f"""<style>
+            [class*="st-key-maint_ctrl_box"] button {{white-space: nowrap !important; height: 42px !important; border-radius: 8px !important; font-weight: 600 !important;}}
+            [class*="st-key-maint_ctrl_box"] button[kind="primary"] {{background: {_act_bg} !important; border-color: {_act_bg} !important; color: #ffffff !important;}}
+            </style>""", unsafe_allow_html=True)
+            with st.container(border=True, key="maint_ctrl_box"):
+                _mc1, _mc2, _mc3 = st.columns([3.1, 1.55, 0.95], vertical_alignment="center")
+                _st_ico = {"running": "🟢", "completed_idle": "✅", "paused_worker": "⏸️", "paused_user": "⏹️"}.get(_st_val, "🔵")
+                _ms = _mst.get("stats") or {}
+                _h_sc = json.loads(Path("knowledge_core/kb_validator_report.json").read_text(encoding="utf-8")).get("health_score", 100.0) if Path("knowledge_core/kb_validator_report.json").exists() else 100.0
+                _mc1.markdown(
+                    f"**{_st_ico} Фоновый конвейер ИИ-аудита и самооптимизации БД (Индекс здоровья БД: {_h_sc}% 🟢):**\n\n"
+                    f"`{_mst.get('stage_name', 'Ожидание')}`\n\n"
+                    f"**Накопительный отчёт:**\n\n"
+                    f"гигиена **+{_ms.get('hygiene_fixed',0)}** · цитаты **+{_ms.get('quotes_added',0)}** · "
+                    f"подтв. карт. **+{_ms.get('cards_confirmed',0)}** · архив **+{_ms.get('cards_deprecated',0)}** · "
+                    f"актив. гипотез **+{_ms.get('hyp_activated',0)}** · альт. пар **+{_ms.get('alts_added',0)}**"
+                )
+                if _mc2.button("▶️ Запустить / Продолжить", key="maint_start_btn", type=("primary" if _is_en else "secondary"), use_container_width=True):
+                    _mst["enabled"] = True; _mst["unread_alert"] = ""; save_maint_state(_mst)
+                    ensure_maintenance_daemon_running("Ручной запуск фонового конвейера")
+                    st.rerun()
+                if _mc3.button("⏸️ Пауза", key="maint_pause_btn", type=("secondary" if _is_en else "primary"), use_container_width=True):
+                    _mst["enabled"] = False; _mst["status"] = "paused_user"; save_maint_state(_mst)
+                    st.rerun()
+                if EVENTS_FILE.exists():
+                    _ev_lns = [json.loads(x) for x in EVENTS_FILE.read_text(encoding="utf-8").splitlines() if x.strip()][-4:]
+                    if _ev_lns:
+                        st.caption("📋 **Журнал событий фонового аудита:** " + " | ".join(f"`{e['ts'][11:16]}` {e['msg']}" for e in reversed(_ev_lns)))
+        except Exception:
+            pass
         st.markdown("""<style>
         [class*="st-key-kb_audit_exp"] [data-testid="stExpander"] details > summary,
         [class*="st-key-kb_audit_exp"] [data-testid="stExpander"] summary {
@@ -2002,35 +2013,6 @@ def render_superadmin_cabinet() -> None:
         }
         </style>""", unsafe_allow_html=True)
         with st.container(key="kb_audit_exp"):
-            try:
-                from kb_maintenance_daemon import load_maint_state, save_maint_state, ensure_maintenance_daemon_running, EVENTS_FILE
-                _mst = load_maint_state()
-                if _mst.get("unread_alert"):
-                    st.success(f"🔔 **Уведомление фонового ИИ-аудита:** {_mst['unread_alert']}")
-                with st.container(border=True):
-                    _mc1, _mc2, _mc3 = st.columns([4, 1, 1])
-                    _st_ico = {"running": "🟢", "completed_idle": "✅", "paused_worker": "⏸️", "paused_user": "⏹️"}.get(_mst.get("status",""), "🔵")
-                    _ms = _mst.get("stats") or {}
-                    _mc1.markdown(
-                        f"**{_st_ico} Фоновый конвейер ИИ-аудита и самооптимизации БД (Индекс здоровья БД: {json.loads(Path('knowledge_core/kb_validator_report.json').read_text(encoding='utf-8')).get('health_score', 100.0) if Path('knowledge_core/kb_validator_report.json').exists() else 100.0}% 🟢):** `{_mst.get('stage_name','Ожидание')}`\n\n"
-                        f"Накопительный отчёт: гигиена **+{_ms.get('hygiene_fixed',0)}** · цитаты **+{_ms.get('quotes_added',0)}** · "
-                        f"подтв. карт. **+{_ms.get('cards_confirmed',0)}** · архив **+{_ms.get('cards_deprecated',0)}** · "
-                        f"актив. гипотез **+{_ms.get('hyp_activated',0)}** · альт. пар **+{_ms.get('alts_added',0)}**"
-                    )
-                    if _mc2.button("▶️ Запустить / Продолжить", key="maint_start_btn", use_container_width=True):
-                        _mst["enabled"] = True; _mst["unread_alert"] = ""; save_maint_state(_mst)
-                        ensure_maintenance_daemon_running("Ручной запуск фонового конвейера")
-                        st.rerun()
-                    if _mc3.button("⏸️ Пауза", key="maint_pause_btn", use_container_width=True):
-                        _mst["enabled"] = False; save_maint_state(_mst)
-                        st.rerun()
-                    if EVENTS_FILE.exists():
-                        _ev_lns = [json.loads(x) for x in EVENTS_FILE.read_text(encoding="utf-8").splitlines() if x.strip()][-4:]
-                        if _ev_lns:
-                            st.caption("📋 **Журнал событий фонового аудита:** " + " | ".join(f"`{e['ts'][11:16]}` {e['msg']}" for e in reversed(_ev_lns)))
-            except Exception:
-                pass
-
             with st.expander("🗂️ Верификация БД, внешний экспертный аудит и поиск по Единой базе знаний", expanded=False):
                 import importlib.util as _ilu; _sp_ea = _ilu.spec_from_file_location('external_audit_excel', str(Path(__file__).resolve().parent / 'kb_engine' / 'external_audit_excel.py')); _ea = _ilu.module_from_spec(_sp_ea); _sp_ea.loader.exec_module(_ea); calc_audit_sample_metrics, query_audit_pool, build_audit_excel_bytes, parse_and_apply_audit_excel = _ea.calc_audit_sample_metrics, _ea.query_audit_pool, _ea.build_audit_excel_bytes, _ea.parse_and_apply_audit_excel
                 st.markdown("#### 🧑‍⚕️ Независимый внешний экспертный аудит (ведомость Excel с расчётом репрезентативности)")
