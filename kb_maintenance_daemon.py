@@ -171,8 +171,7 @@ def run_daemon_loop():
                 st = load_maint_state()
                 if not st.get("enabled", True):
                     st["status"] = "paused_user"; st["stage_name"] = "Приостановлен пользователем"
-                    if not _save_or_pause(st): time.sleep(15); continue
-                    time.sleep(15); continue
+                    _save_or_pause(st); time.sleep(15); continue
                 if is_worker_busy() or bool(st.get("ui_manual_busy", False)):
                     st["status"] = "paused_worker"
                     st["stage_name"] = "⏸ Пауза: выполняется ручной аудит в интерфейсе" if st.get("ui_manual_busy") else "⏸ Пауза: уступает ресурсы воркеру книг"
@@ -183,14 +182,16 @@ def run_daemon_loop():
                 st["stage_idx"] = 1; st["stage_name"] = "Этап 1/5: Гигиена БД"
                 if not _save_or_pause(st): time.sleep(15); continue
                 fx = _step_hygiene()
-                if fx > 0: st["stats"]["hygiene_fixed"] += fx
-                if not _save_or_pause(st): time.sleep(15); continue
+                if fx > 0:
+                    st["stats"]["hygiene_fixed"] += fx
+                    if not _save_or_pause(st): time.sleep(15); continue
                 st["stage_idx"] = 2; st["stage_name"] = "Этап 2/5: Доизвлечение цитат из PDF"
                 if not _save_or_pause(st): time.sleep(15); continue
                 qu = _step_backfill_quotes(api_key)
-                if qu > 0: st["stats"]["quotes_added"] += qu; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4)
-                if not _save_or_pause(st): time.sleep(15); continue
-                time.sleep(2); continue
+                if qu > 0:
+                    st["stats"]["quotes_added"] += qu; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4)
+                    if not _save_or_pause(st): time.sleep(15); continue
+                    time.sleep(2); continue
                 st["stage_idx"] = 3; st["stage_name"] = "Этап 3/5: ИИ-арбитр Reasoner (приоритет: конфликты и КРС)"
                 if not _save_or_pause(st): time.sleep(15); continue
                 chk, ok_c, dep_c, sub_lbl = _step_reasoner_cards(api_key, priority_only=True)
@@ -203,9 +204,10 @@ def run_daemon_loop():
                 st["stage_idx"] = 4; st["stage_name"] = "Этап 4/5: Консилиум гипотез (draft -> active)"
                 if not _save_or_pause(st): time.sleep(15); continue
                 ha = _step_review_hypotheses(api_key)
-                if ha > 0: st["stats"]["hyp_activated"] += ha; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4)
-                if not _save_or_pause(st): time.sleep(15); continue
-                time.sleep(2); continue
+                if ha > 0:
+                    st["stats"]["hyp_activated"] += ha; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4)
+                    if not _save_or_pause(st): time.sleep(15); continue
+                    time.sleep(2); continue
                 st["stage_idx"] = 5; st["stage_name"] = "Этап 5/5: Матрица альтернативных пар + Валидация БД"
                 if not _save_or_pause(st): time.sleep(15); continue
                 aa = _step_rebuild_alternatives(api_key)
