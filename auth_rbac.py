@@ -1979,12 +1979,22 @@ def render_superadmin_cabinet() -> None:
                             st.session_state["bf_quotes_busy"] = True; st.rerun()
                         if _bf_busy:
                             import time as _tm_bf
-                            _t0_bf = _tm_bf.time()
-                            with st.spinner(f"Извлечение дословных цитат из PDF ({_no_q_cnt} карт.)..."):
-                                _bf_res = backfill_quotes_from_local_pdf(_loc_pdf, _q_pat, _ld_k_bf(), workers=4)
+                            _t0_bf, _tot_upd, _tot_usd, _rem_c, _err_bf = _tm_bf.time(), 0, 0.0, int(_no_q_cnt), ""
+                            _pb_bf = st.progress(0.0, text=f"Старт доизвлечения цитат (осталось {_rem_c} карт.)...")
+                            for _ in range(45):
+                                if (_tm_bf.time() - _t0_bf) > 720: break
+                                _bf_res = backfill_quotes_from_local_pdf(_ld_k_bf(), _sn_r, _fn_r, max_pages_batch=8)
+                                if _bf_res.get("error"): _err_bf = str(_bf_res["error"]); break
+                                _tot_upd += int(_bf_res.get("updated", 0)); _tot_usd += float(_bf_res.get("usd", 0.0))
+                                _rem_c = int(_bf_res.get("remaining_cards", 0))
+                                _done_c = max(0, int(_no_q_cnt) - _rem_c)
+                                _el_m = (_tm_bf.time() - _t0_bf) / 60.0
+                                _eta_m = (_el_m / max(1, _done_c)) * _rem_c if _done_c > 0 else _est_bm
+                                _pb_bf.progress(min(1.0, _done_c / max(1, int(_no_q_cnt))), text=f"Обработано {_done_c}/{_no_q_cnt} · найдено цитат: {_tot_upd} · прошло {_el_m:.1f} мин (осталось ~{_eta_m:.1f} мин) · ${_tot_usd:.4f}")
+                                if int(_bf_res.get("pages_done", 0)) <= 0 or _rem_c <= 0: break
                             st.session_state["bf_quotes_busy"] = False
                             st.session_state["bf_quotes_msg_id"] = _r[0]
-                            st.session_state["bf_quotes_msg"] = f"Готово за {round((_tm_bf.time()-_t0_bf)/60.0, 1)} мин: добавлено цитат {_bf_res.get('added', 0)}, не найдено в тексте {_bf_res.get('not_found', 0)}."
+                            st.session_state["bf_quotes_msg"] = f"Ошибка: {_err_bf}" if _err_bf else f"Готово за {round((_tm_bf.time()-_t0_bf)/60.0, 1)} мин: добавлено цитат {_tot_upd}, осталось без цитат {_rem_c}, расход ${_tot_usd:.4f}."
                             st.rerun()
         kc_files = sorted(KC_DIR.glob("kb_*.jsonl"))
         try:
