@@ -233,10 +233,19 @@ def ensure_jobs_schema(cx: Optional[sqlite3.Connection] = None) -> sqlite3.Conne
     cx.commit()
     return cx
 
-def sweep_stale_jobs(timeout_sec: float = 60.0, cx: Optional[sqlite3.Connection] = None) -> int:
+def sweep_stale_jobs(timeout_sec: float = 600.0, cx: Optional[sqlite3.Connection] = None) -> int:
     cx = ensure_jobs_schema(cx)
-    cutoff = time.time() - timeout_sec
-    cur = cx.execute('UPDATE jobs SET status=?, error_text=?, updated_at=? WHERE status=? AND heartbeat_at < ?', ('failed', 'worker_heartbeat_timeout_60s', datetime.now().isoformat(), 'running', cutoff))
+    try:
+        import os
+        pid_p = Path("backups/_job_queue/worker.pid")
+        if pid_p.exists():
+            wpid = int(pid_p.read_text(encoding="utf-8").strip())
+            os.kill(wpid, 0)
+            return 0
+    except Exception:
+        pass
+    cutoff = time.time() - max(float(timeout_sec), 600.0)
+    cur = cx.execute('UPDATE jobs SET status=?, error_text=?, updated_at=? WHERE status=? AND heartbeat_at < ?', ('failed', 'worker_heartbeat_timeout_600s', datetime.now().isoformat(), 'running', cutoff))
     cx.commit()
     return cur.rowcount
 
