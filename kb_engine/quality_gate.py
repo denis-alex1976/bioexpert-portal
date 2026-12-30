@@ -96,11 +96,11 @@ def _check_source(card: Dict[str, Any], notes: List[str]) -> None:
     if not s or 'не указан' in s or 'unknown' in s:
         card['source_tier'] = 'tier_3' if len(str(card.get('exact_quote') or '').strip()) >= 25 else 'unverified'
         notes.append('source_unidentifiable')
-    elif any(k in s for k in ('nasem', 'clsi', 'eucast', 'тр тс', 'еаэс', 'гост')):
+    elif any(k in s for k in ('nasem', 'national research council', 'nrc (', '(nrc)', 'nrc,', 'nrc ', 'clsi', 'eucast', 'тр тс', 'еаэс', 'гост')):
         card['source_tier'] = 'tier_1'
     elif any(k in s for k in ('latimer', 'duncan', 'prasse', 'veterinary laboratory', 'петровск', 'витебск', 'нормативные требования', 'вгавм', '2011', '2019', '202', 'dyce', 'анатоми')):
         card['source_tier'] = 'tier_2'
-    elif any(k in s for k in ('кондрахин', '2003', '2004', '199')):
+    elif 'кондрахин' in s:
         card['source_tier'] = 'tier_4'
     else:
         card['source_tier'] = 'tier_3'

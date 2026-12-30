@@ -1601,17 +1601,17 @@ def extract_module_hypotheses_for_source(source_name: str, api_key: str, target_
     s_low = str(source_name or "").lower()
     if not api_key or not DB_PATH.exists() or any(k in s_low for k in ("анатоми", "anatomy", "dyce")):
         return 0, 0
+    mod_c = target_module or ("repro_cattle" if any(k in s_low for k in ("воспроизвод", "repro", "осемен", "стельн")) else ("rations_cattle" if any(k in s_low for k in ("nasem", "national research council", "nrc", "кормл", "рацион", "рубец", "андерсон")) else ("colostrum_krs" if "молозив" in s_low else ("lactation_milk" if any(k in s_low for k in ("молок", "мастит", "лактац")) else "biochem_cattle"))))
     cx = sqlite3.connect(DB_PATH, timeout=60.0)
     hyp_mfs = {str(m) for (sj,) in cx.execute("SELECT source_mf_ids_json FROM hypotheses").fetchall() for m in json.loads(sj or "[]")}
     cands = []
     for mfid, st, sjson, fact, quote, pchain in cx.execute("SELECT mf_id, status, sources_json, fact_summary, exact_quote, pathogenesis_chain FROM cards WHERE sources_json LIKE ? ORDER BY rowid ASC", (f"%{source_name[:45]}%",)).fetchall():
-        if st in ("confirmed", "partially_confirmed") and mfid not in hyp_mfs and len(str(pchain or "")) > 20:
+        if st in ("confirmed", "partially_confirmed") and mfid not in hyp_mfs and (len(str(pchain or "")) > 20 or (mod_c == "rations_cattle" and len(str(fact or "")) >= 60)):
             cands.append((mfid, fact, quote))
     cx.close()
     if not cands:
         return 0, 0
     cands = cands[:int(max_cards)]
-    mod_c = target_module or ("repro_cattle" if any(k in s_low for k in ("воспроизвод", "repro", "осемен", "стельн")) else ("rations_cattle" if any(k in s_low for k in ("nasem", "nrc", "кормл", "рацион", "рубец", "андерсон")) else ("colostrum_krs" if "молозив" in s_low else ("lactation_milk" if any(k in s_low for k in ("молок", "мастит", "лактац")) else "biochem_cattle"))))
     sys_p = (
         f"Ты главный ветеринарный эксперт платформы Биоэксперт. Извлеки до 5 ключевых клинико-зоотехнических гипотез для модуля {mod_c}. "
         "ПРАВИЛА: 1) Ничего не выдумывать, опираться строго на факты и цифры из карточек; "
