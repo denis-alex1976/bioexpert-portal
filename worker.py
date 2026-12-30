@@ -28,18 +28,23 @@ def _open_cx():
     cx.execute("PRAGMA busy_timeout=60.0")
     return cx
 
+HB_MARKER = Path("backups/_job_queue/worker_heartbeat.ts")
+
 def _hb_loop(job_id: str, stop_ev: threading.Event):
-    while not stop_ev.wait(8.0):
+    while not stop_ev.wait(5.0):
         try:
-            cx = _open_cx()
-            cx.execute(
-                "UPDATE jobs SET heartbeat_at=?, updated_at=? WHERE job_id=? AND status=?",
-                (time.time(), datetime.now().isoformat(), job_id, "running"),
-            )
-            cx.commit()
-            cx.close()
+            HB_MARKER.parent.mkdir(parents=True, exist_ok=True)
+            HB_MARKER.write_text(f"{os.getpid()}|{job_id}|{time.time()}", encoding="utf-8")
         except Exception:
             pass
+        try:
+            cx = ensure_jobs_schema()
+            cx.execute("PRAGMA busy_timeout=5000")
+            cx.execute("UPDATE jobs SET heartbeat_at=?, updated_at=? WHERE job_id=? AND status=?", (time.time(), datetime.now().isoformat(), job_id, "running"))
+            cx.commit(); cx.close()
+        except Exception:
+            import traceback
+            print(f"[HB_DB_WARN] {traceback.format_exc()}", flush=True)
 
 def run_worker_once() -> bool:
     cx = _open_cx()

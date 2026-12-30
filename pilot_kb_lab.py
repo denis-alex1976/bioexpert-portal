@@ -667,11 +667,14 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
 
     from kb_engine.quality_gate import evaluate_and_sanitize_card
     from kb_engine.kb_storage import get_kb_conn, upsert_card_to_sqlite
+    import time as _t_sv
+    _t_sv0 = _t_sv.perf_counter()
     _scx = get_kb_conn()
     added_new = merged_dup = 0
+    _dirty_files = set()
     for c in cards:
         c, _ = evaluate_and_sanitize_card(c)
-        upsert_card_to_sqlite(_scx, c); _scx.commit()
+        upsert_card_to_sqlite(_scx, c)
         c_copy = {k: v for k, v in c.items() if k not in ("audit_status", "audit_reason")}
         c_copy["status"] = "confirmed"
         h = c_copy.setdefault("content_hash", hashlib.md5(str(c_copy.get("fact_summary", "")).encode("utf-8")).hexdigest()[:12])
@@ -699,10 +702,10 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
                 old_rec["fact_summary"] = c_copy["fact_summary"]
             if len(c_copy.get("pathogenesis_chain", "")) > len(old_rec.get("pathogenesis_chain", "")):
                 old_rec["pathogenesis_chain"] = c_copy["pathogenesis_chain"]
-            merged_dup += 1
+            _dirty_files.add(target_f); merged_dup += 1
         else:
             target_f = _route_card_to_kc_file(c_copy)
-            existing[h] = (target_f, c_copy)
+            existing[h] = (target_f, c_copy); _dirty_files.add(target_f)
             if '_tok_cache' in locals(): _tok_cache[h] = (c_copy.get('chain_role'), _card_token_set(c_copy))
             added_new += 1
 
@@ -713,9 +716,10 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
     for jf, rec in existing.values():
         touched_files.setdefault(jf, []).append(rec)
     for jf, recs in touched_files.items():
+        if _dirty_files and jf not in _dirty_files: continue
         with jf.open("w", encoding="utf-8") as f:
-            for r in recs:
-                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+            for r in recs: f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    print(f"[SAVE_BENCH] cards={len(cards)} added={added_new} dup={merged_dup} dirty_files={len(_dirty_files)} elapsed={_t_sv.perf_counter()-_t_sv0:.2f}s", flush=True)
 
     if scan_meta and (added_new > 0 or merged_dup > 0):
         with SOURCES_REGISTRY_FILE.open("a", encoding="utf-8") as f_reg:
@@ -1291,7 +1295,12 @@ def load_doc_checkpoints() -> Dict[str, Any]:
 
 def save_doc_checkpoint(f_hash: str, data: Dict[str, Any]) -> None:
     ck = load_doc_checkpoints()
-    ck[f_hash] = data
+    prev = ck.get(f_hash) or {}
+    merged = dict(prev); merged.update(data)
+    merged["done_vols"] = sorted(set(prev.get("done_vols") or []) | set(data.get("done_vols") or []))
+    merged["saved_cards"] = max(int(prev.get("saved_cards") or 0), int(data.get("saved_cards") or 0))
+    merged["spent_usd"] = round(max(float(prev.get("spent_usd") or 0.0), float(data.get("spent_usd") or 0.0)), 5)
+    ck[f_hash] = merged
     _CKPT_FILE.write_text(json.dumps(ck, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

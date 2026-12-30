@@ -233,19 +233,21 @@ def ensure_jobs_schema(cx: Optional[sqlite3.Connection] = None) -> sqlite3.Conne
     cx.commit()
     return cx
 
-def sweep_stale_jobs(timeout_sec: float = 600.0, cx: Optional[sqlite3.Connection] = None) -> int:
+def sweep_stale_jobs(timeout_sec: float = 180.0, cx: Optional[sqlite3.Connection] = None) -> int:
     cx = ensure_jobs_schema(cx)
     try:
-        import os
-        pid_p = Path("backups/_job_queue/worker.pid")
-        if pid_p.exists():
-            wpid = int(pid_p.read_text(encoding="utf-8").strip())
-            os.kill(wpid, 0)
-            return 0
+        hb_p = Path("backups/_job_queue/worker_heartbeat.ts")
+        if hb_p.exists():
+            parts = hb_p.read_text(encoding="utf-8").strip().split("|")
+            if len(parts) >= 3 and (time.time() - float(parts[2])) < 60.0:
+                import subprocess as _sp_sw
+                _out_sw = _sp_sw.check_output(["wmic", "process", "where", f"ProcessId={int(parts[0])}", "get", "CommandLine"], text=True, errors="ignore")
+                if "worker.py" in _out_sw:
+                    return 0
     except Exception:
         pass
-    cutoff = time.time() - max(float(timeout_sec), 600.0)
-    cur = cx.execute('UPDATE jobs SET status=?, error_text=?, updated_at=? WHERE status=? AND heartbeat_at < ?', ('failed', 'worker_heartbeat_timeout_600s', datetime.now().isoformat(), 'running', cutoff))
+    t_val = float(timeout_sec)
+    cur = cx.execute('UPDATE jobs SET status=?, error_text=?, updated_at=? WHERE status=? AND heartbeat_at < ?', ('failed', f'worker_heartbeat_timeout_{int(t_val)}s', datetime.now().isoformat(), 'running', time.time() - t_val))
     cx.commit()
     return cur.rowcount
 
