@@ -116,7 +116,7 @@ def upsert_card_to_sqlite(cx: sqlite3.Connection, c: Dict[str, Any]) -> None:
     mf = str(c.get('macroscopic_findings') or '')
     st = str(c.get('status') or 'unverified')
     tr = str(c.get('source_tier') or 'tier_3')
-    cx.execute('INSERT INTO cards (mf_id, content_hash, species, age_group, chain_role, status, source_tier, ruleset_version, fact_summary, exact_quote, raw_ocr, pathogenesis_chain, modern_standard_note, quality_notes, clinical_signs, macroscopic_findings, domains_json, sources_json, page_num, updated_at, species_shard) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', (
+    cx.execute('INSERT OR REPLACE INTO cards (mf_id, content_hash, species, age_group, chain_role, status, source_tier, ruleset_version, fact_summary, exact_quote, raw_ocr, pathogenesis_chain, modern_standard_note, quality_notes, clinical_signs, macroscopic_findings, domains_json, sources_json, page_num, updated_at, species_shard) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', (
         mid, ch, str(c.get('species') or ''), str(c.get('age_group') or ''), str(c.get('chain_role') or ''),
         st, tr, str(c.get('ruleset_version') or '1.0.0'), str(c.get('fact_summary') or ''),
         str(c.get('exact_quote') or ''), str(c.get('raw_ocr') or ''), str(c.get('pathogenesis_chain') or ''),

@@ -670,9 +670,11 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
     import time as _t_sv
     _t_sv0 = _t_sv.perf_counter()
     _scx = get_kb_conn()
+    _scx_ok = False
     added_new = merged_dup = 0
     _dirty_files = set()
-    for c in cards:
+    try:
+      for c in cards:
         c, _ = evaluate_and_sanitize_card(c)
         upsert_card_to_sqlite(_scx, c)
         c_copy = {k: v for k, v in c.items() if k not in ("audit_status", "audit_reason")}
@@ -709,9 +711,13 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
             if '_tok_cache' in locals(): _tok_cache[h] = (c_copy.get('chain_role'), _card_token_set(c_copy))
             added_new += 1
 
-    try:
-        _scx.commit(); _scx.close()
-    except Exception: pass
+      _scx_ok = True
+    finally:
+      try:
+          if _scx_ok: _scx.commit()
+          else: _scx.rollback()
+          _scx.close()
+      except Exception: pass
     touched_files: Dict[Path, List[Dict[str, Any]]] = {}
     for jf, rec in existing.values():
         touched_files.setdefault(jf, []).append(rec)
