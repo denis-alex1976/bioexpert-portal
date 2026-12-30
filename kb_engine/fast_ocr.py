@@ -25,7 +25,7 @@ def _ocr_single_png(args: Tuple[int, bytes, str, str]) -> Tuple[int, str]:
         return pno, ''
     cmd = [tess_exe, 'stdin', 'stdout', '-l', 'rus+eng', '--oem', '1', '--psm', psm]
     try:
-        r = subprocess.run(cmd, input=png_bytes, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=25)
+        r = subprocess.run(cmd, input=png_bytes, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=25, creationflags=0x08000000)
         return pno, r.stdout.decode('utf-8', errors='ignore').strip()
     except Exception:
         return pno, ''

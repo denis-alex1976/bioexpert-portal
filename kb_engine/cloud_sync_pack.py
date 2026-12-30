@@ -95,7 +95,7 @@ def build_cloud_snapshot() -> Dict[str, Any]:
         print(f"[YELLOW] Warning: cloud snapshot is {gz_mb} MB (approaching {YELLOW_MAX_MB} MB threshold, prepare S3/R2 keys)")
     else:
         st = "red"
-        subprocess.run(["git", "rm", "--cached", "-f", str(CLOUD_GZ)], capture_output=True)
+        subprocess.run(["git", "rm", "--cached", "-f", str(CLOUD_GZ)], capture_output=True, creationflags=0x08000000)
         s3_url = _try_upload_s3(CLOUD_GZ)
         if s3_url:
             mode = "s3"

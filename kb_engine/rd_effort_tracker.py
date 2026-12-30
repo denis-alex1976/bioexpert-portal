@@ -27,10 +27,10 @@ def _classify_file_module(fp: str) -> str:
     if any(k in f for k in ("pilot_kb_lab", "worker.py", "kb_engine/", "knowledge_core/")): return "core_rag"
     return "core_portal"
 def compute_live_rd_metrics(mod_titles: Dict[str, str], usd_to_byn: float = 3.25) -> Dict[str, Any]:
-    _head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    _head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, creationflags=0x08000000).strip()
     if _GIT_CACHE.get("head") != _head:
         _GIT_CACHE["head"] = _head
-        _GIT_CACHE["raw"] = subprocess.check_output(["git", "log", "--reverse", "--pretty=format:COMMIT|%ct|%s", "--numstat"], text=True, encoding="utf-8", errors="replace")
+        _GIT_CACHE["raw"] = subprocess.check_output(["git", "log", "--reverse", "--pretty=format:COMMIT|%ct|%s", "--numstat"], text=True, encoding="utf-8", errors="replace", creationflags=0x08000000)
     raw = _GIT_CACHE["raw"]
     commits, cur = [], None
     for ln in raw.splitlines():
