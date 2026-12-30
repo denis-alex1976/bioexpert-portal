@@ -398,7 +398,10 @@ def verify_yellow_card_with_reasoner(card: Dict[str, Any], api_key: str) -> Dict
         upd["pathogenesis_chain"] = res_j["pathogenesis_chain"]
     if "modern_standard_note" in res_j:
         upd["modern_standard_note"] = res_j["modern_standard_note"]
-    upd["audit_status"] = "green"
+    if res_j.get("verified_ok"):
+        upd["status"] = "confirmed"
+        upd["traffic_light"] = "green"
+    upd["audit_status"] = "green" if res_j.get("verified_ok") else "yellow"
     upd["audit_reason"] = "Подтверждено и уточнено DeepSeek Reasoner"
     upd["extracted_by_model"] = "deepseek-reasoner"
     return upd
@@ -630,7 +633,10 @@ def verify_all_yellow_cards_batch(yellow_cards: List[Dict[str, Any]], api_key: s
                 nc = dict(c); nc["fact_summary"] = upd["fact_summary"]
                 if upd.get("pathogenesis_chain"): nc["pathogenesis_chain"] = upd["pathogenesis_chain"]
                 if upd.get("modern_standard_note"): nc["modern_standard_note"] = upd["modern_standard_note"]
-                nc["traffic_light"] = "green"; out.append(nc)
+                if upd.get("verified"):
+                    nc["status"] = "confirmed"
+                    nc["traffic_light"] = "green"
+                out.append(nc)
             else: out.append(verify_yellow_card_with_reasoner(c, api_key))
         return out
     res_chunks = [None] * len(chunks)
