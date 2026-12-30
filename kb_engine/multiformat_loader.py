@@ -1,4 +1,4 @@
-﻿# kb_engine/multiformat_loader.py
+# kb_engine/multiformat_loader.py
 import io
 import re
 from typing import Any, Dict, List
@@ -27,21 +27,25 @@ def run_ocr_bytes(img_bytes: bytes) -> str:
     except Exception:
         pass
     try:
+        import subprocess as _sp_ocr
         from PIL import Image
-        import pytesseract
         p_exe = _Pt("D:/BIOEXPERT_PORTABLE/TESSERACT_OCR/tesseract.exe")
         if p_exe.exists():
-            pytesseract.pytesseract.tesseract_cmd = str(p_exe)
-        pil_im = Image.open(io.BytesIO(img_bytes))
-        try:
-            osd = pytesseract.image_to_osd(pil_im, config="--psm 0")
-            m_rot = re.search(r"Rotate:\s*(90|180|270)", osd)
-            if m_rot:
-                deg = int(m_rot.group(1))
-                pil_im = pil_im.rotate(360 - deg, expand=True)
-        except Exception:
-            pass
-        out_t = pytesseract.image_to_string(pil_im, lang="rus+eng", config="--psm 6").strip()
+            pil_im = Image.open(io.BytesIO(img_bytes))
+            try:
+                _r_osd = _sp_ocr.run([str(p_exe), "stdin", "stdout", "-l", "rus+eng", "--psm", "0"], input=img_bytes, stdout=_sp_ocr.PIPE, stderr=_sp_ocr.PIPE, timeout=15, creationflags=0x08000000)
+                osd = (_r_osd.stdout + _r_osd.stderr).decode("utf-8", errors="ignore")
+                m_rot = re.search(r"Rotate:\s*(90|180|270)", osd)
+                if m_rot:
+                    deg = int(m_rot.group(1))
+                    pil_im = pil_im.rotate(360 - deg, expand=True)
+                    _b_rot = io.BytesIO(); pil_im.save(_b_rot, format="PNG"); img_bytes = _b_rot.getvalue()
+            except Exception:
+                pass
+            _r_txt = _sp_ocr.run([str(p_exe), "stdin", "stdout", "-l", "rus+eng", "--psm", "6"], input=img_bytes, stdout=_sp_ocr.PIPE, stderr=_sp_ocr.DEVNULL, timeout=25, creationflags=0x08000000)
+            out_t = _r_txt.stdout.decode("utf-8", errors="ignore").strip() if _r_txt.returncode == 0 else ""
+        else:
+            out_t = ""
         if out_t:
             try:
                 with _sq.connect(_OCR_DB) as cx:
@@ -70,9 +74,11 @@ def run_ocr_bytes(img_bytes: bytes) -> str:
     except Exception:
         pass
     try:
-        from PIL import Image
-        import pytesseract
-        return pytesseract.image_to_string(Image.open(io.BytesIO(img_bytes)), lang="rus+eng").strip()
+        import subprocess as _sp_ocr2
+        p_exe = _Pt("D:/BIOEXPERT_PORTABLE/TESSERACT_OCR/tesseract.exe")
+        if not p_exe.exists(): return ""
+        _r_fb = _sp_ocr2.run([str(p_exe), "stdin", "stdout", "-l", "rus+eng"], input=img_bytes, stdout=_sp_ocr2.PIPE, stderr=_sp_ocr2.DEVNULL, timeout=25, creationflags=0x08000000)
+        return _r_fb.stdout.decode("utf-8", errors="ignore").strip() if _r_fb.returncode == 0 else ""
     except Exception:
         return ""
 
