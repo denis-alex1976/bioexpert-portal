@@ -1494,8 +1494,10 @@ def render_superadmin_cabinet() -> None:
                     _last_ev = json.loads(_ev_lns[-1])
                     if _last_ev.get("level") == "error":
                         st.error(f"🤖 **Фоновый ИИ-аудит:** {_last_ev.get('msg', '')}")
-        except Exception:
-            pass
+        except Exception as _e_top:
+            import traceback as _tb_top
+            st.warning(f"Верхний виджет демона: {_e_top}")
+            print(_tb_top.format_exc(), flush=True)
 
         if st.session_state.get("rag_ds_result"):
             st.error(f"🔔 **Напоминание Суперадмину:** у вас есть **{len(st.session_state['rag_ds_result']['cards'])}** извлечённых карточек, которые **ещё не сохранены** в `knowledge_core/`!")
@@ -2040,6 +2042,9 @@ def render_superadmin_cabinet() -> None:
             [class*="st-key-maint_ctrl_box"] button {{white-space: nowrap !important; height: 42px !important; border-radius: 8px !important; font-weight: 600 !important;}}
             [class*="st-key-maint_ctrl_box"] button[kind="primary"] {{background: {_act_bg} !important; border-color: {_act_bg} !important; color: #ffffff !important;}}
             </style>""", unsafe_allow_html=True)
+            if st.session_state.get("_maint_toast"):
+                st.toast(st.session_state.pop("_maint_toast"))
+            _d_active = _st_val in ("running", "paused_worker", "completed_idle")
             with st.container(border=True, key="maint_ctrl_box"):
                 _mc1, _mc2, _mc3 = st.columns([3.1, 1.55, 0.95], vertical_alignment="center")
                 _st_ico = {"running": "🟢", "completed_idle": "✅", "paused_worker": "⏸️", "paused_user": "⏹️"}.get(_st_val, "🔵")
@@ -2057,19 +2062,23 @@ def render_superadmin_cabinet() -> None:
                     f"</div>",
                     unsafe_allow_html=True,
                 )
-                if _mc2.button("▶️ Запустить / Продолжить", key="maint_start_btn", type=("primary" if _is_en else "secondary"), use_container_width=True):
-                    _mst["enabled"] = True; _mst["unread_alert"] = ""; save_maint_state(_mst)
+                if _mc2.button("▶️ Запустить / Продолжить", key="maint_start_btn", type=("secondary" if _d_active else "primary"), disabled=_d_active, use_container_width=True):
+                    _mst["enabled"] = True; _mst["status"] = "running"; _mst["unread_alert"] = ""; save_maint_state(_mst)
                     ensure_maintenance_daemon_running("Ручной запуск фонового конвейера")
+                    st.session_state["_maint_toast"] = "▶️ Фоновый ИИ-аудит запущен"
                     st.rerun()
-                if _mc3.button("⏸️ Пауза", key="maint_pause_btn", type=("secondary" if _is_en else "primary"), use_container_width=True):
+                if _mc3.button("⏸️ Пауза", key="maint_pause_btn", type=("primary" if _d_active else "secondary"), disabled=(not _d_active), use_container_width=True):
                     _mst["enabled"] = False; _mst["status"] = "paused_user"; save_maint_state(_mst)
+                    st.session_state["_maint_toast"] = "⏸️ Фоновый ИИ-аудит поставлен на паузу"
                     st.rerun()
                 if EVENTS_FILE.exists():
                     _ev_lns = [json.loads(x) for x in EVENTS_FILE.read_text(encoding="utf-8").splitlines() if x.strip()][-4:]
                     if _ev_lns:
                         st.caption("📋 **Журнал событий фонового аудита:** " + " | ".join(f"`{e['ts'][11:16]}` {e['msg']}" for e in reversed(_ev_lns)))
-        except Exception:
-            pass
+        except Exception as _e_bot:
+            import traceback as _tb_bot
+            st.warning(f"Виджет демона: {_e_bot}")
+            print(_tb_bot.format_exc(), flush=True)
         st.markdown("""<style>
         [class*="st-key-kb_audit_exp"] [data-testid="stExpander"] details > summary,
         [class*="st-key-kb_audit_exp"] [data-testid="stExpander"] summary {
