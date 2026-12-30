@@ -1842,6 +1842,7 @@ def backfill_quotes_from_local_pdf(api_key: str, source_name: str, file_name: st
                 nst = "confirmed" if r["source_tier"] == "tier_1" else ("partially_confirmed" if r["status"] == "unverified" else r["status"])
                 oqn = re.sub(r"\bquote_missing\b", "", str(r["quality_notes"] or "")).strip(" ;,")
                 cx.execute("UPDATE cards SET exact_quote=?, status=?, quality_notes=? WHERE mf_id=?", (qt[:320], nst, f"{oqn}; quote_backfilled".strip(" ;,")[:240], mid))
+                cx.execute("UPDATE cards SET source_tier='tier_3' WHERE mf_id=? AND source_tier='unverified'", (mid,))
                 cx.execute("UPDATE cards_fts SET exact_quote=? WHERE mf_id=?", (qt[:320], mid))
                 cx.execute("UPDATE metrics SET status=? WHERE mf_id=? AND status='unverified'", (nst, mid))
                 upd_c += 1
