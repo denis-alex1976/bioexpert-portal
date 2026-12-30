@@ -25,7 +25,7 @@ def _acquire_singleton_lock() -> bool:
 
 def _open_cx():
     cx = ensure_jobs_schema()
-    cx.execute("PRAGMA busy_timeout=60.0")
+    cx.execute("PRAGMA busy_timeout=60000")
     return cx
 
 HB_MARKER = Path("backups/_job_queue/worker_heartbeat.ts")
@@ -239,7 +239,8 @@ if __name__ == "__main__":
                     if not run_worker_once():
                         time.sleep(2.0)
                 except Exception as _w_exc:
-                    print(f"[WORKER RETRY] {_w_exc}", flush=True)
+                    import traceback
+                    print(f"[WORKER RETRY] {_w_exc}\n{traceback.format_exc()}", flush=True)
                     time.sleep(3.0)
         finally:
             try:
