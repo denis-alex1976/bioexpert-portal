@@ -1,11 +1,11 @@
 {
-  "checked_at": "2026-12-29T14:51:40",
-  "health_score": 100,
-  "active_cards": 18080,
-  "total_issues": 0,
+  "checked_at": "2026-12-29T17:14:20",
+  "health_score": 99.8,
+  "active_cards": 17985,
+  "total_issues": 1,
   "enrichment_coverage_pct": {
-    "biomarkers": 58.8,
-    "matrix_type": 27.1,
+    "biomarkers": 58.7,
+    "matrix_type": 27.2,
     "lifecycle_stage": 6.4,
     "actionable_protocol": 8.4
   },
@@ -47,7 +47,7 @@
     },
     {
       "name": "Полнота и чистота ссылок активных гипотез",
-      "issues": 0,
+      "issues": 1,
       "weight": 10
     },
     {
