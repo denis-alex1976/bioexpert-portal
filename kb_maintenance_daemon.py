@@ -76,8 +76,10 @@ def _step_hygiene() -> int:
                            (clean.get("species_shard"), clean.get("clinical_signs",""), clean.get("matrix_type",""), clean.get("lifecycle_stage","general"), clean.get("evidence_grade","C"), rd["mf_id"]))
                 cx.execute("UPDATE metrics SET species_shard=? WHERE mf_id=?", (clean.get("species_shard"), rd["mf_id"]))
                 fixed += 1
+        cx.commit()
     finally:
         cx.close()
+    return fixed + healed_v
 
 def _step_backfill_quotes(api_key: str) -> int:
     from pilot_kb_lab import backfill_quotes_from_local_pdf
@@ -141,8 +143,10 @@ def _step_rebuild_alternatives(api_key: str = "") -> int:
                             ex.add((h1, h2)); ex.add((h2, h1)); added += 1
                     except Exception:
                         pass
+        cx.commit()
     finally:
         cx.close()
+    return added
 
 def run_daemon_loop():
     PID_FILE.parent.mkdir(parents=True, exist_ok=True); PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
@@ -152,49 +156,56 @@ def run_daemon_loop():
     log_maint_event(f"Фоновый авто-аудит запущен ({st.get('trigger_reason') or 'штатный цикл'})")
     try:
         while True:
-            st = load_maint_state()
-            if not st.get("enabled", True):
-                st["status"] = "paused_user"; st["stage_name"] = "Приостановлен пользователем"; save_maint_state(st); time.sleep(15); continue
-            if is_worker_busy() or bool(st.get("ui_manual_busy", False)):
-                st["status"] = "paused_worker"
-                st["stage_name"] = "⏸ Пауза: выполняется ручной аудит в интерфейсе" if st.get("ui_manual_busy") else "⏸ Пауза: уступает ресурсы воркеру книг"
-                save_maint_state(st); time.sleep(10); continue
-            api_key = load_deepseek_api_key(); st["status"] = "running"; _u0 = _get_ledger_usd()
-            st["stats"].setdefault("usd", 0.0)
-            st["stage_idx"] = 1; st["stage_name"] = "Этап 1/5: Гигиена БД"; save_maint_state(st)
-            fx = _step_hygiene()
-            if fx > 0: st["stats"]["hygiene_fixed"] += fx; save_maint_state(st)
-            st["stage_idx"] = 2; st["stage_name"] = "Этап 2/5: Доизвлечение цитат из PDF"; save_maint_state(st)
-            qu = _step_backfill_quotes(api_key)
-            if qu > 0: st["stats"]["quotes_added"] += qu; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4); save_maint_state(st); time.sleep(2); continue
-            st["stage_idx"] = 3; st["stage_name"] = "Этап 3/5: ИИ-арбитр Reasoner (приоритет: конфликты и КРС)"; save_maint_state(st)
-            chk, ok_c, dep_c, sub_lbl = _step_reasoner_cards(api_key, priority_only=True)
-            if chk > 0:
-                st["stats"]["cards_confirmed"] += ok_c; st["stats"]["cards_deprecated"] += dep_c
-                st["stage_name"] = f"Этап 3/5: Reasoner [{sub_lbl}] (+{ok_c} подтв. / +{dep_c} архив)"
-                st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4); save_maint_state(st); time.sleep(2); continue
-            st["stage_idx"] = 4; st["stage_name"] = "Этап 4/5: Консилиум гипотез (draft -> active)"; save_maint_state(st)
-            ha = _step_review_hypotheses(api_key)
-            if ha > 0: st["stats"]["hyp_activated"] += ha; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4); save_maint_state(st); time.sleep(2); continue
-            st["stage_idx"] = 5; st["stage_name"] = "Этап 5/5: Матрица альтернативных пар + Валидация БД"; save_maint_state(st)
-            aa = _step_rebuild_alternatives(api_key)
-            if aa > 0: st["stats"]["alts_added"] += aa
-            chk2, ok2, dep2, sub2 = _step_reasoner_cards(api_key, priority_only=False)
-            if chk2 > 0:
-                st["stats"]["cards_confirmed"] += ok2; st["stats"]["cards_deprecated"] += dep2
-                st["stage_name"] = f"Фоновый резерв: Reasoner [{sub2}] (+{ok2} подтв. / +{dep2} архив)"
-                save_maint_state(st); time.sleep(3); continue
             try:
-                import kb_validator as _kv
-                _kv.run_kb_validation(True)
-                from kb_engine.cloud_sync_pack import build_cloud_snapshot
-                build_cloud_snapshot()
-            except Exception:
-                pass
-            s = st["stats"]
-            rep = f"Авто-аудит завершён ({datetime.now().strftime('%d.%m %H:%M')}): гигиена +{s['hygiene_fixed']}, цитаты +{s['quotes_added']}, подтв. карт. +{s['cards_confirmed']}, архив +{s['cards_deprecated']}, гипотез +{s['hyp_activated']}, альт. пар +{s['alts_added']}."
-            st["status"] = "completed_idle"; st["stage_name"] = "✅ Все 5 этапов выполнены (ожидание новых данных)"; st["last_completed_at"] = datetime.now().isoformat(); st["last_report"] = rep; st["unread_alert"] = rep
-            save_maint_state(st); log_maint_event(rep, "success"); time.sleep(60)
+                st = load_maint_state()
+                if not st.get("enabled", True):
+                    st["status"] = "paused_user"; st["stage_name"] = "Приостановлен пользователем"; save_maint_state(st); time.sleep(15); continue
+                if is_worker_busy() or bool(st.get("ui_manual_busy", False)):
+                    st["status"] = "paused_worker"
+                    st["stage_name"] = "⏸ Пауза: выполняется ручной аудит в интерфейсе" if st.get("ui_manual_busy") else "⏸ Пауза: уступает ресурсы воркеру книг"
+                    save_maint_state(st); time.sleep(10); continue
+                api_key = load_deepseek_api_key(); st["status"] = "running"; _u0 = _get_ledger_usd()
+                st["stats"].setdefault("usd", 0.0)
+                st["stage_idx"] = 1; st["stage_name"] = "Этап 1/5: Гигиена БД"; save_maint_state(st)
+                fx = _step_hygiene()
+                if fx > 0: st["stats"]["hygiene_fixed"] += fx; save_maint_state(st)
+                st["stage_idx"] = 2; st["stage_name"] = "Этап 2/5: Доизвлечение цитат из PDF"; save_maint_state(st)
+                qu = _step_backfill_quotes(api_key)
+                if qu > 0: st["stats"]["quotes_added"] += qu; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4); save_maint_state(st); time.sleep(2); continue
+                st["stage_idx"] = 3; st["stage_name"] = "Этап 3/5: ИИ-арбитр Reasoner (приоритет: конфликты и КРС)"; save_maint_state(st)
+                chk, ok_c, dep_c, sub_lbl = _step_reasoner_cards(api_key, priority_only=True)
+                if chk > 0:
+                    st["stats"]["cards_confirmed"] += ok_c; st["stats"]["cards_deprecated"] += dep_c
+                    st["stage_name"] = f"Этап 3/5: Reasoner [{sub_lbl}] (+{ok_c} подтв. / +{dep_c} архив)"
+                    st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4); save_maint_state(st); time.sleep(2); continue
+                st["stage_idx"] = 4; st["stage_name"] = "Этап 4/5: Консилиум гипотез (draft -> active)"; save_maint_state(st)
+                ha = _step_review_hypotheses(api_key)
+                if ha > 0: st["stats"]["hyp_activated"] += ha; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4); save_maint_state(st); time.sleep(2); continue
+                st["stage_idx"] = 5; st["stage_name"] = "Этап 5/5: Матрица альтернативных пар + Валидация БД"; save_maint_state(st)
+                aa = _step_rebuild_alternatives(api_key)
+                if aa > 0: st["stats"]["alts_added"] += aa
+                chk2, ok2, dep2, sub2 = _step_reasoner_cards(api_key, priority_only=False)
+                if chk2 > 0:
+                    st["stats"]["cards_confirmed"] += ok2; st["stats"]["cards_deprecated"] += dep2
+                    st["stage_name"] = f"Фоновый резерв: Reasoner [{sub2}] (+{ok2} подтв. / +{dep2} архив)"
+                    save_maint_state(st); time.sleep(3); continue
+                try:
+                    import kb_validator as _kv
+                    _kv.run_kb_validation(True)
+                    from kb_engine.cloud_sync_pack import build_cloud_snapshot
+                    build_cloud_snapshot()
+                except Exception:
+                    pass
+                s = st["stats"]
+                rep = f"Авто-аудит завершён ({datetime.now().strftime('%d.%m %H:%M')}): гигиена +{s['hygiene_fixed']}, цитаты +{s['quotes_added']}, подтв. карт. +{s['cards_confirmed']}, архив +{s['cards_deprecated']}, гипотез +{s['hyp_activated']}, альт. пар +{s['alts_added']}."
+                st["status"] = "completed_idle"; st["stage_name"] = "✅ Все 5 этапов выполнены (ожидание новых данных)"; st["last_completed_at"] = datetime.now().isoformat(); st["last_report"] = rep; st["unread_alert"] = rep
+                save_maint_state(st); log_maint_event(rep, "success"); time.sleep(60)
+            except Exception as _d_exc:
+                log_maint_event(f"Ошибка этапа демона: {_d_exc}", "error")
+                try:
+                    _se = load_maint_state(); _se["stage_name"] = f"⚠ Ошибка: {str(_d_exc)[:120]}"; save_maint_state(_se)
+                except Exception: pass
+                time.sleep(10)
     finally:
         PID_FILE.unlink(missing_ok=True)
 
