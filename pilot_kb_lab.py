@@ -290,14 +290,15 @@ def prescan_document_value_and_cost(pages: List[Dict[str, Any]], file_bytes: byt
     vet_hits = len(re.findall(r"\b(?:cattle|bovine|cow|cows|calf|calves|heifer|dairy|swine|porcine|pig|piglet|poultry|broiler|hen|avian|ovine|sheep|goat|equine|horse|veterinar\w*|livestock|rumen|colostrum|mastitis|ketosis|nefa|bhb|ration|forage|silage|pbpk|коров\w*|телят\w*|телк\w*|тёлк\w*|бычк\w*|крс|свин\w*|порос\w*|птиц\w*|бройлер\w*|несушк\w*|овц\w*|коз\w*|лошад\w*|ветеринар\w*|животновод\w*|рацион\w*|молозив\w*|мастит\w*|кетоз\w*|рубец|рубц\w*|сыворотк\w*\s+крови)\b", full_u_low))
     offtopic_hits = len(re.findall(r"\b(?:хрусталик\w*|катаракт\w*|постмортальн\w*|танатолог\w*|судебн\w*\s+медиц\w*|коршун\w*|канюк\w*|поганк\w*|макак\w*|примат\w*|пациент\w*\s+больниц\w*|онколог\w*\s+человек\w*|eye\s+lens|cataract|postmortem|forensic|macaque|human\s+patients|clinical\s+trial\s+in\s+humans|ocean\s+acidification|wild\s+birds)\b", full_u_low))
     domain_warning = ""
-    if (offtopic_hits >= 3 and vet_hits <= 1) or (len(useful_pages) >= 3 and vet_hits == 0):
+    if useful_pages and ((offtopic_hits >= 3 and vet_hits <= 1) or (len(useful_pages) >= 3 and vet_hits == 0)):
         domain_warning = f"⛔ **НЕЦЕЛЕВОЙ ИСТОЧНИК (не рекомендуется к обработке):** в тексте отсутствует профильная тематика ветеринарии / животноводства (профильных маркеров: {vet_hits}, непрофильных: {offtopic_hits}). Загрузка засорит базу знаний."
+    _det_lang = "Не определён (требуется OCR)" if (lang_en_hits == 0 and lang_ru_hits == 0) else ("EN (Английский)" if lang_en_hits > lang_ru_hits else "RU (Русский)")
     return {
         "file_name": file_name, "source_year": src_year, "file_sha256": file_sha, "text_fingerprint": text_fp, "dup_warning": dup_warning, "domain_warning": domain_warning, "vet_hits": vet_hits,
         "total_pages": len(pages), "useful_pages": useful_pages, "skipped_pages": skipped_pages,
         "ocr_pages": ocr_pages, "unreadable_scans": unreadable_scans, "references_tail": "\n".join(ref_tail_parts)[:3000],
         "batches_cnt": batches_cnt, "recommended_workers": rec_workers, "metrics_detected": all_nums, "value_score_pct": density_pct,
-        "language": "EN (Английский)" if lang_en_hits > lang_ru_hits else "RU (Русский)",
+        "language": _det_lang,
         "est_in_tokens": est_in_tok, "est_out_tokens": est_out_tok, "est_usd": est_usd,
         "est_byn": round(est_usd * USD_TO_BYN, 4), "est_sec": round(max(3.5, (batches_cnt / max(1, eff_workers)) * 4.5), 1),
     }
@@ -1385,7 +1386,7 @@ def probe_large_pdf_plan(file_bytes: bytes, file_name: str, vol_size: int = 20, 
     est_off_usd = round(ec["no_cache_usd"], 3)
     _rem_ocr = int(round(rem_pages * ocr_ratio))
     est_min = estimate_job_eta(max(0, rem_pages - _rem_ocr), _rem_ocr, ds_workers=4)
-    auto_src = re.sub(r"\s+", " ", (doc[0].get_text("text")[:140] if tot > 0 else file_name)).strip() or file_name
+    auto_src = ""
     _dup_st = check_source_already_ingested(f_hash, file_name, ck.get("inherited_source") or auto_src)
     return {"file_hash": f_hash, "file_name": file_name, "total_pages": tot, "volumes": vols, "done_vols": done_v, "saved_cards": _dup_st["saved_cards"], "already_processed": _dup_st["already_processed"], "already_info": _dup_st["info"], "is_scan": ocr_ratio >= 0.25, "ocr_pct": round(ocr_ratio*100), "est_total_usd": est_usd, "est_total_byn": round(est_usd*3.25, 2), "est_off_usd": est_off_usd, "est_off_byn": round(est_off_usd*3.25, 2), "is_offpeak": is_offpeak, "est_total_min": est_min, "inherited_source": ck.get("inherited_source") or auto_src}
 
@@ -1741,9 +1742,11 @@ def detect_document_biblio_title(file_bytes: bytes, file_name: str, api_key: str
         return ""
     sys_p = (
         "Ты библиограф научной ветеринарной библиотеки. По тексту титульного листа и выходных данных книги/статьи определи точное библиографическое название. "
-        "Формат строго: 'Фамилия И.О. (первого автора) — Полное название издания (Год)'. "
-        "Правила: 1) Укажи только ПЕРВОГО автора (если авторов нет, но есть издатель/организация, напр. NASEM или Vetvice, укажи её); "
-        "2) Если год издания не найден в тексте — не выдумывай его, верни без скобок года; 3) Никаких пояснений, верни JSON: {\"biblio\":\"...\"}."
+        "Формат строго: 'Полное ФИО первого автора (или полное название организации/издателя, если авторов нет) — Полное название издания (Номер переиздания, Год)'. "
+        "Примеры: 'McDonald Peter — Animal Nutrition (7th Edition, 2011)'; 'Кальницкий Борис Дмитриевич — Минеральное питание животных (2-е изд., 1985)'; 'National Academies of Sciences, Engineering, and Medicine (NASEM) — Nutrient Requirements of Beef Cattle (7th Revised Edition, 2016)'. "
+        "Правила: 1) Укажи полное ФИО только ПЕРВОГО автора (если в источнике только инициалы — оставь как в источнике; если личных авторов нет — укажи полное название организации/издателя); "
+        "2) Укажи номер переиздания в оригинальном виде (напр. 7th Revised Edition или 2-е изд.), если он есть в тексте, и год издания в скобках; если переиздания нет — только (Год); если год не найден — не выдумывай его; "
+        "3) Никаких пояснений, верни JSON: {\"biblio\":\"...\"}."
     )
     try:
         res, _ = _call_deepseek_single_batch(raw_txt, api_key, "deepseek-chat", custom_sys=sys_p)

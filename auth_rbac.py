@@ -1662,9 +1662,14 @@ def render_superadmin_cabinet() -> None:
                             st.info(f"📦 **Автономный конвейер крупного PDF `{file_items[0][0]}` ({_plan['total_pages']} стр. -> {_tot_v} томов, OCR: {_plan.get('ocr_pct',0)}%):** готово: **{len(_done_set)}/{_tot_v}** | По этому файлу в БД: **{_plan['saved_cards']} карт.** | Время: **~{_plan.get('est_total_min',0)} мин** | Полная смета: **~{_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.3f} USD ({_plan['est_total_byn']:.2f} BYN)** — {_t_tag}")
                         _x1_key = f"xray1_{_plan.get('file_hash', file_items[0][0])}"
                         if _x1_key not in st.session_state:
-                            if len(file_items[0][1]) > 8_000_000:
-                                _tp = int(_plan.get("total_pages", 1)); _op = round(_tp * (_plan.get("ocr_pct", 0) / 100.0))
-                                st.session_state[_x1_key] = {"language": "Русский / Многоязычный (потомный OCR)", "total_pages": _tp, "useful_pages": list(range(1, _tp + 1)), "ocr_pages": list(range(1, _op + 1)), "value_score_pct": 85, "metrics_detected": _tp * 4}
+                            if len(file_items[0][1]) > 8_000_000 and str(file_items[0][0]).lower().endswith(".pdf"):
+                                import pymupdf as _pm_xr
+                                _doc_xr = _pm_xr.open(stream=file_items[0][1], filetype="pdf")
+                                _fast_pgs = []
+                                for _pi_x in range(len(_doc_xr)):
+                                    _tx_x = (_doc_xr[_pi_x].get_text("text") or "").strip()
+                                    _fast_pgs.append({"page": _pi_x + 1, "text": _tx_x, "layer": "text" if len(_tx_x) >= 40 else "ocr"})
+                                st.session_state[_x1_key] = prescan_document_value_and_cost(_fast_pgs, file_items[0][1], file_items[0][0], 0)
                             else:
                                 _s_p1 = load_document_pages(file_items[0][0], file_items[0][1])
                                 st.session_state[_x1_key] = prescan_document_value_and_cost(_s_p1, file_items[0][1], file_items[0][0], 0)
@@ -1681,11 +1686,17 @@ def render_superadmin_cabinet() -> None:
                             f"• **Ожидаемая стоимость (с учётом аудита и кэша):** ~{_plan.get('est_total_usd', _plan['est_total_byn']/3.25):.3f} USD ({_plan['est_total_byn']:.2f} BYN)"
                         )
                         _bib_k = f"bib_title_{batch_sig}"
-                        if _bib_k not in st.session_state and ds_key and not _plan["inherited_source"]:
+                        _bib_try_k = f"bib_tried_{batch_sig}"
+                        if not st.session_state.get(_bib_try_k) and ds_key:
                             from pilot_kb_lab import detect_document_biblio_title as _dbt
                             st.session_state[_bib_k] = _dbt(file_items[0][1], file_items[0][0], ds_key)
+                            st.session_state[_bib_try_k] = True
                         _auto_bib = st.session_state.get(_bib_k, "")
-                        _v_src = st.text_input("📚 Название источника для всех томов", value=_plan["inherited_source"] or rag_src_man.strip() or _auto_bib or _plan["file_name"], disabled=_is_busy, key="vol_src_inp")
+                        _inh_clean = _plan["inherited_source"] if (_plan.get("inherited_source") and _plan["inherited_source"] != _plan["file_name"]) else ""
+                        _bs1, _bs2 = st.columns([4.4, 1.1], vertical_alignment="bottom")
+                        _v_src = _bs1.text_input("📚 Название источника для всех томов", value=_auto_bib or _inh_clean or rag_src_man.strip() or _plan["file_name"], disabled=_is_busy, key="vol_src_inp")
+                        if _bs2.button("🔄 Определить заново", key="vol_bib_retry_btn", disabled=(_is_busy or not ds_key), use_container_width=True):
+                            st.session_state.pop(_bib_k, None); st.session_state.pop(_bib_try_k, None); st.rerun()
                         _vc1, _vc2 = st.columns(2)
                         _v_br = _vc1.checkbox("🏷️ Сохранять торговые марки (brand_names)", value=True, disabled=_is_busy, key="vol_br_chk")
                         _v_aud = _vc2.checkbox("🎯 ИИ-аудит полноты с автодобором пропусков", value=True, disabled=_is_busy, key="vol_aud_chk")
