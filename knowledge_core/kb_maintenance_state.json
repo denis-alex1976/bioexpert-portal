@@ -5,7 +5,7 @@
   "stage_name": "Приостановлен пользователем",
   "trigger_reason": "Перезапуск демона после исправления continue по этапам 1-5",
   "started_at": "",
-  "updated_at": "2026-12-31T00:31:33.985075",
+  "updated_at": "2026-12-31T00:33:04.027524",
   "last_completed_at": "",
   "stats": {
     "hygiene_fixed": 6449,
