@@ -1958,8 +1958,17 @@ def render_superadmin_cabinet() -> None:
                 st.info("Завершённых прогонов по файлам пока нет.")
             else:
                 _opts = [f"#{r[0]} · {r[3]} ({str(r[1])[:16].replace('T',' ')} · +{r[5] or 0} карт.)" for r in _ir_rows]
-                _sel_idx = st.selectbox("Выберите обработанный источник:", range(len(_opts)), format_func=lambda i: _opts[i], key="sel_ingest_report_idx")
+                _tgt_rid = st.session_state.get("bf_target_run_id")
+                if _tgt_rid is not None:
+                    _m_idx = next((idx_r for idx_r, rr in enumerate(_ir_rows) if rr[0] == _tgt_rid), 0)
+                    st.session_state["sel_ingest_report_idx"] = _m_idx
+                def _on_rep_sel_chg():
+                    st.session_state.pop("bf_target_run_id", None)
+                    st.session_state["bf_quotes_busy"] = False
+                _sel_idx = st.selectbox("Выберите обработанный источник:", range(len(_opts)), format_func=lambda i: _opts[i], key="sel_ingest_report_idx", on_change=_on_rep_sel_chg)
                 _r = _ir_rows[_sel_idx]
+                if st.session_state.get("bf_target_run_id") != _r[0]:
+                    st.session_state["bf_quotes_busy"] = False
                 _fn_r = str(_r[3] or "")
                 _jb = _jb_map.get(_fn_r)
                 _jid_s = f"{_jb[0]}, " if _jb else ""
@@ -1997,9 +2006,11 @@ def render_superadmin_cabinet() -> None:
                 from pilot_kb_lab import find_local_pdf_for_source, backfill_quotes_from_local_pdf, load_deepseek_api_key as _ld_k_bf
                 _loc_pdf = find_local_pdf_for_source(_sn_r, _fn_r)
                 _no_q_cnt = _rcx.execute("SELECT COUNT(*) FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15 AND COALESCE(quality_notes,'') NOT LIKE '%quote_not_found%'", (_q_pat,)).fetchone()[0]
-                if st.session_state.get("bf_quotes_msg") and st.session_state.get("bf_quotes_msg_id") == _r[0]: st.success(st.session_state["bf_quotes_msg"])
+                if st.session_state.get("bf_quotes_msg") and st.session_state.get("bf_quotes_msg_id") == _r[0]:
+                    if st.session_state.get("bf_quotes_is_err"): st.error(st.session_state["bf_quotes_msg"])
+                    else: st.success(st.session_state["bf_quotes_msg"])
                 if _no_q_cnt > 0:
-                    _bf_busy = bool(st.session_state.get("bf_quotes_busy", False))
+                    _bf_busy = bool(st.session_state.get("bf_quotes_busy", False)) and (st.session_state.get("bf_target_run_id") == _r[0])
                     _est_bm, _est_bu = max(0.2, round(_no_q_cnt * 0.005, 1)), round(_no_q_cnt * 0.00012, 4)
                     _up_bf_pdf = None
                     if not _loc_pdf:
@@ -2010,26 +2021,31 @@ def render_superadmin_cabinet() -> None:
                             _saved_p.write_bytes(_up_bf_pdf.getvalue())
                             _loc_pdf = str(_saved_p)
                     if _loc_pdf:
-                        if st.button("⏳ Доизвлечение цитат..." if _bf_busy else f"📎 Доизвлечь оригинальные цитаты из PDF ({_no_q_cnt} карт. · ~{_est_bm} мин · ~${_est_bu:.4f})", disabled=_bf_busy, key=f"bf_q_btn_{_r[0]}"):
-                            st.session_state["bf_quotes_busy"] = True; st.rerun()
+                        if st.button("⏳ Идёт доизвлечение оригинальных цитат..." if _bf_busy else f"📎 Доизвлечь оригинальные цитаты из PDF ({_no_q_cnt} карт. · ~{_est_bm} мин · ~${_est_bu:.4f})", disabled=_bf_busy, key=f"bf_q_btn_{_r[0]}"):
+                            st.session_state["bf_target_run_id"] = _r[0]
+                            st.session_state["bf_quotes_busy"] = True
+                            st.rerun()
                         if _bf_busy:
                             import time as _tm_bf
                             _t0_bf, _tot_upd, _tot_usd, _rem_c, _err_bf = _tm_bf.time(), 0, 0.0, int(_no_q_cnt), ""
-                            _pb_bf = st.progress(0.0, text=f"Старт доизвлечения цитат (осталось {_rem_c} карт.)...")
-                            for _ in range(45):
-                                if (_tm_bf.time() - _t0_bf) > 720: break
-                                _bf_res = backfill_quotes_from_local_pdf(_ld_k_bf(), _sn_r, _fn_r, max_pages_batch=8)
-                                if _bf_res.get("error"): _err_bf = str(_bf_res["error"]); break
-                                _tot_upd += int(_bf_res.get("updated", 0)); _tot_usd += float(_bf_res.get("usd", 0.0))
-                                _rem_c = int(_bf_res.get("remaining_cards", 0))
-                                _done_c = max(0, int(_no_q_cnt) - _rem_c)
-                                _el_m = (_tm_bf.time() - _t0_bf) / 60.0
-                                _eta_m = (_el_m / max(1, _done_c)) * _rem_c if _done_c > 0 else _est_bm
-                                _pb_bf.progress(min(1.0, _done_c / max(1, int(_no_q_cnt))), text=f"Обработано {_done_c}/{_no_q_cnt} · найдено цитат: {_tot_upd} · прошло {_el_m:.1f} мин (осталось ~{_eta_m:.1f} мин) · ${_tot_usd:.4f}")
-                                if int(_bf_res.get("pages_done", 0)) <= 0 or _rem_c <= 0: break
+                            with st.status(f"📎 Доизвлечение оригинальных цитат из PDF ({_no_q_cnt} карт.)...", expanded=True) as _st_bf:
+                                _pb_bf = st.progress(0.0, text=f"Запуск обработки (осталось {_rem_c} карт.)...")
+                                for _ in range(45):
+                                    if (_tm_bf.time() - _t0_bf) > 720: break
+                                    _bf_res = backfill_quotes_from_local_pdf(_ld_k_bf(), _sn_r, _fn_r, max_pages_batch=8)
+                                    if _bf_res.get("error"): _err_bf = str(_bf_res["error"]); break
+                                    _tot_upd += int(_bf_res.get("updated", 0)); _tot_usd += float(_bf_res.get("usd", 0.0))
+                                    _rem_c = int(_bf_res.get("remaining_cards", 0))
+                                    _done_c = max(0, int(_no_q_cnt) - _rem_c)
+                                    _el_m = (_tm_bf.time() - _t0_bf) / 60.0
+                                    _eta_m = (_el_m / max(1, _done_c)) * _rem_c if _done_c > 0 else _est_bm
+                                    _pb_bf.progress(min(1.0, _done_c / max(1, int(_no_q_cnt))), text=f"Обработано {_done_c}/{_no_q_cnt} · найдено цитат: {_tot_upd} · прошло {_el_m:.1f} мин (осталось ~{_eta_m:.1f} мин) · ${_tot_usd:.4f}")
+                                    if int(_bf_res.get("pages_done", 0)) <= 0 or _rem_c <= 0: break
+                                _st_bf.update(label="✅ Доизвлечение цитат завершено" if not _err_bf else f"⚠️ Ошибка: {_err_bf}", state="error" if _err_bf else "complete", expanded=False)
                             st.session_state["bf_quotes_busy"] = False
                             st.session_state["bf_quotes_msg_id"] = _r[0]
-                            st.session_state["bf_quotes_msg"] = f"Ошибка: {_err_bf}" if _err_bf else f"Готово за {round((_tm_bf.time()-_t0_bf)/60.0, 1)} мин: добавлено цитат {_tot_upd}, осталось без цитат {_rem_c}, расход ${_tot_usd:.4f}."
+                            st.session_state["bf_quotes_is_err"] = bool(_err_bf)
+                            st.session_state["bf_quotes_msg"] = f"Ошибка доизвлечения: {_err_bf}" if _err_bf else f"Готово за {round((_tm_bf.time()-_t0_bf)/60.0, 1)} мин: добавлено оригинальных цитат {_tot_upd}, не найдено/осталось {_rem_c}, расход ${_tot_usd:.4f}."
                             st.rerun()
         kc_files = sorted(KC_DIR.glob("kb_*.jsonl"))
         try:
