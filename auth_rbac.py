@@ -2030,8 +2030,8 @@ def render_superadmin_cabinet() -> None:
                             _t0_bf, _tot_upd, _tot_usd, _rem_c, _err_bf = _tm_bf.time(), 0, 0.0, int(_no_q_cnt), ""
                             with st.status(f"📎 Доизвлечение оригинальных цитат из PDF ({_no_q_cnt} карт.)...", expanded=True) as _st_bf:
                                 _pb_bf = st.progress(0.0, text=f"Запуск обработки (осталось {_rem_c} карт.)...")
-                                for _ in range(45):
-                                    if (_tm_bf.time() - _t0_bf) > 720: break
+                                for _ in range(200):
+                                    if (_tm_bf.time() - _t0_bf) > 1500: break
                                     _bf_res = backfill_quotes_from_local_pdf(_ld_k_bf(), _sn_r, _fn_r, max_pages_batch=8)
                                     if _bf_res.get("error"): _err_bf = str(_bf_res["error"]); break
                                     _tot_upd += int(_bf_res.get("updated", 0)); _tot_usd += float(_bf_res.get("usd", 0.0))
