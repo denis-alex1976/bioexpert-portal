@@ -35,10 +35,23 @@ def log_maint_event(msg: str, level: str = "info"):
 
 def _get_ledger_usd() -> float:
     try:
+        from pilot_kb_lab import get_total_token_ledger_summary
+        val = round(float(get_total_token_ledger_summary().get("all_usd", 0.0)), 6)
         p = Path("knowledge_core/ds_pricing_state.json")
-        return float(json.loads(p.read_text(encoding="utf-8")).get("total_usd", 0.0)) if p.exists() else 0.0
+        if p.exists():
+            d = json.loads(p.read_text(encoding="utf-8"))
+            if round(float(d.get("total_usd", -1.0)), 6) != val:
+                d["total_usd"] = val
+                p.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+        return val
     except Exception:
         return 0.0
+
+def _set_stage(st: dict, idx: int, name: str):
+    st["stage_idx"] = idx
+    st["tot_stages"] = 5
+    st["stage_name"] = name
+    st["stage_started_at"] = datetime.now().isoformat()
 
 def is_worker_busy() -> bool:
     try:
@@ -179,20 +192,20 @@ def run_daemon_loop():
                     time.sleep(10); continue
                 api_key = load_deepseek_api_key(); st["status"] = "running"; _u0 = _get_ledger_usd()
                 st["stats"].setdefault("usd", 0.0)
-                st["stage_idx"] = 1; st["stage_name"] = "Этап 1/5: Гигиена БД"
+                _set_stage(st, 1, "Этап 1/5: Гигиена БД")
                 if not _save_or_pause(st): time.sleep(15); continue
                 fx = _step_hygiene()
                 if fx > 0:
                     st["stats"]["hygiene_fixed"] += fx
                     if not _save_or_pause(st): time.sleep(15); continue
-                st["stage_idx"] = 2; st["stage_name"] = "Этап 2/5: Доизвлечение цитат из PDF"
+                _set_stage(st, 2, "Этап 2/5: Доизвлечение цитат из PDF")
                 if not _save_or_pause(st): time.sleep(15); continue
                 qu = _step_backfill_quotes(api_key)
                 if qu > 0:
                     st["stats"]["quotes_added"] += qu; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4)
                     if not _save_or_pause(st): time.sleep(15); continue
                     time.sleep(2); continue
-                st["stage_idx"] = 3; st["stage_name"] = "Этап 3/5: ИИ-арбитр Reasoner (приоритет: конфликты и КРС)"
+                _set_stage(st, 3, "Этап 3/5: ИИ-арбитр Reasoner (приоритет: конфликты и КРС)")
                 if not _save_or_pause(st): time.sleep(15); continue
                 chk, ok_c, dep_c, sub_lbl = _step_reasoner_cards(api_key, priority_only=True)
                 if chk > 0:
@@ -201,14 +214,14 @@ def run_daemon_loop():
                     st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4)
                     if not _save_or_pause(st): time.sleep(15); continue
                     time.sleep(2); continue
-                st["stage_idx"] = 4; st["stage_name"] = "Этап 4/5: Консилиум гипотез (draft -> active)"
+                _set_stage(st, 4, "Этап 4/5: Консилиум гипотез (draft -> active)")
                 if not _save_or_pause(st): time.sleep(15); continue
                 ha = _step_review_hypotheses(api_key)
                 if ha > 0:
                     st["stats"]["hyp_activated"] += ha; st["stats"]["usd"] = round(float(st["stats"].get("usd", 0.0)) + max(0.0, _get_ledger_usd() - _u0), 4)
                     if not _save_or_pause(st): time.sleep(15); continue
                     time.sleep(2); continue
-                st["stage_idx"] = 5; st["stage_name"] = "Этап 5/5: Матрица альтернативных пар + Валидация БД"
+                _set_stage(st, 5, "Этап 5/5: Матрица альтернативных пар + Валидация БД")
                 if not _save_or_pause(st): time.sleep(15); continue
                 aa = _step_rebuild_alternatives(api_key)
                 if aa > 0: st["stats"]["alts_added"] += aa

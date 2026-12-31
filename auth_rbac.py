@@ -2076,6 +2076,8 @@ def render_superadmin_cabinet() -> None:
                 _mc1, _mc2, _mc3 = st.columns([3.1, 1.55, 0.95], vertical_alignment="center")
                 _st_ico = {"running": "🟢", "completed_idle": "✅", "paused_worker": "⏸️", "paused_user": "⏹️"}.get(_st_val, "🔵")
                 _ms = _mst.get("stats") or {}
+                _u_v = float(_ms.get("usd") or 0)
+                _usd_str = f" · расход <b>${_u_v:.4f}</b>" if _u_v > 0 else ""
                 _h_sc = json.loads(Path("knowledge_core/kb_validator_report.json").read_text(encoding="utf-8")).get("health_score", 100.0) if Path("knowledge_core/kb_validator_report.json").exists() else 100.0
                 _mc1.markdown(
                     f"<div style='line-height:1.38;'>"
@@ -2086,6 +2088,7 @@ def render_superadmin_cabinet() -> None:
                     f"гигиена <b>+{_ms.get('hygiene_fixed',0)}</b> · цитаты <b>+{_ms.get('quotes_added',0)}</b> · "
                     f"подтв. карт. <b>+{_ms.get('cards_confirmed',0)}</b> · архив <b>+{_ms.get('cards_deprecated',0)}</b> · "
                     f"актив. гипотез <b>+{_ms.get('hyp_activated',0)}</b> · альт. пар <b>+{_ms.get('alts_added',0)}</b>"
+                    f"{_usd_str}"
                     f"</div>",
                     unsafe_allow_html=True,
                 )
@@ -2098,6 +2101,17 @@ def render_superadmin_cabinet() -> None:
                     _mst["enabled"] = False; _mst["status"] = "paused_user"; save_maint_state(_mst)
                     st.session_state["_maint_toast"] = "⏸️ Фоновый ИИ-аудит поставлен на паузу"
                     st.rerun()
+                _s_idx = int(_mst.get("stage_idx") or 1)
+                _s_tot = max(1, int(_mst.get("tot_stages") or 5))
+                _prog = 1.0 if _st_val == "completed_idle" else min(1.0, max(0.05, _s_idx / _s_tot))
+                _el_txt = ""
+                if _st_val == "running" and _mst.get("stage_started_at"):
+                    try:
+                        _el_m = round((datetime.now() - datetime.fromisoformat(str(_mst["stage_started_at"])[:19])).total_seconds() / 60.0, 1)
+                        _el_txt = f" · этап идёт {_el_m} мин"
+                    except Exception:
+                        pass
+                st.progress(_prog, text=f"Прогресс цикла: этап {_s_idx} из {_s_tot}{_el_txt}")
                 if EVENTS_FILE.exists():
                     _ev_lns = [json.loads(x) for x in EVENTS_FILE.read_text(encoding="utf-8").splitlines() if x.strip()][-4:]
                     if _ev_lns:
