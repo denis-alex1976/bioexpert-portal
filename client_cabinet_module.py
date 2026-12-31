@@ -1,3 +1,4 @@
+from billing_wallet_engine import fetch_wallet_ledger, get_monthly_wallet_summary, get_wallet_account
 import base64
 from datetime import datetime
 from pathlib import Path
@@ -31,7 +32,9 @@ from doc_workflow_engine import (
     CLIENT_ARCHIVES_DIR,
     analyze_contract_redline,
     build_docx_bytes,
+    build_invoice_and_act_html,
     build_pdf_bytes,
+    render_public_offer_b2c_text,
     calculate_client_tariff_breakdown,
     extract_text_from_uploaded_doc,
     get_effective_price_list,
@@ -328,6 +331,24 @@ def render_client_cabinet_module() -> None:
 
     with tab_docs:
         st.subheader("🧾 Ежемесячные счета, акты выполненных работ и Реестр документов")
+        w_acc = get_wallet_account(uname)
+        with st.container(border=True):
+            wc1, wc2, wc3 = st.columns([1.2, 1.3, 1.5])
+            wc1.metric("💳 Баланс кошелька (BYN)", f"{w_acc['balance_byn']:.2f}", f"Доступно: {w_acc['available_byn']:.2f} BYN")
+            top_amt = wc2.number_input("Сумма пополнения (BYN):", min_value=10.0, max_value=50000.0, value=100.0, step=10.0, key="lk_w_topup_amt")
+            inv_n = f"СЧ-{datetime.now().strftime('%y%m%d-%H%M')}"
+            t_calc = {"total_payable": round(float(top_amt), 2), "total_vat": 0.0, "lines": [{"title": "Авансовое пополнение кошелька платформы «Биоэксперт»", "included_options": w_acc["wallet_key"], "discount_info": "Без скидки", "price_after_disc_no_vat": round(float(top_amt), 2), "vat_byn": 0.0, "final_byn": round(float(top_amt), 2)}]}
+            inv_h, _ = build_invoice_and_act_html("INVOICE", inv_n, datetime.now().strftime("%d.%m.%Y"), datetime.now().strftime("%Y-%m"), c_num_str, exec_cfg, prof, t_calc)
+            wc2.download_button("📄 Счёт на пополнение (HTML/PDF)", data=inv_h.encode("utf-8"), file_name=f"Schet_Popolnenie_{inv_n}.html", mime="text/html", use_container_width=True)
+            sel_ym = wc3.text_input("Период для Единоличного ПУД (ГГГГ-ММ):", value=datetime.now().strftime("%Y-%m"), key="lk_w_ym")
+            m_sum = get_monthly_wallet_summary(uname, sel_ym)
+            act_lines = [{"title": f"Услуги модуля {x['module_code'] or 'platform'} ({x['ops_cnt']} опер.)", "included_options": f"Период {sel_ym}", "discount_info": "По факту списания", "price_after_disc_no_vat": x["spent_byn"], "vat_byn": 0.0, "final_byn": x["spent_byn"]} for x in m_sum["items"]] or [{"title": "Информационно-аналитические услуги «Биоэксперт»", "included_options": f"Период {sel_ym}", "discount_info": "—", "price_after_disc_no_vat": 0.0, "vat_byn": 0.0, "final_byn": 0.0}]
+            act_h, _ = build_invoice_and_act_html("SOLE_ACT", f"ПУД-{sel_ym.replace('-','')}", datetime.now().strftime("%d.%m.%Y"), sel_ym, c_num_str, exec_cfg, prof, {"total_payable": m_sum["total_spent_byn"], "total_vat": 0.0, "lines": act_lines})
+            wc3.download_button(f"📥 Единоличный Акт № 13 ({m_sum['total_spent_byn']:.2f} BYN)", data=act_h.encode("utf-8"), file_name=f"Edinolichny_Act_{sel_ym}.html", mime="text/html", use_container_width=True)
+            w_rows = fetch_wallet_ledger(uname, limit=15)
+            if w_rows:
+                with st.expander(f"📜 История операций кошелька ({w_acc['wallet_key']} | {len(w_rows)} послед.)", expanded=False):
+                    st.dataframe(pd.DataFrame([{"Дата": r["ts"], "Операция": r["op_type"], "Сумма BYN": f"{r['amount_byn']:+.2f}", "Остаток BYN": f"{r['balance_after']:.2f}", "Модуль": r["module_code"] or "—", "Примечание": r["note"]} for r in w_rows]), use_container_width=True, hide_index=True)
         org_reg = fetch_doc_registry(uname)
         if org_reg:
             st.markdown("**📑 Реестр всех документов организации (ЭДО и бумажные оригиналы):**")
