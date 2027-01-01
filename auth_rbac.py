@@ -2115,6 +2115,15 @@ def render_superadmin_cabinet() -> None:
                     st.session_state['ap_cap_tot'] = _nt
                     _c.update({'total_daily_cap_usd': _nt, 'worker_daily_usd': _nw, 'daemon_1_daily_usd': _nd1, 'daemon_2_daily_usd': _nd2, 'daemon_3_daily_usd': _nd3})
                     save_budget_cfg(_c)
+                _s_p = round(sum(float(_bcfg.get(k, 0.0)) for k in ('worker_daily_usd', 'daemon_1_daily_usd', 'daemon_2_daily_usd', 'daemon_3_daily_usd')), 2)
+                _t_c = round(float(_bcfg.get('total_daily_cap_usd', 10.0)), 2)
+                if abs(_s_p - _t_c) > 0.02 and _s_p > 0:
+                    _k0 = _t_c / _s_p
+                    _v0 = [round(float(_bcfg.get(k, d)) * _k0, 2) for k, d in (('worker_daily_usd',5.0),('daemon_1_daily_usd',1.0),('daemon_2_daily_usd',2.5),('daemon_3_daily_usd',1.5))]
+                    _v0[0] = round(_t_c - sum(_v0[1:]), 2)
+                    for _sk, _ck, _sv in (('ap_cap_w','worker_daily_usd',_v0[0]),('ap_cap_d1','daemon_1_daily_usd',_v0[1]),('ap_cap_d2','daemon_2_daily_usd',_v0[2]),('ap_cap_d3','daemon_3_daily_usd',_v0[3])):
+                        st.session_state[_sk] = _sv; _bcfg[_ck] = _sv
+                    save_budget_cfg(_bcfg)
                 _bc = st.columns(5, vertical_alignment='bottom')
                 _bc[0].number_input('Общий потолок $/сут', min_value=0.5, max_value=200.0, value=float(_bcfg.get('total_daily_cap_usd', 10.0)), step=0.5, key='ap_cap_tot', on_change=_on_tot_cap_chg)
                 _bc[1].number_input('P1 Воркер $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('worker_daily_usd', 5.0)), step=0.5, key='ap_cap_w', on_change=_on_p_cap_chg)
@@ -2134,6 +2143,13 @@ def render_superadmin_cabinet() -> None:
                     if _b2.button('⏸️', key=f'ap_pa_{_did}', help='Пауза', disabled=(_dst not in ('running', 'yielding')), use_container_width=True): control_daemon_proc(_did, 'pause'); st.rerun(scope='fragment')
                     if _b3.button('⏹️', key=f'ap_sp_{_did}', help='Остановить', disabled=(_dst == 'stopped'), use_container_width=True): control_daemon_proc(_did, 'stop'); st.rerun(scope='fragment')
         _render_autopilot_v2_panel()
+        st.markdown("""<style>
+        [class*="st-key-kb_audit_exp"] [data-testid="stExpander"] details > summary,
+        [class*="st-key-kb_audit_exp"] [data-testid="stExpander"] summary {
+            background: linear-gradient(135deg, #fefce8, #fef3c7) !important;
+            border: 1.5px solid #fcd34d !important; color: #78350f !important; border-radius: 10px !important;
+        }
+        </style>""", unsafe_allow_html=True)
         with st.container(key="kb_audit_exp"):
             with st.expander("🗂️ Верификация БД, внешний экспертный аудит и поиск по Единой базе знаний", expanded=False):
                 import importlib.util as _ilu; _sp_ea = _ilu.spec_from_file_location('external_audit_excel', str(Path(__file__).resolve().parent / 'kb_engine' / 'external_audit_excel.py')); _ea = _ilu.module_from_spec(_sp_ea); _sp_ea.loader.exec_module(_ea); calc_audit_sample_metrics, query_audit_pool, build_audit_excel_bytes, parse_and_apply_audit_excel = _ea.calc_audit_sample_metrics, _ea.query_audit_pool, _ea.build_audit_excel_bytes, _ea.parse_and_apply_audit_excel

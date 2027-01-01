@@ -61,6 +61,8 @@ def is_worker_busy() -> bool:
     except Exception: return False
 
 def ensure_maintenance_daemon_running(trigger_reason: str = "Автозапуск платформы"):
+    # AUTOPILOT_V2_REPLACED
+    return
     PID_FILE.parent.mkdir(parents=True, exist_ok=True)
     if PID_FILE.exists():
         try:
