@@ -1,7 +1,7 @@
 import json, os, sqlite3, time
 from datetime import datetime
 from pathlib import Path
-from kb_engine.autopilot_core import db_write_with_retry, get_effective_budget, load_all_proc_states, load_budget_cfg, record_process_spend, update_proc_state
+from kb_engine.autopilot_core import db_write_with_retry, get_effective_budget, replay_pending_commits, load_all_proc_states, load_budget_cfg, record_process_spend, update_proc_state
 from kb_engine.table_matrix_extractor import step_extract_table_matrix
 from kb_maintenance_daemon import _get_ledger_usd, _step_rebuild_alternatives, _step_review_hypotheses, is_worker_busy
 from pilot_kb_lab import load_deepseek_api_key
@@ -41,6 +41,7 @@ def _refresh_profile_health():
     Path("knowledge_core/kb_validator_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
 
 def main():
+    replay_pending_commits(PROC_ID)
     update_proc_state(PROC_ID, status="running", pid=os.getpid(), task_title="Инициализация Синтезатора знаний", force_start=True)
     while True:
         st = load_all_proc_states().get(PROC_ID, {})

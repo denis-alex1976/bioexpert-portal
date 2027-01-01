@@ -71,11 +71,7 @@ from zcm_ingredients import (
     save_zcm_recipe,
 )
 
-try:
-    from kb_maintenance_daemon import ensure_maintenance_daemon_running
-    ensure_maintenance_daemon_running("Автозапуск при старте портала")
-except Exception:
-    pass
+# Legacy monolith daemon disabled in Autopilot 2.0
 
 st.set_page_config(page_title="Биоэксперт — Единая платформа", layout="wide")
 

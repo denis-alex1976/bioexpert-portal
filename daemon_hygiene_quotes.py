@@ -1,6 +1,6 @@
 import json, os, sqlite3, time
 from pathlib import Path
-from kb_engine.autopilot_core import db_write_with_retry, get_effective_budget, load_all_proc_states, record_process_spend, update_proc_state
+from kb_engine.autopilot_core import db_write_with_retry, get_effective_budget, replay_pending_commits, load_all_proc_states, record_process_spend, update_proc_state
 from kb_maintenance_daemon import _get_ledger_usd, _step_hygiene, is_worker_busy
 from pilot_kb_lab import backfill_quotes_from_local_pdf, load_deepseek_api_key
 
@@ -13,6 +13,7 @@ def _count_queue() -> int:
     return int(q_cnt)
 
 def main():
+    replay_pending_commits(PROC_ID)
     update_proc_state(PROC_ID, status="running", pid=os.getpid(), task_title="Инициализация Санитара БД", force_start=True)
     _last_sync_ts = 0.0
     while True:

@@ -1,5 +1,5 @@
 import os, sqlite3, time
-from kb_engine.autopilot_core import db_write_with_retry, get_effective_budget, load_all_proc_states, record_process_spend, update_proc_state
+from kb_engine.autopilot_core import db_write_with_retry, get_effective_budget, replay_pending_commits, load_all_proc_states, record_process_spend, update_proc_state
 from kb_maintenance_daemon import _get_ledger_usd, _step_reasoner_cards, is_worker_busy
 from pilot_kb_lab import load_deepseek_api_key
 
@@ -24,6 +24,7 @@ def _auto_supersede_old_editions():
         db_write_with_retry(PROC_ID, [("UPDATE cards SET status='deprecated', superseded_by_mf_id=?, quality_notes='superseded_by_newer_edition' WHERE mf_id=?", (n_id, o_id)) for o_id, n_id in pairs])
 
 def main():
+    replay_pending_commits(PROC_ID)
     update_proc_state(PROC_ID, status="running", pid=os.getpid(), task_title="Инициализация ИИ-Арбитра карточек", force_start=True)
     while True:
         st = load_all_proc_states().get(PROC_ID, {})
