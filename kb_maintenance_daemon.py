@@ -111,7 +111,7 @@ def _step_backfill_quotes(api_key: str) -> int:
 def _step_reasoner_cards(api_key: str, priority_only: bool = False, parallel_batches: int = 1) -> tuple:
     from pilot_kb_lab import audit_kb_conflicts_and_unverified_with_reasoner
     cx = sqlite3.connect(DB_PATH, timeout=60.0)
-    seq = [("conflict", "cattle"), ("conflict", "Все"), ("unverified", "cattle")] if priority_only else [("unverified", "Все"), ("partially_confirmed", "cattle"), ("partially_confirmed", "Все")]
+    seq = [("conflict", "cattle"), ("conflict", "Все"), ("unverified", "cattle"), ("unverified", "Все")] if priority_only else [("unverified", "Все"), ("partially_confirmed", "cattle"), ("partially_confirmed", "Все")]
     for st_n, sh in seq:
         q = "SELECT COUNT(*) FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep_final:%'"
         p = [st_n] + (["cattle"] if sh == "cattle" else [])
