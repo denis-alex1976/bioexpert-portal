@@ -119,7 +119,7 @@ def _step_reasoner_cards(api_key: str, priority_only: bool = False, parallel_bat
         if st_n == "partially_confirmed": q += " AND LENGTH(TRIM(COALESCE(exact_quote,''))) >= 15"
         if cx.execute(q, p).fetchone()[0] > 0:
             cx.close()
-            rc = audit_kb_conflicts_and_unverified_with_reasoner(api_key, target_status=st_n, batch_size=8, species_shard=sh, parallel_batches=parallel_batches)
+            rc = audit_kb_conflicts_and_unverified_with_reasoner(api_key, target_status=st_n, batch_size=4, species_shard=sh, parallel_batches=parallel_batches)
             return int(rc.get("checked", 0)), int(rc.get("confirmed", 0)), int(rc.get("deprecated", 0)), f"{st_n} ({sh})"
     cx.close(); return 0, 0, 0, ""
 

@@ -363,11 +363,11 @@ def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str =
     payload = json.dumps(payload_dict).encode("utf-8")
 
     last_err = ""
-    for attempt in range(3):
+    for attempt in range(2):
         try:
             ds_endpoint = "https://" + ".".join(("api", "deepseek", "com")) + "/chat/completions"
             req = urllib.request.Request(ds_endpoint, data=payload, headers={"User-Agent": "BioExpertPortal/1.0", "Content-Type": "application/json", "Authorization": f"Bearer {api_key}", "User-Agent": "BioExpertPortal/1.0", "Accept": "application/json"}, method="POST")
-            with _requests_urlopen(req, timeout=((15, 180) if model_name == "deepseek-reasoner" else (10, 60))) as resp:
+            with _requests_urlopen(req, timeout=((15, 65) if model_name == "deepseek-reasoner" else (10, 45))) as resp:
                 raw_ans = json.loads(resp.read().decode("utf-8"))
             _raw_c = str(raw_ans["choices"][0]["message"]["content"] or "").strip()
             _raw_c = re.sub(r"^```(?:json)?\s*|\s*```$", "", _raw_c, flags=re.I)
