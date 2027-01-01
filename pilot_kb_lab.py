@@ -1,3 +1,21 @@
+
+class _ReqResp:
+    def __init__(self, r): self._r = r; self.status = r.status_code
+    def read(self): return self._r.content
+    def __enter__(self): return self
+    def __exit__(self, *a): self._r.close()
+
+def _requests_urlopen(req, timeout=55):
+    import requests
+    hdrs = dict(req.header_items()) if hasattr(req, "header_items") else {}
+    hdrs.setdefault("User-Agent", "BioExpertPortal/1.0")
+    if getattr(req, "data", None) is not None:
+        r = requests.post(req.full_url, data=req.data, headers=hdrs, timeout=timeout)
+    else:
+        r = requests.get(req.full_url, headers=hdrs, timeout=timeout)
+    r.raise_for_status()
+    return _ReqResp(r)
+
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 import hashlib
@@ -349,7 +367,7 @@ def _call_deepseek_single_batch(batch_text: str, api_key: str, model_name: str =
         try:
             ds_endpoint = "https://" + ".".join(("api", "deepseek", "com")) + "/chat/completions"
             req = urllib.request.Request(ds_endpoint, data=payload, headers={"User-Agent": "BioExpertPortal/1.0", "Content-Type": "application/json", "Authorization": f"Bearer {api_key}", "User-Agent": "BioExpertPortal/1.0", "Accept": "application/json"}, method="POST")
-            with urllib.request.urlopen(req, timeout=55) as resp:
+            with _requests_urlopen(req, timeout=55) as resp:
                 raw_ans = json.loads(resp.read().decode("utf-8"))
             _raw_c = str(raw_ans["choices"][0]["message"]["content"] or "").strip()
             _raw_c = re.sub(r"^```(?:json)?\s*|\s*```$", "", _raw_c, flags=re.I)
@@ -921,7 +939,7 @@ def fetch_deepseek_account_balance(api_key: str) -> Optional[Dict[str, Any]]:
     try:
         bal_url = "https://" + ".".join(("api", "deepseek", "com")) + "/user/balance"
         req = urllib.request.Request(bal_url, headers={"Authorization": f"Bearer {api_key}", "User-Agent": "BioExpertPortal/1.0"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        with _requests_urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         infos = data.get("balance_infos", [])
         tot_usd = 0.0

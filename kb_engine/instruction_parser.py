@@ -1,3 +1,21 @@
+
+class _ReqResp:
+    def __init__(self, r): self._r = r; self.status = r.status_code
+    def read(self): return self._r.content
+    def __enter__(self): return self
+    def __exit__(self, *a): self._r.close()
+
+def _requests_urlopen(req, timeout=55):
+    import requests
+    hdrs = dict(req.header_items()) if hasattr(req, "header_items") else {}
+    hdrs.setdefault("User-Agent", "BioExpertPortal/1.0")
+    if getattr(req, "data", None) is not None:
+        r = requests.post(req.full_url, data=req.data, headers=hdrs, timeout=timeout)
+    else:
+        r = requests.get(req.full_url, headers=hdrs, timeout=timeout)
+    r.raise_for_status()
+    return _ReqResp(r)
+
 import ast
 import re, time, json, hashlib, urllib.request
 from datetime import datetime
@@ -115,7 +133,7 @@ def _call_ds(api_key: str, model: str, sys_p: str, usr_p: str) -> Dict[str, Any]
     last_err = None
     for _att in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=240) as resp:
+            with _requests_urlopen(req, timeout=240) as resp:
                 raw_resp = resp.read().decode("utf-8")
                 break
         except Exception as _net_e:

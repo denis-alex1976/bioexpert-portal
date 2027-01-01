@@ -1,3 +1,21 @@
+
+class _ReqResp:
+    def __init__(self, r): self._r = r; self.status = r.status_code
+    def read(self): return self._r.content
+    def __enter__(self): return self
+    def __exit__(self, *a): self._r.close()
+
+def _requests_urlopen(req, timeout=55):
+    import requests
+    hdrs = dict(req.header_items()) if hasattr(req, "header_items") else {}
+    hdrs.setdefault("User-Agent", "BioExpertPortal/1.0")
+    if getattr(req, "data", None) is not None:
+        r = requests.post(req.full_url, data=req.data, headers=hdrs, timeout=timeout)
+    else:
+        r = requests.get(req.full_url, headers=hdrs, timeout=timeout)
+    r.raise_for_status()
+    return _ReqResp(r)
+
 import json, re, urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -39,7 +57,7 @@ def sync_ds_pricing_from_web(force: bool = False) -> Dict[str, Any]:
     src_note = "verified_default"
     try:
         req = urllib.request.Request(PRICING_URL, headers={"User-Agent": "Mozilla/5.0"})
-        html = urllib.request.urlopen(req, timeout=6).read().decode("utf-8", errors="ignore")
+        html = _requests_urlopen(req, timeout=6).read().decode("utf-8", errors="ignore")
         if "0.028" in html and "0.28" in html and "0.42" in html:
             prices["deepseek-chat"] = {"hit": 0.028, "miss": 0.28, "out": 0.42}
             prices["deepseek-reasoner"] = {"hit": 0.028, "miss": 0.28, "out": 0.42}

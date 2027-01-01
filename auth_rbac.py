@@ -1,3 +1,21 @@
+
+class _ReqResp:
+    def __init__(self, r): self._r = r; self.status = r.status_code
+    def read(self): return self._r.content
+    def __enter__(self): return self
+    def __exit__(self, *a): self._r.close()
+
+def _requests_urlopen(req, timeout=55):
+    import requests
+    hdrs = dict(req.header_items()) if hasattr(req, "header_items") else {}
+    hdrs.setdefault("User-Agent", "BioExpertPortal/1.0")
+    if getattr(req, "data", None) is not None:
+        r = requests.post(req.full_url, data=req.data, headers=hdrs, timeout=timeout)
+    else:
+        r = requests.get(req.full_url, headers=hdrs, timeout=timeout)
+    r.raise_for_status()
+    return _ReqResp(r)
+
 import time
 from datetime import datetime, timedelta
 import re
@@ -2304,7 +2322,7 @@ def render_instructions_registry_page():
     if _ak:
         try:
             _rq = urllib.request.Request("https://api.deepseek.com/user/balance", headers={"Authorization": f"Bearer {_ak}", "User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(_rq, timeout=8) as _rs: _bd = json.loads(_rs.read().decode("utf-8"))
+            with _requests_urlopen(_rq, timeout=8) as _rs: _bd = json.loads(_rs.read().decode("utf-8"))
             from kb_engine.deepseek_pricing import render_pricing_memo_markdown as _rpm_reg
             with st.expander("💡 Памятка по актуальным тарифам DeepSeek API (24/7) и экономии до 90% на Context Caching", expanded=False):
                 st.markdown(_rpm_reg())

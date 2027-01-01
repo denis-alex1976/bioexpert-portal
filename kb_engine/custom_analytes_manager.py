@@ -1,3 +1,21 @@
+
+class _ReqResp:
+    def __init__(self, r): self._r = r; self.status = r.status_code
+    def read(self): return self._r.content
+    def __enter__(self): return self
+    def __exit__(self, *a): self._r.close()
+
+def _requests_urlopen(req, timeout=55):
+    import requests
+    hdrs = dict(req.header_items()) if hasattr(req, "header_items") else {}
+    hdrs.setdefault("User-Agent", "BioExpertPortal/1.0")
+    if getattr(req, "data", None) is not None:
+        r = requests.post(req.full_url, data=req.data, headers=hdrs, timeout=timeout)
+    else:
+        r = requests.get(req.full_url, headers=hdrs, timeout=timeout)
+    r.raise_for_status()
+    return _ReqResp(r)
+
 import json, os, urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -62,7 +80,7 @@ def draft_new_analyte_with_llm(code: str, full_name_ru: str = "", unit_hint: str
     usr_p = f"Cattle blood analyte: code={c_up}, name={full_name_ru}, unit={unit_hint}"
     req = urllib.request.Request("https://deepseek.com", data=json.dumps({"model": "deepseek-chat", "temperature": 0.0, "response_format": {"type": "json_object"}, "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}]}).encode("utf-8"), headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
+        with _requests_urlopen(req, timeout=25) as resp:
             pj = json.loads(json.loads(resp.read().decode("utf-8"))["choices"][0]["message"]["content"])
         base.update({k: pj[k] for k in ("full_name_ru", "unit", "ref_min", "ref_max", "plausible_min", "plausible_max", "low_meaning_ru", "high_meaning_ru", "aliases") if k in pj and pj[k] is not None})
     except Exception: pass
