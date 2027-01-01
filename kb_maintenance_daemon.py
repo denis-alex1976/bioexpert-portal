@@ -113,13 +113,13 @@ def _step_reasoner_cards(api_key: str, priority_only: bool = False, parallel_bat
     cx = sqlite3.connect(DB_PATH, timeout=60.0)
     seq = [("conflict", "cattle"), ("conflict", "Все"), ("unverified", "cattle"), ("unverified", "Все")] if priority_only else [("partially_confirmed", "cattle"), ("partially_confirmed", "Все")]
     for st_n, sh in seq:
-        q = "SELECT COUNT(*) FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep_final:%'"
+        q = "SELECT COUNT(*) FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep%'"
         p = [st_n] + (["cattle"] if sh == "cattle" else [])
         if sh == "cattle": q += " AND species_shard=?"
         if st_n == "partially_confirmed": q += " AND LENGTH(TRIM(COALESCE(exact_quote,''))) >= 15"
         if cx.execute(q, p).fetchone()[0] > 0:
             cx.close()
-            rc = audit_kb_conflicts_and_unverified_with_reasoner(api_key, target_status=st_n, batch_size=4, species_shard=sh, parallel_batches=parallel_batches)
+            rc = audit_kb_conflicts_and_unverified_with_reasoner(api_key, target_status=st_n, batch_size=6, species_shard=sh, parallel_batches=parallel_batches)
             return int(rc.get("checked", 0)), int(rc.get("confirmed", 0)), int(rc.get("deprecated", 0)), f"{st_n} ({sh})"
     cx.close(); return 0, 0, 0, ""
 

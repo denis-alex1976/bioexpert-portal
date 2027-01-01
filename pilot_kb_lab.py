@@ -1860,7 +1860,17 @@ def backfill_quotes_from_local_pdf(api_key: str, source_name: str, file_name: st
         m = re.search(r"стр\.\s*(\d+)", str(r["sources_json"] or ""))
         by_pg.setdefault(int(r["page_num"] or 0) or (int(m.group(1)) if m else 1), []).append(r)
     t_pgs = sorted(by_pg.keys())[:int(max_pages_batch)]
+    _sk_p = Path("knowledge_core/scanned_pdfs_skip.json")
+    _sk_set = set(json.loads(_sk_p.read_text(encoding="utf-8")) if _sk_p.exists() else [])
+    if pdf_p.name in _sk_set:
+        cx.close(); return {"pages_done": 0, "updated": 0, "remaining_cards": 0, "usd": 0.0}
     doc = pymupdf.open(str(pdf_p)); upd_c, b_usd = 0, 0.0
+    _n_pg = len(doc)
+    _chk_idx = sorted(set(min(_n_pg - 1, max(0, int(_n_pg * q))) for q in (0.15, 0.3, 0.5, 0.7, 0.85))) if _n_pg > 0 else []
+    if sum(1 for _i in _chk_idx if len((doc[_i].get_text("text") or "").strip()) >= 100) < (1 if _n_pg <= 3 else 2):
+        doc.close(); cx.close()
+        _sk_set.add(pdf_p.name); _sk_p.write_text(json.dumps(sorted(_sk_set), ensure_ascii=False), encoding="utf-8")
+        return {"pages_done": 0, "updated": 0, "remaining_cards": 0, "usd": 0.0}
     _nq = lambda s: re.sub(r"[^a-zа-яё0-9]+", " ", str(s or "").lower()).strip()
     for pg in t_pgs:
         ch = []

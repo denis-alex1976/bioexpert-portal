@@ -50,7 +50,7 @@ def main():
             update_proc_state(PROC_ID, task_title="Все карточки доведены до стандарта" if qs2["rem"] == 0 else f"Арбитраж Reasoner (очередь {qs2['rem']})", done=qs2["confirmed"], total=max(qs2["total"], 1), eta_min=round(qs22["rem"] * 0.03, 1) if False else round(qs2["rem"] * 0.03, 1), est_rem_usd=round(qs2["rem"] * 0.00022, 4))
         except Exception as e:
             update_proc_state(PROC_ID, task_title=f"Ошибка арбитра: {str(e)[:90]}")
-        time.sleep(6.0 if is_worker_busy() else 2.0)
+        time.sleep(4.0 if is_worker_busy() else 0.5)
 
 if __name__ == "__main__":
     main()
