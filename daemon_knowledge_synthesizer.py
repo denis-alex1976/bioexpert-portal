@@ -2,6 +2,7 @@ import json, os, sqlite3, time
 from datetime import datetime
 from pathlib import Path
 from kb_engine.autopilot_core import db_write_with_retry, get_effective_budget, load_all_proc_states, load_budget_cfg, record_process_spend, update_proc_state
+from kb_engine.table_matrix_extractor import step_extract_table_matrix
 from kb_maintenance_daemon import _get_ledger_usd, _step_rebuild_alternatives, _step_review_hypotheses, is_worker_busy
 from pilot_kb_lab import load_deepseek_api_key
 
@@ -72,7 +73,13 @@ def main():
             rem_d = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft'").fetchone()[0]
             now_a = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='active'").fetchone()[0]
             cx.close()
-            update_proc_state(PROC_ID, status="running", task_title="Ожидание новых гипотез" if rem_d == 0 else f"В очереди гипотез: {rem_d}", done=now_a, total=max(1, now_a + rem_d), eta_min=round(rem_d * 0.12, 1), est_rem_usd=round(rem_d * 0.0008, 4))
+            if api_key and rem_d == 0:
+                u1 = _get_ledger_usd()
+                _ca, _ma, _tlbl, _pd, _pt = step_extract_table_matrix(api_key)
+                record_process_spend(PROC_ID, max(0.0, _get_ledger_usd() - u1))
+                update_proc_state(PROC_ID, status="running", task_title=_tlbl, done=_pd, total=max(1, _pt), eta_min=round(max(0, _pt - _pd) * 0.25, 1), est_rem_usd=round(max(0, _pt - _pd) * 0.0012, 4))
+            else:
+                update_proc_state(PROC_ID, status="running", task_title=f"В очереди гипотез: {rem_d}", done=now_a, total=max(1, now_a + rem_d), eta_min=round(rem_d * 0.12, 1), est_rem_usd=round(rem_d * 0.0008, 4))
         except Exception as e:
             update_proc_state(PROC_ID, task_title=f"Ошибка синтезатора: {str(e)[:90]}")
         time.sleep(8.0)
