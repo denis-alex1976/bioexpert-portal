@@ -411,18 +411,12 @@ def _render_bg_job_monitor(f_hash: str):
         lgs = json.loads(row["log_json"])
         if lgs: st.info("📋 **Журнал фонового воркера:**\n\n" + "\n\n".join(lgs))
 
-@st.cache_resource
 def _ensure_bg_worker_started():
     import sys, time, subprocess
     now_t = time.time()
     if now_t - float(st.session_state.get("_last_worker_chk_ts", 0.0)) < 45.0:
         return True
     st.session_state["_last_worker_chk_ts"] = now_t
-    try:
-        from kb_engine.kb_storage import sweep_stale_jobs
-        sweep_stale_jobs(180.0)
-    except Exception:
-        pass
     try:
         _hb = Path("backups/_job_queue/worker_heartbeat.ts")
         _alive = False
@@ -431,7 +425,7 @@ def _ensure_bg_worker_started():
             if len(_pts) >= 3 and (now_t - float(_pts[2])) < 45.0:
                 _alive = True
         if not _alive:
-            subprocess.Popen([sys.executable, "worker.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
+            subprocess.Popen([sys.executable, "worker.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)
     except Exception:
         pass
     return True
