@@ -2098,26 +2098,35 @@ def render_superadmin_cabinet() -> None:
                 if _errs: st.error('⚠️ ' + ' | '.join(_errs))
             with st.container(border=True):
                 st.markdown('#### 🤖 Автопилот Ядра 2.0 (3 специализированных демона · Приоритетный бюджет и Zero-Loss)')
+                def _on_tot_cap_chg():
+                    _nt = float(st.session_state.get('ap_cap_tot', 10.0))
+                    _c = load_budget_cfg()
+                    _os = max(0.01, sum(float(_c.get(k, 0.0)) for k in ('worker_daily_usd', 'daemon_1_daily_usd', 'daemon_2_daily_usd', 'daemon_3_daily_usd')))
+                    _k = _nt / _os
+                    _vals = [round(float(_c.get(k, d)) * _k, 2) for k, d in (('worker_daily_usd',5.0),('daemon_1_daily_usd',1.0),('daemon_2_daily_usd',2.5),('daemon_3_daily_usd',1.5))]
+                    _vals[0] = round(_nt - sum(_vals[1:]), 2)
+                    for _sk, _ck, _sv in (('ap_cap_w','worker_daily_usd',_vals[0]),('ap_cap_d1','daemon_1_daily_usd',_vals[1]),('ap_cap_d2','daemon_2_daily_usd',_vals[2]),('ap_cap_d3','daemon_3_daily_usd',_vals[3])):
+                        st.session_state[_sk] = _sv; _c[_ck] = _sv
+                    _c['total_daily_cap_usd'] = round(_nt, 2); save_budget_cfg(_c)
+                def _on_p_cap_chg():
+                    _c = load_budget_cfg()
+                    _nw, _nd1, _nd2, _nd3 = [round(float(st.session_state.get(k, _c.get(ck, d))), 2) for k, ck, d in (('ap_cap_w','worker_daily_usd',5.0),('ap_cap_d1','daemon_1_daily_usd',1.0),('ap_cap_d2','daemon_2_daily_usd',2.5),('ap_cap_d3','daemon_3_daily_usd',1.5))]
+                    _nt = round(_nw + _nd1 + _nd2 + _nd3, 2)
+                    st.session_state['ap_cap_tot'] = _nt
+                    _c.update({'total_daily_cap_usd': _nt, 'worker_daily_usd': _nw, 'daemon_1_daily_usd': _nd1, 'daemon_2_daily_usd': _nd2, 'daemon_3_daily_usd': _nd3})
+                    save_budget_cfg(_c)
                 _bc = st.columns(5, vertical_alignment='bottom')
-                _new_tot = _bc[0].number_input('Общий потолок $/сут', min_value=0.5, max_value=200.0, value=float(_bcfg.get('total_daily_cap_usd', 10.0)), step=0.5, key='ap_cap_tot')
-                if round(_new_tot, 2) != round(float(_bcfg.get('total_daily_cap_usd', 10.0)), 2):
-                    _old_s = max(0.01, sum(float(_bcfg.get(k, 0.0)) for k in ('worker_daily_usd', 'daemon_1_daily_usd', 'daemon_2_daily_usd', 'daemon_3_daily_usd')))
-                    _k = _new_tot / _old_s
-                    _nw, _nd1, _nd2, _nd3 = [round(float(_bcfg.get(k, d)) * _k, 2) for k, d in (('worker_daily_usd',5.0),('daemon_1_daily_usd',1.0),('daemon_2_daily_usd',2.5),('daemon_3_daily_usd',1.5))]
-                    _bcfg.update({'total_daily_cap_usd': _new_tot, 'worker_daily_usd': _nw, 'daemon_1_daily_usd': _nd1, 'daemon_2_daily_usd': _nd2, 'daemon_3_daily_usd': _nd3})
-                    for _sk, _sv in (('ap_cap_w',_nw),('ap_cap_d1',_nd1),('ap_cap_d2',_nd2),('ap_cap_d3',_nd3)): st.session_state[_sk] = _sv
-                    save_budget_cfg(_bcfg); st.rerun(scope='fragment')
-                _new_w = _bc[1].number_input('P1 Воркер $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('worker_daily_usd', 5.0)), step=0.5, key='ap_cap_w')
-                _new_d1 = _bc[2].number_input('P2 Демон №1 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_1_daily_usd', 1.0)), step=0.25, key='ap_cap_d1')
-                _new_d2 = _bc[3].number_input('P3 Демон №2 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_2_daily_usd', 2.5)), step=0.25, key='ap_cap_d2')
-                _new_d3 = _bc[4].number_input('P4 Демон №3 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_3_daily_usd', 1.5)), step=0.25, key='ap_cap_d3')
-                if (_new_w != _bcfg.get('worker_daily_usd') or _new_d1 != _bcfg.get('daemon_1_daily_usd') or _new_d2 != _bcfg.get('daemon_2_daily_usd') or _new_d3 != _bcfg.get('daemon_3_daily_usd')):
-                    _bcfg.update({'worker_daily_usd': _new_w, 'daemon_1_daily_usd': _new_d1, 'daemon_2_daily_usd': _new_d2, 'daemon_3_daily_usd': _new_d3}); save_budget_cfg(_bcfg); st.rerun(scope='fragment')
+                _bc[0].number_input('Общий потолок $/сут', min_value=0.5, max_value=200.0, value=float(_bcfg.get('total_daily_cap_usd', 10.0)), step=0.5, key='ap_cap_tot', on_change=_on_tot_cap_chg)
+                _bc[1].number_input('P1 Воркер $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('worker_daily_usd', 5.0)), step=0.5, key='ap_cap_w', on_change=_on_p_cap_chg)
+                _bc[2].number_input('P2 Демон №1 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_1_daily_usd', 1.0)), step=0.25, key='ap_cap_d1', on_change=_on_p_cap_chg)
+                _bc[3].number_input('P3 Демон №2 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_2_daily_usd', 2.5)), step=0.25, key='ap_cap_d2', on_change=_on_p_cap_chg)
+                _bc[4].number_input('P4 Демон №3 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_3_daily_usd', 1.5)), step=0.25, key='ap_cap_d3', on_change=_on_p_cap_chg)
                 for _did, _dname in [('daemon_1', '🧹 Демон №1: Санитар БД и Цитаты'), ('daemon_2', '⚖️ Демон №2: ИИ-Арбитр карточек (95%+)'), ('daemon_3', '🧠 Демон №3: Синтезатор гипотез и Здоровья')]:
                     _ds = _pstates.get(_did, {}); _dst = str(_ds.get('status') or 'stopped'); _eb = get_effective_budget(_did)
                     _ico = {'running': '🟢', 'paused_user': '⏸️', 'stopped': '⏹️', 'yielding': '🟡', 'paused_budget': '🔴'}.get(_dst, '⚪')
-                    _c1, _c2, _c3, _b1, _b2, _b3 = st.columns([2.5, 2.0, 1.3, 0.75, 0.75, 0.75], vertical_alignment='center')
-                    _c1.markdown(f"**{_ico} {_dname}** (`{_dst}`)  \n`{str(_ds.get('task_title') or 'Ожидание')[:65]}`")
+                    _c1, _c2, _c3, _b1, _b2, _b3 = st.columns([3.2, 2.3, 1.4, 0.52, 0.52, 0.52], vertical_alignment='center')
+                    _c1.markdown(f"**{_ico} {_dname}** (`{_dst}`)")
+                    _c1.caption(str(_ds.get('task_title') or 'Ожидание')[:85])
                     _dn, _tt = int(_ds.get('done') or 0), max(1, int(_ds.get('total') or 1))
                     _c2.progress(min(1.0, _dn / _tt), text=f"{_dn}/{_tt} · ETA ~{_ds.get('eta_min',0)} мин · ~{float(_ds.get('est_rem_usd',0)):.3f} USD")
                     _c3.markdown(f"Расход: **{_eb['spent_usd']:.4f} USD**  \nДоступно: **{_eb['eff_rem_usd']:.2f} USD**")
