@@ -8,8 +8,8 @@ PROC_ID = "daemon_2"
 def _queue_stats() -> dict:
     cx = sqlite3.connect("knowledge_core/kb.sqlite", timeout=30.0)
     c = cx.cursor()
-    conf = c.execute("SELECT COUNT(*) FROM cards WHERE status='conflict'").fetchone()[0]
-    unv = c.execute("SELECT COUNT(*) FROM cards WHERE status='unverified'").fetchone()[0]
+    conf = c.execute("SELECT COUNT(*) FROM cards WHERE status='conflict' AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep_%'").fetchone()[0]
+    unv = c.execute("SELECT COUNT(*) FROM cards WHERE status='unverified' AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep_%'").fetchone()[0]
     part = c.execute("SELECT COUNT(*) FROM cards WHERE status='partially_confirmed' AND LENGTH(TRIM(COALESCE(exact_quote,''))) >= 15").fetchone()[0]
     ok_c = c.execute("SELECT COUNT(*) FROM cards WHERE status='confirmed'").fetchone()[0]
     cx.close()
