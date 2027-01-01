@@ -1717,7 +1717,12 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
         for d_lst in _ex_r.map(_run_ch, chunks):
             for x in d_lst:
                 if isinstance(x, dict) and x.get("mf_id"): dec_map[str(x["mf_id"])] = x
-    cx = sqlite3.connect(DB_PATH, timeout=60.0); cx.execute("PRAGMA busy_timeout=60000;"); cx.execute("BEGIN IMMEDIATE;")
+    cx = sqlite3.connect(DB_PATH, timeout=60.0); cx.execute("PRAGMA busy_timeout=60000;")
+    for _att in range(12):
+        try: cx.execute("BEGIN IMMEDIATE;"); break
+        except sqlite3.OperationalError:
+            if _att == 11: raise
+            time.sleep(0.3 * (_att + 1))
     c_ok, c_dep, c_kp = 0, 0, 0
     for r in rows:
         mid = r["mf_id"]
