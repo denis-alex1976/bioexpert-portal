@@ -1867,8 +1867,7 @@ def backfill_quotes_from_local_pdf(api_key: str, source_name: str, file_name: st
         for i in range(max(0, pg - 2), min(len(doc), pg + 1)):
             tx = (doc[i].get_text("text") or "").strip()
             if len(tx) < 80:
-                try: tx = run_ocr_bytes(doc[i].get_pixmap(dpi=180).tobytes("png")) or tx
-                except Exception: pass
+                tx = ""
             if tx: ch.append(f"[PAGE {i+1}]\n{tx}")
         blob = "\n\n".join(ch)[:14000]
         if not blob.strip():
