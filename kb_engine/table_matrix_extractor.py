@@ -18,6 +18,7 @@ def _save_state(st: dict):
     STATE_FILE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
 
 def _ds_chat_json(api_key: str, sys_p: str, usr_p: str) -> dict:
+    from pilot_kb_lab import DS_PRICING, TOKEN_LEDGER_FILE, USD_TO_BYN
     body = json.dumps({"model": "deepseek-chat", "temperature": 0.1, "response_format": {"type": "json_object"}, "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}]}).encode("utf-8")
     req = urllib.request.Request("https://deepseek.com", data=body, headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=90) as resp:
@@ -25,9 +26,10 @@ def _ds_chat_json(api_key: str, sys_p: str, usr_p: str) -> dict:
     u = d.get("usage") or {}
     pt, ct = int(u.get("prompt_tokens", 0)), int(u.get("completion_tokens", 0))
     ch = int(u.get("prompt_cache_hit_tokens", 0))
-    usd = round(((pt - ch) * 0.27 + ch * 0.07 + ct * 1.10) / 1_000_000.0, 6)
-    with Path("knowledge_core/token_ledger.jsonl").open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"ts": datetime.now().isoformat(timespec="seconds"), "model": "deepseek-chat", "prompt_tokens": pt, "completion_tokens": ct, "usd": usd, "source": "daemon_3_table_matrix"}, ensure_ascii=False) + "\n")
+    pr = DS_PRICING.get("deepseek-chat", {"hit": 0.028, "miss": 0.28, "out": 0.42})
+    usd = round(((pt - ch) * pr["miss"] + ch * pr["hit"] + ct * pr["out"]) / 1_000_000.0, 6)
+    with TOKEN_LEDGER_FILE.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"ts": datetime.now().isoformat(timespec="seconds"), "model": "deepseek-chat", "prompt_tokens": pt, "cache_hit_tokens": ch, "completion_tokens": ct, "usd": usd, "byn": round(usd * USD_TO_BYN, 4), "source": "daemon_3_table_matrix"}, ensure_ascii=False) + "\n")
     return json.loads(d["choices"][0]["message"]["content"])
 
 def step_extract_table_matrix(api_key: str) -> tuple:

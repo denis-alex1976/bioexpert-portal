@@ -73,7 +73,7 @@ def main():
             rem_d = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft'").fetchone()[0]
             now_a = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='active'").fetchone()[0]
             cx.close()
-            if api_key and rem_d == 0:
+            if api_key:
                 u1 = _get_ledger_usd()
                 _ca, _ma, _tlbl, _pd, _pt = step_extract_table_matrix(api_key)
                 record_process_spend(PROC_ID, max(0.0, _get_ledger_usd() - u1))
