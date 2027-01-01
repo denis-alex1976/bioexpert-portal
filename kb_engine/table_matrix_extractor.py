@@ -20,7 +20,7 @@ def _save_state(st: dict):
 def _ds_chat_json(api_key: str, sys_p: str, usr_p: str) -> dict:
     from pilot_kb_lab import DS_PRICING, TOKEN_LEDGER_FILE, USD_TO_BYN
     body = json.dumps({"model": "deepseek-chat", "temperature": 0.1, "response_format": {"type": "json_object"}, "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}]}).encode("utf-8")
-    req = urllib.request.Request("https://deepseek.com", data=body, headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"})
+    req = urllib.request.Request("https://deepseek.com", data=body, headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "User-Agent": "BioExpertPortal/1.0"})
     with urllib.request.urlopen(req, timeout=90) as resp:
         d = json.loads(resp.read().decode("utf-8"))
     u = d.get("usage") or {}
