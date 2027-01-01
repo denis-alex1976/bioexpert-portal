@@ -39,7 +39,7 @@ def main():
                     u0 = _get_ledger_usd()
                     res = backfill_quotes_from_local_pdf(api_key, str(s_name), str(f_name), max_pages_batch=6)
                     record_process_spend(PROC_ID, max(0.0, _get_ledger_usd() - u0))
-                    if int((res or {}).get("remaining_cards", 0)) == 0:
+                    if int((res or {}).get("remaining_cards", 0)) == 0 or (res or {}).get("error") == "PDF не найден":
                         db_write_with_retry(PROC_ID, [("UPDATE cards SET quote_backfill_tried=1 WHERE sources_json LIKE ?", (f"%{str(s_name)[:40]}%",))])
             rem = _count_queue()
             update_proc_state(PROC_ID, task_title="Ожидание новых карточек" if rem == 0 else f"В очереди цитат: {rem}", done=max(0, tot - rem), total=max(tot, rem), eta_min=round(rem * 0.02, 1), est_rem_usd=round(rem * 0.00015, 4))

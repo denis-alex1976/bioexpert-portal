@@ -35,10 +35,13 @@ def _ds_chat_json(api_key: str, sys_p: str, usr_p: str) -> dict:
 def step_extract_table_matrix(api_key: str) -> tuple:
     st = _load_state()
     done_set = set(st.get("done_hashes") or [])
-    pdfs = sorted(Path("backups/_job_queue").glob("*.pdf"))
+    lib_pdfs = sorted(Path(r"D:\BIOEXPERT_PORTABLE\БИБЛИОТЕКА\!\ОБРАБОТАНО").rglob("*.pdf")) if Path(r"D:\BIOEXPERT_PORTABLE\БИБЛИОТЕКА\!\ОБРАБОТАНО").exists() else []
+    pdfs = sorted(Path("backups/_job_queue").glob("*.pdf")) + lib_pdfs
     cx = sqlite3.connect(DB_PATH, timeout=30.0)
     inst_re = re.compile(r"(инструкц\w*\s+по\s+(ветеринарн\w+\s+)?применен|листок[-\s]?вкладыш|наставлен\w*\s+по\s+применен|согласовано\s+(россельхознадзор|департамент\w*\s+ветеринар))", re.I)
     h_map = {r[0]: r[1] for r in cx.execute("SELECT DISTINCT file_hash, source_name FROM jobs WHERE COALESCE(file_hash,'') != '' AND COALESCE(source_name,'') != '' AND job_id NOT LIKE 'INST%' AND COALESCE(file_path,'') NOT LIKE '%_inst_queue%' AND LOWER(COALESCE(source_name,'')) != 'auto'").fetchall() if not inst_re.search(str(r[1]))}
+    for lp in lib_pdfs:
+        if not inst_re.search(lp.name): h_map.setdefault(lp.stem, lp.stem.lstrip("!- "))
     target = next((p for p in pdfs if p.stem in h_map and p.stem not in done_set), None)
     if not target:
         cx.close(); return 0, 0, "Таблицы PDF: архив проверен", len(done_set), max(1, len(h_map))

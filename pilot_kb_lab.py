@@ -1637,7 +1637,7 @@ def extract_module_hypotheses_for_source(source_name: str, api_key: str, target_
     return tot_a, tot_r
 
 
-def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status: str = "conflict", batch_size: int = 12, species_shard: str = "Все") -> Dict[str, Any]:
+def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status: str = "conflict", batch_size: int = 12, species_shard: str = "Все", parallel_batches: int = 1) -> Dict[str, Any]:
     """Пакетный арбитраж карточек в статусе conflict или unverified через DeepSeek-Reasoner."""
     import sqlite3
     from kb_engine.hypothesis_validator import DB_PATH
@@ -1650,9 +1650,11 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
     if species_shard and species_shard != "Все":
         sp_sql = " AND species_shard=?"
         p_c.append(species_shard)
-    rows = cx.execute(f"SELECT * FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep%'{sp_sql} ORDER BY rowid ASC LIMIT ?", p_c + [int(batch_size)]).fetchall()
+    _q_ext = " AND LENGTH(TRIM(COALESCE(exact_quote,''))) >= 15" if target_status == "partially_confirmed" else ""
+    _tot_lim = int(batch_size) * max(1, int(parallel_batches))
+    rows = cx.execute(f"SELECT * FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep%'{sp_sql}{_q_ext} ORDER BY rowid ASC LIMIT ?", p_c + [_tot_lim]).fetchall()
     if not rows:
-        rows = cx.execute(f"SELECT * FROM cards WHERE status=? AND COALESCE(quality_notes,'') LIKE 'reasoner_keep:%'{sp_sql} ORDER BY rowid ASC LIMIT ?", p_c + [int(batch_size)]).fetchall()
+        rows = cx.execute(f"SELECT * FROM cards WHERE status=? AND COALESCE(quality_notes,'') LIKE 'reasoner_keep:%'{sp_sql}{_q_ext} ORDER BY rowid ASC LIMIT ?", p_c + [_tot_lim]).fetchall()
     if not rows:
         cx.close(); return {"checked": 0, "confirmed": 0, "deprecated": 0, "kept": 0}
     payload = []
@@ -1681,14 +1683,19 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
             "2) DEPRECATE — если текст повреждён OCR (обрывок без смысла/единиц), содержит явную научную ошибку/искажение цитаты ИЛИ представляет устаревшую редакцию справочника/монографии при наличии в peer более свежего издания (в этом случае свежее издание -> CONFIRM, устаревшая редакция -> DEPRECATE с пометкой об устаревшем издании); "
             "3) KEEP — если факт узкоспецифичен и без цитаты нельзя подтвердить."
         )
-    try:
-        res, _ = _call_deepseek_single_batch(json.dumps(payload, ensure_ascii=False), api_key, "deepseek-reasoner", custom_sys=sys_p)
-    except Exception:
-        for r in rows:
-            cx.execute("UPDATE cards SET quality_notes=? WHERE mf_id=?", ("reasoner_keep: временный сбой ответа API, повторить", r["mf_id"]))
-        cx.commit(); cx.close()
-        return {"checked": len(rows), "confirmed": 0, "deprecated": 0, "kept": len(rows)}
-    dec_map = {str(x.get("mf_id")): x for x in ((res.get("decisions") if isinstance(res, dict) else []) or []) if isinstance(x, dict)}
+    from concurrent.futures import ThreadPoolExecutor as _TPE_r
+    chunks = [payload[i:i+int(batch_size)] for i in range(0, len(payload), int(batch_size))]
+    def _run_ch(ch):
+        try:
+            r_o, _ = _call_deepseek_single_batch(json.dumps(ch, ensure_ascii=False), api_key, "deepseek-reasoner", custom_sys=sys_p)
+            return ((r_o.get("decisions") if isinstance(r_o, dict) else []) or [])
+        except Exception:
+            return []
+    dec_map = {}
+    with _TPE_r(max_workers=min(len(chunks), max(1, int(parallel_batches)))) as _ex_r:
+        for d_lst in _ex_r.map(_run_ch, chunks):
+            for x in d_lst:
+                if isinstance(x, dict) and x.get("mf_id"): dec_map[str(x["mf_id"])] = x
     c_ok, c_dep, c_kp = 0, 0, 0
     for r in rows:
         mid = r["mf_id"]
@@ -1800,7 +1807,17 @@ def find_local_pdf_for_source(source_name: str, file_name: str = "") -> Optional
             if h_s and (Path("backups/_job_queue") / f"{h_s}.pdf").exists(): cx.close(); return Path("backups/_job_queue") / f"{h_s}.pdf"
     cx.close()
     fn = str(file_name or "").strip()
-    return (Path("backups/_job_queue") / fn) if fn and (Path("backups/_job_queue") / fn).exists() else None
+    if fn and (Path("backups/_job_queue") / fn).exists(): return Path("backups/_job_queue") / fn
+    lib_d = Path(r"D:\BIOEXPERT_PORTABLE\БИБЛИОТЕКА\!\ОБРАБОТАНО")
+    if lib_d.exists():
+        import re as _re_f
+        _norm = lambda s: _re_f.sub(r"[^a-zа-яё0-9]+", "", str(s or "").lower().lstrip("!- "))
+        nf, ns = _norm(fn.replace(".pdf", "")), _norm(source_name)[:36]
+        for cand in lib_d.rglob("*.pdf"):
+            nc = _norm(cand.stem)
+            if (nf and len(nf) >= 8 and (nf in nc or nc in nf)) or (ns and len(ns) >= 10 and (ns in nc or nc[:28] in ns)):
+                return cand
+    return None
 
 
 def backfill_quotes_from_local_pdf(api_key: str, source_name: str, file_name: str = "", max_pages_batch: int = 6) -> Dict[str, Any]:
