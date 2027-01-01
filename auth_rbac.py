@@ -424,7 +424,14 @@ def _ensure_bg_worker_started():
     except Exception:
         pass
     try:
-        subprocess.Popen([sys.executable, "worker.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
+        _hb = Path("backups/_job_queue/worker_heartbeat.ts")
+        _alive = False
+        if _hb.exists():
+            _pts = _hb.read_text(encoding="utf-8").strip().split("|")
+            if len(_pts) >= 3 and (now_t - float(_pts[2])) < 45.0:
+                _alive = True
+        if not _alive:
+            subprocess.Popen([sys.executable, "worker.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
     except Exception:
         pass
     return True
@@ -1359,7 +1366,12 @@ def render_superadmin_cabinet() -> None:
     elif sa_sec == "🔬 Лаборатория знаний (Пилот RAG)":
         st.markdown("#### 🔬 Научный портал: Боевая фабрика знаний `knowledge_core/`")
         try:
-            from pilot_kb_lab import ensure_daily_kb_backup; ensure_daily_kb_backup(); _ensure_bg_worker_started()
+            import threading as _th_bk
+            if not st.session_state.get("_daily_bk_dispatched"):
+                st.session_state["_daily_bk_dispatched"] = True
+                from pilot_kb_lab import ensure_daily_kb_backup
+                _th_bk.Thread(target=ensure_daily_kb_backup, daemon=True).start()
+            _ensure_bg_worker_started()
         except Exception: pass
         ds_key = load_deepseek_api_key()
         led = get_total_token_ledger_summary()
