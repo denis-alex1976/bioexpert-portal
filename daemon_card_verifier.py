@@ -36,7 +36,6 @@ def main():
             update_proc_state(PROC_ID, status="paused_budget", task_title="Пауза: исчерпан суточный лимит бюджета")
             time.sleep(15.0); continue
         try:
-            _auto_supersede_old_editions()
             qs = _queue_stats()
             api_key = load_deepseek_api_key()
             if api_key and qs["rem"] > 0:
