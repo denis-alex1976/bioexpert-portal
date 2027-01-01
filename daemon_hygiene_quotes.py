@@ -15,7 +15,7 @@ def _count_queue() -> int:
 def main():
     replay_pending_commits(PROC_ID)
     update_proc_state(PROC_ID, status="running", pid=os.getpid(), task_title="Инициализация Санитара БД", force_start=True)
-    _last_sync_ts = 0.0; _base_tot = 0
+    _last_sync_ts = time.time(); _base_tot = 0
     while True:
         st = load_all_proc_states().get(PROC_ID, {})
         if st.get("status") in ("paused_user", "stopped"):
