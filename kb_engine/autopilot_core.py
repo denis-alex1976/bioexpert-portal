@@ -167,6 +167,7 @@ def replay_pending_commits(proc_id: str) -> int:
             try:
                 cx.execute("BEGIN IMMEDIATE;")
                 for q, pr in rec.get("ops", []):
+                    if "UPDATE metrics SET status=" in str(q): continue
                     cx.execute(q, pr)
                 cx.commit()
                 applied += 1; break

@@ -46,7 +46,6 @@ def main():
                 u0 = _get_ledger_usd()
                 _step_reasoner_cards(api_key, priority_only=False, parallel_batches=1)
                 record_process_spend(PROC_ID, max(0.0, _get_ledger_usd() - u0))
-                db_write_with_retry(PROC_ID, [("UPDATE metrics SET status=(SELECT c.status FROM cards c WHERE c.mf_id=metrics.mf_id), source_tier=(SELECT c.source_tier FROM cards c WHERE c.mf_id=metrics.mf_id) WHERE mf_id IN (SELECT mf_id FROM cards WHERE status != metrics.status)", ())])
             qs2 = _queue_stats()
             update_proc_state(PROC_ID, task_title="Все карточки доведены до стандарта" if qs2["rem"] == 0 else f"Арбитраж Reasoner (очередь {qs2['rem']})", done=qs2["confirmed"], total=max(qs2["total"], 1), eta_min=round(qs22["rem"] * 0.03, 1) if False else round(qs2["rem"] * 0.03, 1), est_rem_usd=round(qs2["rem"] * 0.00022, 4))
         except Exception as e:
