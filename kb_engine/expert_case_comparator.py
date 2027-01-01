@@ -1,4 +1,4 @@
-﻿import hashlib, json, re, sqlite3, py_compile
+import hashlib, json, re, sqlite3, py_compile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from kb_engine.doubt_matrix_engine import evaluate_active_hypotheses
@@ -126,7 +126,7 @@ def extract_expert_entities_llm(expert_text: str, user_login: str = "vet_special
     api_key = load_deepseek_api_key()
     url = "https://" + ".".join(("api", "deepseek", "com")) + "/chat/completions"
     sys_p = 'Извлеки из текста эксперта JSON: {"items": [{"type": "violation|cause|causal_link|pattern", "text": "...", "source_quote": "точная цитата из текста"}]}. Верни ТОЛЬКО JSON.'
-    resp = requests.post(url, json={"model": "deepseek-chat", "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": expert_text[:6000]}], "response_format": {"type": "json_object"}, "temperature": 0.1}, headers={"Authorization": f"Bearer {api_key}"}, timeout=45)
+    resp = requests.post(url, json={"model": "deepseek-chat", "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": expert_text[:6000]}], "response_format": {"type": "json_object"}, "temperature": 0.1}, headers={"User-Agent": "BioExpertPortal/1.0", "Authorization": f"Bearer {api_key}"}, timeout=45)
     resp.raise_for_status()
     data = resp.json(); u = data.get("usage", {})
     usd = round((u.get("prompt_tokens", 0) * 0.28 + u.get("completion_tokens", 0) * 0.42) / 1e6, 6)
