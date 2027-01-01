@@ -2119,6 +2119,33 @@ def render_superadmin_cabinet() -> None:
                     if _b1.button('▶️', key=f'ap_st_{_did}', help='Запустить', disabled=(_dst == 'running'), use_container_width=True): control_daemon_proc(_did, 'start'); st.rerun(scope='fragment')
                     if _b2.button('⏸️', key=f'ap_pa_{_did}', help='Пауза', disabled=(_dst not in ('running', 'yielding')), use_container_width=True): control_daemon_proc(_did, 'pause'); st.rerun(scope='fragment')
                     if _b3.button('⏹️', key=f'ap_sp_{_did}', help='Остановить', disabled=(_dst == 'stopped'), use_container_width=True): control_daemon_proc(_did, 'stop'); st.rerun(scope='fragment')
+                with st.expander("📊 Калькулятор чистоты Ядра (95%+) и Монитор распределения по видам и направлениям", expanded=False):
+                    import pandas as _pd_db
+                    from kb_engine.kb_health_dashboard import compute_kb_dashboard_data
+                    _kd = compute_kb_dashboard_data()
+                    _k1, _k2, _k3, _k4 = st.columns(4)
+                    _k1.metric("Текущая чистота Ядра", f"{_kd['purity']}%", f"Цель: 95.0% (шаг +{max(0.0, round(95.0 - _kd['purity'], 1))}%)")
+                    _k2.metric("Время до 95%+ чистоты", f"~{int(_kd['tot_min']//60)} ч {int(_kd['tot_min']%60)} мин", f"~{_kd['days_est']} сут при текущем потолке")
+                    _k3.metric("Бюджет до 95%+ чистоты", f"${_kd['tot_usd']:.2f} USD", f"~{_kd['tot_byn']:.2f} BYN")
+                    _k4.metric("Активное Ядро", f"{_kd['act']:,} карт.".replace(",", " "), f"Confirmed: {_kd['conf']:,} | Tier-1: {_kd['t1']:,}".replace(",", " "))
+                    _s1, _s2, _s3, _s4 = st.columns(4)
+                    _s1.metric("Числовые метрики", f"{sum(_kd['m_kinds'].values()):,}".replace(",", " "), f"Lab: {_kd['m_kinds'].get('lab_reference',0)} | Drug: {_kd['m_kinds'].get('drug_dosage',0)} | Feed: {_kd['m_kinds'].get('nutrition_norm',0)}")
+                    _s2.metric("Клинические гипотезы", f"{_kd['hyps'].get('active',0)} active", f"В очереди draft: {_kd['hyps'].get('draft',0)} | Архив: {_kd['hyps'].get('archived',0)}")
+                    _s3.metric("Альтернативные пары", f"{_kd['alts']} пар", f"Связанные клин. протоколы")
+                    _s4.metric("Реестр инструкций", f"{_kd['insts']} преп.", f"Изолирован от научной БД")
+                    _df_calc = _pd_db.DataFrame([
+                        {"Контур": "🧹 Демон №1 (Цитаты PDF)", "Остаток очереди": f"{_kd['q_rem']} карт.", "Время": f"~{_kd['min_d1']} мин", "Бюджет": f"${_kd['usd_d1']:.3f}"},
+                        {"Контур": "⚖️ Демон №2 (Арбитр 3 потока)", "Остаток очереди": f"{_kd['arb_rem']} карт.", "Время": f"~{_kd['min_d2']} мин", "Бюджет": f"${_kd['usd_d2']:.3f}"},
+                        {"Контур": "🧠 Демон №3 (Гипотезы + Таблицы)", "Остаток очереди": f"{_kd['d_hyp']} гип. + {_kd['pdf_rem']} PDF", "Время": f"~{_kd['min_d3']} мин", "Бюджет": f"${_kd['usd_d3']:.3f}"},
+                    ])
+                    st.dataframe(_df_calc, use_container_width=True, hide_index=True)
+                    _dc1, _dc2 = st.columns(2)
+                    with _dc1:
+                        st.markdown("**🐾 Распределение по видам животных**")
+                        st.dataframe(_pd_db.DataFrame(_kd["sp_rows"]), use_container_width=True, hide_index=True, column_config={"Confirmed %": st.column_config.ProgressColumn("Confirmed %", min_value=0, max_value=100, format="%.1f%%")})
+                    with _dc2:
+                        st.markdown("**🧭 Распределение по научным направлениям**")
+                        st.dataframe(_pd_db.DataFrame(_kd["rt_rows"]), use_container_width=True, hide_index=True, column_config={"Confirmed %": st.column_config.ProgressColumn("Confirmed %", min_value=0, max_value=100, format="%.1f%%")})
         _render_autopilot_v2_panel()
         st.markdown("""<style>
         [class*="st-key-kb_audit_exp"] [data-testid="stExpander"] details > summary,
