@@ -2057,67 +2057,58 @@ def render_superadmin_cabinet() -> None:
             _db_c, _db_m = len(kb_all), 0
         from kb_engine.hypothesis_review_ui import render_hypothesis_review_workbench
         import importlib as _imp_h, kb_engine.hypothesis_review_ui as _hrui; _imp_h.reload(_hrui); _hrui.render_hypothesis_review_workbench()
-        from kb_engine.autopilot_core import control_daemon_proc, get_effective_budget, load_all_proc_states
-        _pstates = load_all_proc_states()
-        _d_ids = ['daemon_1', 'daemon_2', 'daemon_3']
-        _run_n = sum(1 for x in _d_ids if _pstates.get(x, {}).get('status') == 'running')
-        _stp_n = sum(1 for x in _d_ids if _pstates.get(x, {}).get('status') == 'stopped')
-        _h_sc = json.loads(Path('knowledge_core/kb_validator_report.json').read_text(encoding='utf-8-sig')).get('health_score', 100.0) if Path('knowledge_core/kb_validator_report.json').exists() else 100.0
-        _eb0 = get_effective_budget('worker')
-        with st.container(border=True):
-            _g1, _g2, _g3, _g4 = st.columns([3.0, 1.0, 1.0, 1.0], vertical_alignment='center')
-            _g1.markdown(f'**🤖 Сводка Автопилота Ядра 2.0** · Индекс здоровья БД: **{_h_sc}%** 🟢  \nАктивно демонов: **{_run_n} из 3** · Расход за сутки: **{_eb0["total_spent_usd"]:.4f} / {_eb0["total_cap_usd"]:.2f} USD**')
-            if _g2.button('▶️ Все 3', key='ap_all_start', disabled=(_run_n == 3), use_container_width=True):
-                for _x in _d_ids: control_daemon_proc(_x, 'start')
-                st.rerun()
-            if _g3.button('⏸️ Пауза 3', key='ap_all_pause', disabled=(_run_n == 0), use_container_width=True):
-                for _x in _d_ids: control_daemon_proc(_x, 'pause')
-                st.rerun()
-            if _g4.button('⏹️ Стоп 3', key='ap_all_stop', disabled=(_stp_n == 3), use_container_width=True):
-                for _x in _d_ids: control_daemon_proc(_x, 'stop')
-                st.rerun()
-        st.markdown("""<style>
-        [class*="st-key-kb_audit_exp"] [data-testid="stExpander"] details > summary,
-        [class*="st-key-kb_audit_exp"] [data-testid="stExpander"] summary {
-            background: linear-gradient(135deg, #fefce8, #fef3c7) !important;
-            border: 1.5px solid #fcd34d !important; color: #78350f !important; border-radius: 10px !important;
-        }
-        </style>""", unsafe_allow_html=True)
-        with st.container(border=True):
+        @st.fragment
+        def _render_autopilot_v2_panel():
             from kb_engine.autopilot_core import control_daemon_proc, get_effective_budget, load_all_proc_states, load_budget_cfg, save_budget_cfg
-            _bcfg = load_budget_cfg()
-            _pstates = load_all_proc_states()
-            st.markdown("#### 🤖 Автопилот Ядра 2.0 (3 специализированных демона · Приоритетный бюджет и Zero-Loss)")
-            _bc = st.columns(5, vertical_alignment="bottom")
-            _new_tot = _bc[0].number_input("Общий потолок $/сут", min_value=0.5, max_value=200.0, value=float(_bcfg.get("total_daily_cap_usd", 10.0)), step=0.5, key="ap_cap_tot")
-            _new_w = _bc[1].number_input("P1 Воркер $/сут", min_value=0.0, max_value=200.0, value=float(_bcfg.get("worker_daily_usd", 5.0)), step=0.5, key="ap_cap_w")
-            _new_d1 = _bc[2].number_input("P2 Демон №1 $/сут", min_value=0.0, max_value=200.0, value=float(_bcfg.get("daemon_1_daily_usd", 1.0)), step=0.25, key="ap_cap_d1")
-            _new_d2 = _bc[3].number_input("P3 Демон №2 $/сут", min_value=0.0, max_value=200.0, value=float(_bcfg.get("daemon_2_daily_usd", 2.5)), step=0.25, key="ap_cap_d2")
-            _new_d3 = _bc[4].number_input("P4 Демон №3 $/сут", min_value=0.0, max_value=200.0, value=float(_bcfg.get("daemon_3_daily_usd", 1.5)), step=0.25, key="ap_cap_d3")
-            if _new_tot != float(_bcfg.get("total_daily_cap_usd", 10.0)):
-                _old_s = max(0.01, sum(float(_bcfg.get(k, 0.0)) for k in ("worker_daily_usd", "daemon_1_daily_usd", "daemon_2_daily_usd", "daemon_3_daily_usd")))
-                _k = _new_tot / _old_s
-                _bcfg.update({"total_daily_cap_usd": _new_tot, "worker_daily_usd": round(float(_bcfg.get("worker_daily_usd", 5.0)) * _k, 2), "daemon_1_daily_usd": round(float(_bcfg.get("daemon_1_daily_usd", 1.0)) * _k, 2), "daemon_2_daily_usd": round(float(_bcfg.get("daemon_2_daily_usd", 2.5)) * _k, 2), "daemon_3_daily_usd": round(float(_bcfg.get("daemon_3_daily_usd", 1.5)) * _k, 2)})
-                save_budget_cfg(_bcfg); st.rerun()
-            elif (_new_w != _bcfg.get("worker_daily_usd") or _new_d1 != _bcfg.get("daemon_1_daily_usd") or _new_d2 != _bcfg.get("daemon_2_daily_usd") or _new_d3 != _bcfg.get("daemon_3_daily_usd")):
-                _bcfg.update({"worker_daily_usd": _new_w, "daemon_1_daily_usd": _new_d1, "daemon_2_daily_usd": _new_d2, "daemon_3_daily_usd": _new_d3})
-                save_budget_cfg(_bcfg); st.rerun()
-            for _did, _dname in [("daemon_1", "🧹 Демон №1: Санитар БД и Цитаты"), ("daemon_2", "⚖️ Демон №2: ИИ-Арбитр карточек (95%+)"), ("daemon_3", "🧠 Демон №3: Синтезатор гипотез и Здоровья")]:
-                _ds = _pstates.get(_did, {})
-                _dst = str(_ds.get("status") or "stopped")
-                _eb = get_effective_budget(_did)
-                _ico = {"running": "🟢", "paused_user": "⏸️", "stopped": "⏹️", "yielding": "🟡", "paused_budget": "🔴"}.get(_dst, "⚪")
-                _c1, _c2, _c3, _b1, _b2, _b3 = st.columns([2.5, 2.0, 1.3, 0.75, 0.75, 0.75], vertical_alignment="center")
-                _c1.markdown(f"**{_ico} {_dname}** (`{_dst}`)  \n`{str(_ds.get('task_title') or 'Ожидание')[:65]}`")
-                _dn, _tt = int(_ds.get("done") or 0), max(1, int(_ds.get("total") or 1))
-                _c2.progress(min(1.0, _dn / _tt), text=f"{_dn}/{_tt} · ETA ~{_ds.get('eta_min',0)} мин · ~{float(_ds.get('est_rem_usd',0)):.3f} USD")
-                _c3.markdown(f"Расход: **{_eb['spent_usd']:.4f} USD**  \nДоступно: **{_eb['eff_rem_usd']:.2f} USD**")
-                if _b1.button("▶️", key=f"ap_st_{_did}", help="Запустить", disabled=(_dst == "running"), use_container_width=True):
-                    control_daemon_proc(_did, "start"); st.rerun()
-                if _b2.button("⏸️", key=f"ap_pa_{_did}", help="Пауза", disabled=(_dst not in ("running", "yielding")), use_container_width=True):
-                    control_daemon_proc(_did, "pause"); st.rerun()
-                if _b3.button("⏹️", key=f"ap_sp_{_did}", help="Остановить", disabled=(_dst == "stopped"), use_container_width=True):
-                    control_daemon_proc(_did, "stop"); st.rerun()
+            _bcfg = load_budget_cfg(); _pstates = load_all_proc_states()
+            _d_ids = ['daemon_1', 'daemon_2', 'daemon_3']
+            _run_n = sum(1 for x in _d_ids if _pstates.get(x, {}).get('status') == 'running')
+            _stp_n = sum(1 for x in _d_ids if _pstates.get(x, {}).get('status') == 'stopped')
+            _h_sc = json.loads(Path('knowledge_core/kb_validator_report.json').read_text(encoding='utf-8-sig')).get('health_score', 100.0) if Path('knowledge_core/kb_validator_report.json').exists() else 100.0
+            _eb0 = get_effective_budget('worker')
+            _errs = [f"{x}: {_pstates.get(x,{}).get('task_title','')}" for x in _d_ids if 'Ошибка' in str(_pstates.get(x,{}).get('task_title',''))]
+            with st.container(border=True):
+                _g1, _g2, _g3, _g4 = st.columns([3.0, 1.0, 1.0, 1.0], vertical_alignment='center')
+                _g1.markdown(f'**🤖 Сводка Автопилота Ядра 2.0** · Индекс здоровья БД: **{_h_sc}%** 🟢  \nАктивно демонов: **{_run_n} из 3** · Расход за сутки: **{_eb0["total_spent_usd"]:.4f} / {_eb0["total_cap_usd"]:.2f} USD**')
+                if _g2.button('▶️ Все 3', key='ap_all_start', disabled=(_run_n == 3), use_container_width=True):
+                    for _x in _d_ids: control_daemon_proc(_x, 'start')
+                    st.rerun(scope='fragment')
+                if _g3.button('⏸️ Пауза 3', key='ap_all_pause', disabled=(_run_n == 0), use_container_width=True):
+                    for _x in _d_ids: control_daemon_proc(_x, 'pause')
+                    st.rerun(scope='fragment')
+                if _g4.button('⏹️ Стоп 3', key='ap_all_stop', disabled=(_stp_n == 3), use_container_width=True):
+                    for _x in _d_ids: control_daemon_proc(_x, 'stop')
+                    st.rerun()
+                if _errs: st.error('⚠️ ' + ' | '.join(_errs))
+            with st.container(border=True):
+                st.markdown('#### 🤖 Автопилот Ядра 2.0 (3 специализированных демона · Приоритетный бюджет и Zero-Loss)')
+                _bc = st.columns(5, vertical_alignment='bottom')
+                _new_tot = _bc[0].number_input('Общий потолок $/сут', min_value=0.5, max_value=200.0, value=float(_bcfg.get('total_daily_cap_usd', 10.0)), step=0.5, key='ap_cap_tot')
+                if round(_new_tot, 2) != round(float(_bcfg.get('total_daily_cap_usd', 10.0)), 2):
+                    _old_s = max(0.01, sum(float(_bcfg.get(k, 0.0)) for k in ('worker_daily_usd', 'daemon_1_daily_usd', 'daemon_2_daily_usd', 'daemon_3_daily_usd')))
+                    _k = _new_tot / _old_s
+                    _nw, _nd1, _nd2, _nd3 = [round(float(_bcfg.get(k, d)) * _k, 2) for k, d in (('worker_daily_usd',5.0),('daemon_1_daily_usd',1.0),('daemon_2_daily_usd',2.5),('daemon_3_daily_usd',1.5))]
+                    _bcfg.update({'total_daily_cap_usd': _new_tot, 'worker_daily_usd': _nw, 'daemon_1_daily_usd': _nd1, 'daemon_2_daily_usd': _nd2, 'daemon_3_daily_usd': _nd3})
+                    for _sk, _sv in (('ap_cap_w',_nw),('ap_cap_d1',_nd1),('ap_cap_d2',_nd2),('ap_cap_d3',_nd3)): st.session_state[_sk] = _sv
+                    save_budget_cfg(_bcfg); st.rerun(scope='fragment')
+                _new_w = _bc[1].number_input('P1 Воркер $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('worker_daily_usd', 5.0)), step=0.5, key='ap_cap_w')
+                _new_d1 = _bc[2].number_input('P2 Демон №1 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_1_daily_usd', 1.0)), step=0.25, key='ap_cap_d1')
+                _new_d2 = _bc[3].number_input('P3 Демон №2 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_2_daily_usd', 2.5)), step=0.25, key='ap_cap_d2')
+                _new_d3 = _bc[4].number_input('P4 Демон №3 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_3_daily_usd', 1.5)), step=0.25, key='ap_cap_d3')
+                if (_new_w != _bcfg.get('worker_daily_usd') or _new_d1 != _bcfg.get('daemon_1_daily_usd') or _new_d2 != _bcfg.get('daemon_2_daily_usd') or _new_d3 != _bcfg.get('daemon_3_daily_usd')):
+                    _bcfg.update({'worker_daily_usd': _new_w, 'daemon_1_daily_usd': _new_d1, 'daemon_2_daily_usd': _new_d2, 'daemon_3_daily_usd': _new_d3}); save_budget_cfg(_bcfg); st.rerun(scope='fragment')
+                for _did, _dname in [('daemon_1', '🧹 Демон №1: Санитар БД и Цитаты'), ('daemon_2', '⚖️ Демон №2: ИИ-Арбитр карточек (95%+)'), ('daemon_3', '🧠 Демон №3: Синтезатор гипотез и Здоровья')]:
+                    _ds = _pstates.get(_did, {}); _dst = str(_ds.get('status') or 'stopped'); _eb = get_effective_budget(_did)
+                    _ico = {'running': '🟢', 'paused_user': '⏸️', 'stopped': '⏹️', 'yielding': '🟡', 'paused_budget': '🔴'}.get(_dst, '⚪')
+                    _c1, _c2, _c3, _b1, _b2, _b3 = st.columns([2.5, 2.0, 1.3, 0.75, 0.75, 0.75], vertical_alignment='center')
+                    _c1.markdown(f"**{_ico} {_dname}** (`{_dst}`)  \n`{str(_ds.get('task_title') or 'Ожидание')[:65]}`")
+                    _dn, _tt = int(_ds.get('done') or 0), max(1, int(_ds.get('total') or 1))
+                    _c2.progress(min(1.0, _dn / _tt), text=f"{_dn}/{_tt} · ETA ~{_ds.get('eta_min',0)} мин · ~{float(_ds.get('est_rem_usd',0)):.3f} USD")
+                    _c3.markdown(f"Расход: **{_eb['spent_usd']:.4f} USD**  \nДоступно: **{_eb['eff_rem_usd']:.2f} USD**")
+                    if _b1.button('▶️', key=f'ap_st_{_did}', help='Запустить', disabled=(_dst == 'running'), use_container_width=True): control_daemon_proc(_did, 'start'); st.rerun(scope='fragment')
+                    if _b2.button('⏸️', key=f'ap_pa_{_did}', help='Пауза', disabled=(_dst not in ('running', 'yielding')), use_container_width=True): control_daemon_proc(_did, 'pause'); st.rerun(scope='fragment')
+                    if _b3.button('⏹️', key=f'ap_sp_{_did}', help='Остановить', disabled=(_dst == 'stopped'), use_container_width=True): control_daemon_proc(_did, 'stop'); st.rerun(scope='fragment')
+        _render_autopilot_v2_panel()
         with st.container(key="kb_audit_exp"):
             with st.expander("🗂️ Верификация БД, внешний экспертный аудит и поиск по Единой базе знаний", expanded=False):
                 import importlib.util as _ilu; _sp_ea = _ilu.spec_from_file_location('external_audit_excel', str(Path(__file__).resolve().parent / 'kb_engine' / 'external_audit_excel.py')); _ea = _ilu.module_from_spec(_sp_ea); _sp_ea.loader.exec_module(_ea); calc_audit_sample_metrics, query_audit_pool, build_audit_excel_bytes, parse_and_apply_audit_excel = _ea.calc_audit_sample_metrics, _ea.query_audit_pool, _ea.build_audit_excel_bytes, _ea.parse_and_apply_audit_excel

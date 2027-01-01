@@ -1,7 +1,7 @@
 import os, sqlite3, time
 from kb_engine.autopilot_core import db_write_with_retry, get_effective_budget, load_all_proc_states, record_process_spend, update_proc_state
-from kb_maintenance_daemon import _get_ledger_usd, is_worker_busy
-from pilot_kb_lab import load_deepseek_api_key, verify_all_yellow_cards_batch
+from kb_maintenance_daemon import _get_ledger_usd, _step_reasoner_cards, is_worker_busy
+from pilot_kb_lab import load_deepseek_api_key
 
 PROC_ID = "daemon_2"
 
@@ -44,7 +44,7 @@ def main():
                 t_mode = "conflict" if qs["conflict"] > 0 else ("unverified" if qs["unverified"] > 0 else "partially_confirmed")
                 update_proc_state(PROC_ID, task_title=f"Reasoner [{t_mode}] (осталось {qs['rem']} карт.)", done=qs["confirmed"], total=max(qs["total"], 1), eta_min=round(qs["rem"] * (0.08 if busy else 0.03), 1), est_rem_usd=round(qs["rem"] * 0.00022, 4))
                 u0 = _get_ledger_usd()
-                verify_all_yellow_cards_batch(api_key, limit=b_lim)
+                _step_reasoner_cards(api_key, priority_only=(qs['conflict'] + qs['unverified'] > 0))
                 record_process_spend(PROC_ID, max(0.0, _get_ledger_usd() - u0))
                 db_write_with_retry(PROC_ID, [("UPDATE metrics SET status=(SELECT c.status FROM cards c WHERE c.mf_id=metrics.mf_id), source_tier=(SELECT c.source_tier FROM cards c WHERE c.mf_id=metrics.mf_id) WHERE mf_id IN (SELECT mf_id FROM cards WHERE status != metrics.status)", ())])
             qs2 = _queue_stats()
