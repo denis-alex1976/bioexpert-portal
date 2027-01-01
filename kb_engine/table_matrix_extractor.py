@@ -37,7 +37,8 @@ def step_extract_table_matrix(api_key: str) -> tuple:
     done_set = set(st.get("done_hashes") or [])
     pdfs = sorted(Path("backups/_job_queue").glob("*.pdf"))
     cx = sqlite3.connect(DB_PATH, timeout=30.0)
-    h_map = {r[0]: r[1] for r in cx.execute("SELECT DISTINCT file_hash, source_name FROM jobs WHERE COALESCE(file_hash,'') != '' AND COALESCE(source_name,'') != ''").fetchall()}
+    inst_re = re.compile(r"(инструкц\w*\s+по\s+(ветеринарн\w+\s+)?применен|листок[-\s]?вкладыш|наставлен\w*\s+по\s+применен|согласовано\s+(россельхознадзор|департамент\w*\s+ветеринар))", re.I)
+    h_map = {r[0]: r[1] for r in cx.execute("SELECT DISTINCT file_hash, source_name FROM jobs WHERE COALESCE(file_hash,'') != '' AND COALESCE(source_name,'') != '' AND job_id NOT LIKE 'INST%' AND COALESCE(file_path,'') NOT LIKE '%_inst_queue%' AND LOWER(COALESCE(source_name,'')) != 'auto'").fetchall() if not inst_re.search(str(r[1]))}
     target = next((p for p in pdfs if p.stem in h_map and p.stem not in done_set), None)
     if not target:
         cx.close(); return 0, 0, "Таблицы PDF: архив проверен", len(done_set), max(1, len(h_map))
@@ -45,6 +46,10 @@ def step_extract_table_matrix(api_key: str) -> tuple:
     cov_pages = {int(r[0]) for r in cx.execute("SELECT DISTINCT page_num FROM cards WHERE sources_json LIKE ? AND record_type IN ('nutrition_norm','drug_dosage_pk')", (f"%{src_name[:40]}%",)).fetchall() if r[0]}
     cx.close()
     doc = pymupdf.open(str(target))
+    head_txt = "\n".join((doc[i].get_text("text") or "") for i in range(min(2, len(doc))))
+    if inst_re.search(head_txt):
+        doc.close(); done_set.add(target.stem); st["done_hashes"] = sorted(done_set); _save_state(st)
+        return 0, 0, f"Пропущена инструкция: {src_name[:24]}", len(done_set), max(1, len(h_map))
     start_p = int(st.get("cur_page", 0)) if st.get("cur_hash") == target.stem else 0
     found_txt, found_pg = "", 0
     for pno in range(start_p, len(doc)):
