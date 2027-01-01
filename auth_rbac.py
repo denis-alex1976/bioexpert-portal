@@ -413,10 +413,20 @@ def _render_bg_job_monitor(f_hash: str):
 
 @st.cache_resource
 def _ensure_bg_worker_started():
-    import sys, subprocess
-    from kb_engine.kb_storage import sweep_stale_jobs
-    sweep_stale_jobs(180.0)
-    subprocess.Popen([sys.executable, "worker.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
+    import sys, time, subprocess
+    now_t = time.time()
+    if now_t - float(st.session_state.get("_last_worker_chk_ts", 0.0)) < 45.0:
+        return True
+    st.session_state["_last_worker_chk_ts"] = now_t
+    try:
+        from kb_engine.kb_storage import sweep_stale_jobs
+        sweep_stale_jobs(180.0)
+    except Exception:
+        pass
+    try:
+        subprocess.Popen([sys.executable, "worker.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
+    except Exception:
+        pass
     return True
 
 def generate_password(length: int = 10) -> str:
