@@ -1491,29 +1491,6 @@ def render_superadmin_cabinet() -> None:
                             _tj_cx.execute("INSERT OR REPLACE INTO jobs (job_id, file_path, file_name, file_hash, source_name, targets_json, save_brands, ai_audit, status, cur_vol, tot_vols, step_text, started_at, updated_at, heartbeat_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (_wjid, str(_wb_dir / "manifest.json"), f"Допрогон ({len(_wb_list)} файл.)", _wjid, "Допрогон слабых файлов", "[]", 1, 1, "queued", 0, len(_wb_list), f"Допрогон {len(_wb_list)} слабых файлов...", datetime.now().isoformat(), datetime.now().isoformat(), time.time()))
                             _tj_cx.commit(); _ensure_bg_worker_started(); st.rerun()
 
-        try:
-            from kb_maintenance_daemon import load_maint_state as _lms_top, EVENTS_FILE as _ev_top
-            _mst_t = _lms_top()
-            _stv_t = str(_mst_t.get("status", ""))
-            _ico_t = {"running": "🟢", "completed_idle": "✅", "paused_worker": "⏸️", "paused_user": "⏹️"}.get(_stv_t, "🔵")
-            _ms_t = _mst_t.get("stats") or {}
-            _hsc_t = json.loads(Path("knowledge_core/kb_validator_report.json").read_text(encoding="utf-8")).get("health_score", 100.0) if Path("knowledge_core/kb_validator_report.json").exists() else 100.0
-            st.caption(
-                f"{_ico_t} **Фоновый ИИ-аудит БД:** `{_mst_t.get('stage_name', 'Ожидание')}` · "
-                f"гигиена **+{_ms_t.get('hygiene_fixed',0)}** · цитаты **+{_ms_t.get('quotes_added',0)}** · "
-                f"подтв. **+{_ms_t.get('cards_confirmed',0)}** · архив **+{_ms_t.get('cards_deprecated',0)}** · "
-                f"гипотез **+{_ms_t.get('hyp_activated',0)}** · здоровье БД **{_hsc_t}%** *(управление — вкладка «Внешний аудит»)*"
-            )
-            if _ev_top.exists():
-                _ev_lns = [x for x in _ev_top.read_text(encoding="utf-8", errors="ignore").splitlines() if x.strip()]
-                if _ev_lns:
-                    _last_ev = json.loads(_ev_lns[-1])
-                    if _last_ev.get("level") == "error":
-                        st.error(f"🤖 **Фоновый ИИ-аудит:** {_last_ev.get('msg', '')}")
-        except Exception as _e_top:
-            import traceback as _tb_top
-            st.warning(f"Верхний виджет демона: {_e_top}")
-            print(_tb_top.format_exc(), flush=True)
 
         if st.session_state.get("rag_ds_result"):
             st.error(f"🔔 **Напоминание Суперадмину:** у вас есть **{len(st.session_state['rag_ds_result']['cards'])}** извлечённых карточек, которые **ещё не сохранены** в `knowledge_core/`!")
