@@ -120,7 +120,7 @@ def control_daemon_proc(proc_id: str, action: str):
         if not _is_pid_alive(cur.get("pid", 0)):
             sc = DAEMON_SCRIPTS[proc_id]
             _rd = str(Path(__file__).resolve().parent.parent); _env = dict(os.environ, PYTHONPATH=_rd); pr = subprocess.Popen([sys.executable, sc], cwd=_rd, env=_env, creationflags=0x08000000, close_fds=True)
-            update_proc_state(proc_id, status="running", pid=pr.pid, force_start=True)
+            update_proc_state(proc_id, status="running", pid=pr.pid, force_start=True); time.sleep(0.22)
         else:
             update_proc_state(proc_id, status="running", force_start=True)
     elif action == "pause":
