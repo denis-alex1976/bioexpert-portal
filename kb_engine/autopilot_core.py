@@ -92,34 +92,56 @@ def _is_pid_alive(pid: int) -> bool:
         return str(int(pid)) in out
     except Exception: return False
 
+def _proc_state_file(proc_id: str) -> Path:
+    return STATE_PATH.parent / f"state_{proc_id}.json"
+
+def _atomic_write_json(path: Path, data: dict):
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
+    txt = json.dumps(data, ensure_ascii=False, indent=2)
+    for att in range(6):
+        try:
+            tmp.write_text(txt, encoding="utf-8")
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            time.sleep(0.08 * (att + 1))
+
 def load_all_proc_states() -> dict:
-    st = {}
+    legacy = {}
     if STATE_PATH.exists():
-        try: st = json.loads(STATE_PATH.read_text(encoding="utf-8-sig"))
-        except Exception: st = {}
+        try: legacy = json.loads(STATE_PATH.read_text(encoding="utf-8-sig"))
+        except Exception: legacy = {}
+    st = {}
     for k in ["worker", "daemon_1", "daemon_2", "daemon_3"]:
-        row = st.setdefault(k, {"status": "stopped", "pid": 0, "task_title": "Ожидание запуска", "done": 0, "total": 0, "eta_min": 0.0, "est_rem_usd": 0.0, "updated_at": ""})
+        pf = _proc_state_file(k)
+        row = None
+        if pf.exists():
+            try: row = json.loads(pf.read_text(encoding="utf-8-sig"))
+            except Exception: row = None
+        if not isinstance(row, dict):
+            row = dict(legacy.get(k) or {"status": "stopped", "pid": 0, "task_title": "Ожидание запуска", "done": 0, "total": 0, "eta_min": 0.0, "est_rem_usd": 0.0, "updated_at": ""})
+            _atomic_write_json(pf, row)
         if k != "worker" and row.get("status") == "running" and not _is_pid_alive(row.get("pid", 0)):
             row["status"] = "stopped"; row["pid"] = 0
+        st[k] = row
     return st
 
 def update_proc_state(proc_id: str, **kwargs):
-    st = load_all_proc_states()
-    cur = st.setdefault(proc_id, {})
+    cur = load_all_proc_states().get(proc_id, {})
     if cur.get("status") in ("paused_user", "stopped") and kwargs.get("status") == "running" and not kwargs.get("force_start"):
         return cur
     cur.update(kwargs)
     cur["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    STATE_PATH.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+    _atomic_write_json(_proc_state_file(proc_id), cur)
     return cur
 
 def control_daemon_proc(proc_id: str, action: str):
-    st = load_all_proc_states()
-    cur = st.get(proc_id, {})
+    cur = load_all_proc_states().get(proc_id, {})
     if action == "start":
         if not _is_pid_alive(cur.get("pid", 0)):
             sc = DAEMON_SCRIPTS[proc_id]
-            _rd = str(Path(__file__).resolve().parent.parent); _env = dict(os.environ, PYTHONPATH=_rd); pr = subprocess.Popen([sys.executable, sc], cwd=_rd, env=_env, creationflags=0x08000000, close_fds=True)
+            _rd = str(Path(__file__).resolve().parent.parent); _env = dict(os.environ, PYTHONPATH=_rd)
+            pr = subprocess.Popen([sys.executable, sc], cwd=_rd, env=_env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x00000008 | 0x00000200, close_fds=True)
             update_proc_state(proc_id, status="running", pid=pr.pid, force_start=True); time.sleep(0.22)
         else:
             update_proc_state(proc_id, status="running", force_start=True)
@@ -130,28 +152,3 @@ def control_daemon_proc(proc_id: str, action: str):
         if _is_pid_alive(pid):
             subprocess.run(["taskkill", "/PID", str(pid), "/F"], creationflags=0x08000000, stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         update_proc_state(proc_id, status="stopped", pid=0, task_title="Остановлен пользователем")
-
-def replay_pending_commits(proc_id: str) -> int:
-    pf = PENDING_DIR / f"{proc_id}.jsonl"
-    if not pf.exists() or pf.stat().st_size == 0:
-        return 0
-    lines = [ln for ln in pf.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
-    cx = sqlite3.connect(str(DB_PATH), timeout=30.0)
-    cx.execute("PRAGMA busy_timeout=60000;")
-    applied = 0
-    for ln in lines:
-        rec = json.loads(ln)
-        for _att in range(8):
-            try:
-                cx.execute("BEGIN IMMEDIATE;")
-                for q, pr in rec.get("ops", []):
-                    cx.execute(q, pr)
-                cx.commit()
-                applied += 1; break
-            except sqlite3.OperationalError as _oe:
-                cx.rollback()
-                if "locked" in str(_oe).lower() and _att < 7: time.sleep(0.2 * (_att + 1)); continue
-                raise
-    cx.close()
-    pf.unlink(missing_ok=True)
-    return applied
