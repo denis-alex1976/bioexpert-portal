@@ -10,7 +10,10 @@ import sqlite3
 import time
 from typing import Any, Dict, List, Optional, Tuple
 import urllib.request
-_op_ua = urllib.request.build_opener(); _op_ua.addheaders = [('User-Agent', 'BioExpertPortal/1.0')]; urllib.request.install_opener(_op_ua)
+class _BUA(urllib.request.BaseHandler):
+    def http_request(self, r): r.add_unredirected_header('User-Agent', 'BioExpertPortal/1.0'); return r
+    https_request = http_request
+urllib.request.install_opener(urllib.request.build_opener(_BUA()))
 
 KC_DIR = Path("knowledge_core")
 KC_DIR.mkdir(exist_ok=True)
