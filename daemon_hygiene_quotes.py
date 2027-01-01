@@ -14,6 +14,7 @@ def _count_queue() -> int:
 
 def main():
     update_proc_state(PROC_ID, status="running", pid=os.getpid(), task_title="Инициализация Санитара БД", force_start=True)
+    _last_sync_ts = 0.0
     while True:
         st = load_all_proc_states().get(PROC_ID, {})
         if st.get("status") in ("paused_user", "stopped"):
