@@ -158,7 +158,7 @@ def replay_pending_commits(proc_id: str) -> int:
     if not pf.exists() or pf.stat().st_size == 0:
         return 0
     lines = [ln for ln in pf.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
-    cx = sqlite3.connect(str(DB_PATH), timeout=30.0)
+    cx = sqlite3.connect(str(STATE_PATH.parent / "kb.sqlite"), timeout=30.0)
     cx.execute("PRAGMA busy_timeout=60000;")
     applied = 0
     for ln in lines:
