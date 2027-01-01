@@ -193,6 +193,8 @@ def resolve_clinical_metric(analyte_canon: str, species: str, condition: str = "
         d = dict(r)
         if d.get("status") not in allowed_st: continue
         if metric_kind and (d.get("metric_kind") or "lab_reference") != metric_kind: continue
+        _ul = str(d.get("unit") or "").lower()
+        if metric_kind == "lab_reference" and ("/кг" in _ul or "/kg" in _ul) and not any(o in _ul for o in ("осм", "mosm", "ммоль/кг", "mmol/kg")): continue
         if a_q and a_q not in str(d.get("analyte_canon") or str()).lower(): continue
         sp_v = str(d.get("species") or str()).lower()
         if s_q and not any(k in sp_v for k in sp_keys): continue

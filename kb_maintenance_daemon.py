@@ -61,6 +61,8 @@ def is_worker_busy() -> bool:
     except Exception: return False
 
 def ensure_maintenance_daemon_running(trigger_reason: str = "Автозапуск платформы"):
+    with open("knowledge_core/kb_maintenance_events.jsonl", "a", encoding="utf-8") as _ef: _ef.write(json.dumps({"ts": datetime.now().isoformat(), "event": "blocked_legacy_daemon", "reason": trigger_reason}, ensure_ascii=False) + "\n")
+    return False
     # AUTOPILOT_V2_REPLACED
     return
     PID_FILE.parent.mkdir(parents=True, exist_ok=True)

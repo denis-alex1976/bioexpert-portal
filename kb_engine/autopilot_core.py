@@ -141,11 +141,17 @@ def replay_pending_commits(proc_id: str) -> int:
     applied = 0
     for ln in lines:
         rec = json.loads(ln)
-        cx.execute("BEGIN IMMEDIATE;")
-        for q, pr in rec.get("ops", []):
-            cx.execute(q, pr)
-        cx.commit()
-        applied += 1
+        for _att in range(8):
+            try:
+                cx.execute("BEGIN IMMEDIATE;")
+                for q, pr in rec.get("ops", []):
+                    cx.execute(q, pr)
+                cx.commit()
+                applied += 1; break
+            except sqlite3.OperationalError as _oe:
+                cx.rollback()
+                if "locked" in str(_oe).lower() and _att < 7: time.sleep(0.2 * (_att + 1)); continue
+                raise
     cx.close()
     pf.unlink(missing_ok=True)
     return applied
