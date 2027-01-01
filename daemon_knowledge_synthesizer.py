@@ -67,11 +67,10 @@ def main():
                 u0 = _get_ledger_usd()
                 try: _step_review_hypotheses(api_key)
                 except Exception as _eh: update_proc_state(PROC_ID, task_title=f'Гипотезы API: {str(_eh)[:70]}')
-                try: step_extract_table_matrix(api_key)
-                except Exception as _et: update_proc_state(PROC_ID, task_title=f'Таблицы API: {str(_et)[:70]}')
                 record_process_spend(PROC_ID, max(0.0, _get_ledger_usd() - u0))
                 _auto_promote_verified_hyps(float(cfg.get("auto_promote_threshold", 0.90)))
-            _step_rebuild_alternatives(api_key)
+            try: _step_rebuild_alternatives(api_key)
+            except Exception: pass
             _refresh_profile_health()
             cx = sqlite3.connect("knowledge_core/kb.sqlite", timeout=30.0)
             rem_d = cx.execute("SELECT COUNT(*) FROM hypotheses WHERE status='draft'").fetchone()[0]

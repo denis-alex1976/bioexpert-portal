@@ -27,9 +27,9 @@ def main():
             time.sleep(15.0); continue
         try:
             tot = _count_queue(); _base_tot = max(_base_tot, tot)
-            update_proc_state(PROC_ID, task_title="Гигиена индексов и синхронизация метрик", done=0, total=max(tot, 1), eta_min=round(tot * 0.02, 1), est_rem_usd=round(tot * 0.00015, 4))
+            update_proc_state(PROC_ID, task_title="Гигиена индексов и синхронизация метрик", done=max(0, _base_tot - tot), total=max(_base_tot, 1), eta_min=round(tot * 0.02, 1), est_rem_usd=round(tot * 0.00015, 4))
             if (time.time() - _last_sync_ts) > 1800: _step_hygiene(); _last_sync_ts = time.time()
-            db_write_with_retry(PROC_ID, [("UPDATE metrics SET status=(SELECT c.status FROM cards c WHERE c.mf_id=metrics.mf_id) WHERE status != COALESCE((SELECT c.status FROM cards c WHERE c.mf_id=metrics.mf_id), status), source_tier=(SELECT c.source_tier FROM cards c WHERE c.mf_id=metrics.mf_id) WHERE mf_id IN (SELECT mf_id FROM cards WHERE status != metrics.status)", ())])
+            db_write_with_retry(PROC_ID, [("UPDATE metrics SET status=(SELECT c.status FROM cards c WHERE c.mf_id=metrics.mf_id), source_tier=(SELECT c.source_tier FROM cards c WHERE c.mf_id=metrics.mf_id) WHERE mf_id IN (SELECT mf_id FROM cards WHERE status != metrics.status)", ())])
             api_key = load_deepseek_api_key()
             if api_key and tot > 0 and not is_worker_busy():
                 cx = sqlite3.connect("knowledge_core/kb.sqlite", timeout=30.0)
