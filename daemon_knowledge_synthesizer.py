@@ -64,7 +64,10 @@ def main():
             if api_key and draft_cnt > 0:
                 update_proc_state(PROC_ID, status="running", task_title=f"Консилиум гипотез (в очереди {draft_cnt})", done=act_cnt, total=max(1, act_cnt + draft_cnt), eta_min=round(draft_cnt * 0.12, 1), est_rem_usd=round(draft_cnt * 0.0008, 4))
                 u0 = _get_ledger_usd()
-                _step_review_hypotheses(api_key)
+                try: _step_review_hypotheses(api_key)
+                except Exception as _eh: update_proc_state(PROC_ID, task_title=f'Гипотезы API: {str(_eh)[:70]}')
+                try: step_extract_table_matrix(api_key)
+                except Exception as _et: update_proc_state(PROC_ID, task_title=f'Таблицы API: {str(_et)[:70]}')
                 record_process_spend(PROC_ID, max(0.0, _get_ledger_usd() - u0))
                 _auto_promote_verified_hyps(float(cfg.get("auto_promote_threshold", 0.90)))
             _step_rebuild_alternatives(api_key)
