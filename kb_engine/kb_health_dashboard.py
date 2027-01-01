@@ -35,12 +35,17 @@ def compute_kb_dashboard_data() -> dict:
     for rt, st, hq, n in rt_raw:
         d = rt_agg.setdefault(rt, {"Направление": RT_NAMES.get(rt, rt), "Всего": 0, "Confirmed": 0, "С цитатой": 0})
         d["Всего"] += n; d["Confirmed"] += n if st == "confirmed" else 0; d["С цитатой"] += n if hq else 0
+    _fi = lambda v: f"{int(v):,}".replace(",", " ")
     for d in sp_agg.values():
-        d["Confirmed %"] = round(100.0 * d["Confirmed"] / max(1, d["Всего"]), 1)
-        d["Цитаты %"] = round(100.0 * d["С цитатой"] / max(1, d["Всего"]), 1)
+        d["_sort"] = d["Всего"]
+        d["Confirmed %"] = round(100.0 * d["Confirmed"] / max(1, d["Всего"]), 2)
+        d["Цитаты %"] = f"{100.0 * d['С цитатой'] / max(1, d['Всего']):.2f}%"
+        for k in ("Всего", "Confirmed", "С цитатой", "Метрик"): d[k] = _fi(d[k])
     for d in rt_agg.values():
-        d["Confirmed %"] = round(100.0 * d["Confirmed"] / max(1, d["Всего"]), 1)
-        d["Цитаты %"] = round(100.0 * d["С цитатой"] / max(1, d["Всего"]), 1)
+        d["_sort"] = d["Всего"]
+        d["Confirmed %"] = round(100.0 * d["Confirmed"] / max(1, d["Всего"]), 2)
+        d["Цитаты %"] = f"{100.0 * d['С цитатой'] / max(1, d['Всего']):.2f}%"
+        for k in ("Всего", "Confirmed", "С цитатой"): d[k] = _fi(d[k])
     d_hyp = int(hyps.get("draft", 0))
     tm_p = Path("knowledge_core/table_matrix_state.json")
     tm_d = len(json.loads(tm_p.read_text(encoding="utf-8-sig")).get("done_hashes", [])) if tm_p.exists() else 0
@@ -51,5 +56,5 @@ def compute_kb_dashboard_data() -> dict:
     tot_min = round(max(min_d1, min_d2, min_d3), 1)
     bcfg = load_budget_cfg()
     cap = max(0.5, float(bcfg.get("total_daily_cap_usd", 8.5)))
-    purity = round(min(100.0, 50.0 + 30.0 * (q_ok / max(1, act)) + 20.0 * (conf / max(1, act))), 1)
-    return {"act": act, "conf": conf, "part": part, "unv": unv, "cfl": cfl, "dep": dep, "t1": t1, "q_ok": q_ok, "purity": purity, "q_rem": q_rem, "arb_rem": arb_rem, "d_hyp": d_hyp, "pdf_rem": pdf_rem, "usd_d1": usd_d1, "usd_d2": usd_d2, "usd_d3": usd_d3, "min_d1": min_d1, "min_d2": min_d2, "min_d3": min_d3, "tot_usd": tot_usd, "tot_byn": round(tot_usd * 3.25, 2), "tot_min": tot_min, "days_est": round(tot_usd / cap, 2), "m_kinds": m_kinds, "hyps": hyps, "alts": alts, "insts": insts, "sp_rows": sorted(sp_agg.values(), key=lambda x: -x["Всего"]), "rt_rows": sorted(rt_agg.values(), key=lambda x: -x["Всего"])}
+    purity = round(min(100.0, 50.0 + 30.0 * (q_ok / max(1, act)) + 20.0 * (conf / max(1, act))), 2)
+    return {"act": act, "conf": conf, "part": part, "unv": unv, "cfl": cfl, "dep": dep, "t1": t1, "q_ok": q_ok, "purity": purity, "q_rem": q_rem, "arb_rem": arb_rem, "d_hyp": d_hyp, "pdf_rem": pdf_rem, "usd_d1": usd_d1, "usd_d2": usd_d2, "usd_d3": usd_d3, "min_d1": min_d1, "min_d2": min_d2, "min_d3": min_d3, "tot_usd": tot_usd, "tot_byn": round(tot_usd * 3.25, 2), "tot_min": tot_min, "days_est": round(tot_usd / cap, 2), "m_kinds": m_kinds, "hyps": hyps, "alts": alts, "insts": insts, "sp_rows": sorted(sp_agg.values(), key=lambda x: -x["_sort"]), "rt_rows": sorted(rt_agg.values(), key=lambda x: -x["_sort"])}
