@@ -42,10 +42,10 @@ def main():
             if api_key and qs["rem"] > 0:
                 busy = is_worker_busy()
                 b_lim = 4 if busy else 12
-                t_mode = "conflict" if qs["conflict"] > 0 else ("unverified" if qs["unverified"] > 0 else "partially_confirmed")
+                t_mode = "partially_confirmed"
                 update_proc_state(PROC_ID, task_title=f"Reasoner [{t_mode}] (осталось {qs['rem']} карт.)", done=qs["confirmed"], total=max(qs["total"], 1), eta_min=round(qs["rem"] * (0.08 if busy else 0.03), 1), est_rem_usd=round(qs["rem"] * 0.00022, 4))
                 u0 = _get_ledger_usd()
-                _step_reasoner_cards(api_key, priority_only=(qs['conflict'] + qs['unverified'] > 0))
+                _step_reasoner_cards(api_key, priority_only=False, parallel_batches=1)
                 record_process_spend(PROC_ID, max(0.0, _get_ledger_usd() - u0))
                 db_write_with_retry(PROC_ID, [("UPDATE metrics SET status=(SELECT c.status FROM cards c WHERE c.mf_id=metrics.mf_id), source_tier=(SELECT c.source_tier FROM cards c WHERE c.mf_id=metrics.mf_id) WHERE mf_id IN (SELECT mf_id FROM cards WHERE status != metrics.status)", ())])
             qs2 = _queue_stats()
