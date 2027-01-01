@@ -1,3 +1,4 @@
+from kb_engine.autopilot_core import get_effective_budget, record_process_spend, update_proc_state
 import re
 import os, sys, json, time, sqlite3, threading
 from datetime import datetime

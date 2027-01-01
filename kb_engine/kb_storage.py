@@ -180,7 +180,7 @@ def backup_and_check_sqlite() -> str:
     return f'{dst.name} -> integrity_check: {res}'
 
 
-def resolve_clinical_metric(analyte_canon: str, species: str, condition: str = "норма", allow_partial: bool = False, cx: Optional[sqlite3.Connection] = None) -> Dict[str, Any]:
+def resolve_clinical_metric(analyte_canon: str, species: str, condition: str = "норма", allow_partial: bool = False, cx: Optional[sqlite3.Connection] = None, metric_kind: str = "lab_reference") -> Dict[str, Any]:
     if cx is None: cx = get_kb_conn()
     allowed_st = {"confirmed", "partially_confirmed"} if allow_partial else {"confirmed"}
     from kb_engine.nlp_normalizer import canon_analyte
@@ -192,6 +192,7 @@ def resolve_clinical_metric(analyte_canon: str, species: str, condition: str = "
     for r in all_r:
         d = dict(r)
         if d.get("status") not in allowed_st: continue
+        if metric_kind and (d.get("metric_kind") or "lab_reference") != metric_kind: continue
         if a_q and a_q not in str(d.get("analyte_canon") or str()).lower(): continue
         sp_v = str(d.get("species") or str()).lower()
         if s_q and not any(k in sp_v for k in sp_keys): continue

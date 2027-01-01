@@ -40,11 +40,12 @@ DEEPSEEK_STATIC_SYSTEM_PROMPT = """Ты — главный научный ред
    - "organs": список затронутых органов/систем (например: ["Печень", "Рубец", "Почки"])
    - "domains": список тематических библиотек (например: ["Патогенез", "Биохимия крови", "Фармакокинетика_PBPK", "Кормление КРС"])
    - "bio_levels": уровни из ["Молекулярный", "Клеточный", "Тканевой", "Органный", "Системный", "Организменный", "Технологический / Популяционный"]
+   - "record_type": строго одно из ["clinical_fact", "lab_reference", "drug_dosage_pk", "nutrition_norm", "vaccine_protocol", "necropsy_lesion", "assay_cutoff"],
    - "chain_role": одно из ["Физиология / Норма", "Этиология и Патогенез", "Диагностика и Маркеры", "Лечение и Вакцинация", "Кормление и Технология", "Токсикология и ПДК"]
    - "fact_summary": самодостаточное плотное утверждение со всеми цифрами, дозами, порогами и механизмами
-   - "pathogenesis_chain": причинно-следственная цепь "Причина/Фактор -> Механизм -> Маркер/Параметр -> Следствие/Решение"
+   - "pathogenesis_chain": причинно-следственная цепь "Причина -> Механизм -> Маркер -> Следствие" ТОЛЬКО для патологий и физиологии; для доз лекарств, условий хранения и кормовых норм строго "" (не выдумывать)
    - "metrics_extracted": список точных цифр с единицами измерения из текста
-   - "structured_metrics": список объектов [{"analyte": "Белок общий", "species": "КРС", "age_group": "взрослые", "condition": "норма", "min": 72.0, "max": 90.0, "exact": null, "unit": "г/л", "source_table": ""}] (для "до 39" -> min=0.0, max=39.0; для "не менее 13" -> min=13.0, max=null; если точное число -> exact=float). Для таблиц создавай отдельную карточку на вид животного/группу показателей, строго привязывая сноски (*) только к отмеченным строкам.
+   - "structured_metrics": список объектов [{"analyte": "TP", "metric_kind": "lab_reference|drug_dosage|pk_parameter|nutrition_norm|assay_cutoff|vaccine_interval", "basis": "serum|whole_blood|milk|colostrum|dry_matter|as_fed|per_kg_bw|per_head_day", "formula_expr": "", "species": "КРС", "age_group": "взрослые", "condition": "норма", "min": 72.0, "max": 90.0, "exact": null, "unit": "г/л", "source_table": ""}] (для "до 39" -> min=0.0, max=39.0; для "не менее 13" -> min=13.0, max=null; если точное число -> exact=float). Для таблиц создавай отдельную карточку на вид животного/группу показателей, строго привязывая сноски (*) только к отмеченным строкам.
    - "brand_names": список коммерческих названий препаратов из текста (или [])
    - "exact_quote": ОБЯЗАТЕЛЬНАЯ дословная цитата-подтверждение из переданного фрагмента НА ЯЗЫКЕ ОРИГИНАЛА (если исходный текст на английском — копируй строго на английском, если на русском — на русском; 20–220 символов, ЗАПРЕЩЕНО оставлять пустым ""; для цифр из таблиц включай название показателя, вид/группу, единицу измерения и значение)
    - "page_num": номер страницы из [PAGE X]
@@ -772,7 +773,10 @@ def save_verified_cards_to_kb(cards: List[Dict[str, Any]], scan_meta: Optional[D
                     if not _scx.execute("SELECT 1 FROM metrics WHERE mf_id=? AND analyte_canon=? AND IFNULL(condition,'')=?", (_mf, _ac, str(_item.get("condition") or ""))).fetchone():
                         from kb_engine.kb_storage import sanitize_metric_record as _san_m
                         _sm = _san_m({"mf_id": _mf, "analyte_canon": _ac, "species": str(_item.get("species") or ""), "age_group": str(_item.get("age_group") or ""), "condition": str(_item.get("condition") or ""), "unit": str(_item.get("unit") or ""), "min_val": _mn, "max_val": _mx, "exact_val": _ex, "status": "unverified", "source_tier": _st})
-                        _scx.execute("INSERT INTO metrics (mf_id, analyte_canon, species, age_group, condition, unit, min_val, max_val, exact_val, source_table, status, source_tier, matrix_type, lifecycle_stage, module_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (_mf, _sm["analyte_canon"], _sm["species"], _sm["age_group"], _sm["condition"], _sm["unit"], _mn, _mx, _ex, str(_item.get("source_table") or ""), _sm["status"], _st, _sm.get("matrix_type",""), _sm.get("lifecycle_stage","general"), _sm.get("module_code","general_norms")))
+                        _rt_c = str(_c_sm.get("record_type") or "clinical_fact").strip()
+                        _scx.execute("UPDATE cards SET record_type=? WHERE mf_id=?", (_rt_c, _mf))
+                        _mk_v = str(_item.get("metric_kind") or ("drug_dosage" if _rt_c=="drug_dosage_pk" else ("nutrition_norm" if _rt_c=="nutrition_norm" else ("assay_cutoff" if _rt_c=="assay_cutoff" else "lab_reference")))).strip()
+                        _scx.execute("INSERT INTO metrics (mf_id, analyte_canon, species, age_group, condition, unit, min_val, max_val, exact_val, source_table, status, source_tier, matrix_type, lifecycle_stage, module_code, metric_kind, basis, formula_expr) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (_mf, _sm["analyte_canon"], _sm["species"], _sm["age_group"], _sm["condition"], _sm["unit"], _mn, _mx, _ex, str(_item.get("source_table") or ""), _sm["status"], _st, _sm.get("matrix_type",""), _sm.get("lifecycle_stage","general"), _sm.get("module_code","general_norms"), _mk_v, str(_item.get("basis") or ""), str(_item.get("formula_expr") or "")))
             _scx.commit()
             auto_extract_metrics_from_cards(cards)
         except Exception:

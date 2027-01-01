@@ -2127,6 +2127,36 @@ def render_superadmin_cabinet() -> None:
             border: 1.5px solid #fcd34d !important; color: #78350f !important; border-radius: 10px !important;
         }
         </style>""", unsafe_allow_html=True)
+        with st.container(border=True):
+            from kb_engine.autopilot_core import control_daemon_proc, get_effective_budget, load_all_proc_states, load_budget_cfg, save_budget_cfg
+            _bcfg = load_budget_cfg()
+            _pstates = load_all_proc_states()
+            st.markdown("#### 🤖 Автопилот Ядра 2.0 (3 специализированных демона · Приоритетный бюджет и Zero-Loss)")
+            _bc = st.columns(5, vertical_alignment="bottom")
+            _new_tot = _bc[0].number_input("Общий потолок $/сут", min_value=0.5, max_value=200.0, value=float(_bcfg.get("total_daily_cap_usd", 10.0)), step=0.5, key="ap_cap_tot")
+            _new_w = _bc[1].number_input("P1 Воркер $/сут", min_value=0.0, max_value=200.0, value=float(_bcfg.get("worker_daily_usd", 5.0)), step=0.5, key="ap_cap_w")
+            _new_d1 = _bc[2].number_input("P2 Демон №1 $/сут", min_value=0.0, max_value=200.0, value=float(_bcfg.get("daemon_1_daily_usd", 1.0)), step=0.25, key="ap_cap_d1")
+            _new_d2 = _bc[3].number_input("P3 Демон №2 $/сут", min_value=0.0, max_value=200.0, value=float(_bcfg.get("daemon_2_daily_usd", 2.5)), step=0.25, key="ap_cap_d2")
+            _new_d3 = _bc[4].number_input("P4 Демон №3 $/сут", min_value=0.0, max_value=200.0, value=float(_bcfg.get("daemon_3_daily_usd", 1.5)), step=0.25, key="ap_cap_d3")
+            if (_new_tot != _bcfg.get("total_daily_cap_usd") or _new_w != _bcfg.get("worker_daily_usd") or _new_d1 != _bcfg.get("daemon_1_daily_usd") or _new_d2 != _bcfg.get("daemon_2_daily_usd") or _new_d3 != _bcfg.get("daemon_3_daily_usd")):
+                _bcfg.update({"total_daily_cap_usd": _new_tot, "worker_daily_usd": _new_w, "daemon_1_daily_usd": _new_d1, "daemon_2_daily_usd": _new_d2, "daemon_3_daily_usd": _new_d3})
+                save_budget_cfg(_bcfg)
+            for _did, _dname in [("daemon_1", "🧹 Демон №1: Санитар БД и Цитаты"), ("daemon_2", "⚖️ Демон №2: ИИ-Арбитр карточек (95%+)"), ("daemon_3", "🧠 Демон №3: Синтезатор гипотез и Здоровья")]:
+                _ds = _pstates.get(_did, {})
+                _dst = str(_ds.get("status") or "stopped")
+                _eb = get_effective_budget(_did)
+                _ico = {"running": "🟢", "paused_user": "⏸️", "stopped": "⏹️", "yielding": "🟡", "paused_budget": "🔴"}.get(_dst, "⚪")
+                _c1, _c2, _c3, _b1, _b2, _b3 = st.columns([2.5, 2.0, 1.3, 0.75, 0.75, 0.75], vertical_alignment="center")
+                _c1.markdown(f"**{_ico} {_dname}** (`{_dst}`)  \n`{str(_ds.get('task_title') or 'Ожидание')[:65]}`")
+                _dn, _tt = int(_ds.get("done") or 0), max(1, int(_ds.get("total") or 1))
+                _c2.progress(min(1.0, _dn / _tt), text=f"{_dn}/{_tt} · ETA ~{_ds.get('eta_min',0)} мин · ~${float(_ds.get('est_rem_usd',0)):.3f}")
+                _c3.markdown(f"Расход: **${_eb['spent_usd']:.4f}**  \nДоступно: **${_eb['eff_rem_usd']:.2f}**")
+                if _b1.button("▶️", key=f"ap_st_{_did}", help="Запустить", disabled=(_dst == "running"), use_container_width=True):
+                    control_daemon_proc(_did, "start"); st.rerun()
+                if _b2.button("⏸️", key=f"ap_pa_{_did}", help="Пауза", disabled=(_dst not in ("running", "yielding")), use_container_width=True):
+                    control_daemon_proc(_did, "pause"); st.rerun()
+                if _b3.button("⏹️", key=f"ap_sp_{_did}", help="Остановить", disabled=(_dst == "stopped"), use_container_width=True):
+                    control_daemon_proc(_did, "stop"); st.rerun()
         with st.container(key="kb_audit_exp"):
             with st.expander("🗂️ Верификация БД, внешний экспертный аудит и поиск по Единой базе знаний", expanded=False):
                 import importlib.util as _ilu; _sp_ea = _ilu.spec_from_file_location('external_audit_excel', str(Path(__file__).resolve().parent / 'kb_engine' / 'external_audit_excel.py')); _ea = _ilu.module_from_spec(_sp_ea); _sp_ea.loader.exec_module(_ea); calc_audit_sample_metrics, query_audit_pool, build_audit_excel_bytes, parse_and_apply_audit_excel = _ea.calc_audit_sample_metrics, _ea.query_audit_pool, _ea.build_audit_excel_bytes, _ea.parse_and_apply_audit_excel

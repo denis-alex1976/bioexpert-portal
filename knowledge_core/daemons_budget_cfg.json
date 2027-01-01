@@ -1,0 +1,8 @@
+{
+  "total_daily_cap_usd": 10.0,
+  "worker_daily_usd": 5.0,
+  "daemon_1_daily_usd": 1.0,
+  "daemon_2_daily_usd": 2.5,
+  "daemon_3_daily_usd": 1.5,
+  "auto_promote_threshold": 0.9
+}

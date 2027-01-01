@@ -1,6 +1,6 @@
 {
-  "version": "1.0.10",
-  "updated_at": "2026-12-23",
+  "version": "1.1.0",
+  "updated_at": "2027-01-01",
   "valid_modules": [
     "biochemistry_cattle",
     "rations_cattle",
@@ -366,6 +366,42 @@
         "ru": "Алкалоз рубца",
         "en": "Ruminal alkalosis"
       }
+    },
+    "hyp_mineral_imbalance_growing_cattle": {
+      "title": {
+        "ru": "Дисбаланс минералов в рационе растущего/откормочного мясного КРС",
+        "en": "Mineral imbalance in growing/finishing beef cattle ration"
+      }
+    },
+    "hyp_mineral_imbalance_pregnant_cows": {
+      "title": {
+        "ru": "Дисбаланс минералов в рационе стельных мясных коров",
+        "en": "Mineral imbalance in pregnant beef cow ration"
+      }
+    },
+    "hyp_body_composition_gain_mismatch": {
+      "title": {
+        "ru": "Несоответствие состава прироста (жир/белок) ожидаемому для массы и скорости роста",
+        "en": "Mismatch of gain composition (fat/protein) vs expected for body weight and growth rate"
+      }
+    },
+    "hyp_mineral_early_lactation": {
+      "title": {
+        "ru": "Дефицит минералов у лактирующих мясных коров в раннюю лактацию",
+        "en": "Mineral deficiency in early-lactation beef cows"
+      }
+    },
+    "hyp_dmi_prediction_error": {
+      "title": {
+        "ru": "Ошибка прогноза потребления сухого вещества (DMI) у откармливаемого КРС",
+        "en": "Dry matter intake (DMI) prediction error in feedlot cattle"
+      }
+    },
+    "hyp_initial_bw_dmi_linear": {
+      "title": {
+        "ru": "Начальная живая масса линейно связана с потреблением сухого вещества у откормочного КРС",
+        "en": "Initial body weight is linearly related to dry matter intake in feedlot cattle"
+      }
     }
   },
   "signal_code": {
@@ -723,7 +759,15 @@
         "альбумин/глобулин"
       ],
       "reference_source": "VCP-54-447 (MF-261223-062)"
-    }
+    },
+    "ketone_bodies": "BHB",
+    "haptoglobin": "HAPTOGLOBIN",
+    "progesterone": "PROGESTERONE",
+    "tnf_alpha": "TNF_ALPHA",
+    "alpha_amylase": "ALPHA_AMYLASE",
+    "ceruloplasmin": "CERULOPLASMIN",
+    "t3": "T3",
+    "t4": "T4"
   },
   "exclusion_rules": [
     {
@@ -884,5 +928,21 @@
         "why": "Ранний контроль энергетического истощения новорождённого телёнка"
       }
     ]
-  }
+  },
+  "clinical_exam_signs": [
+    "anestrus",
+    "heart_rate",
+    "body_condition_score",
+    "body_temperature",
+    "rectal_temperature",
+    "heart_rhythm",
+    "heart_sound_intensity",
+    "skin_turgor_neck",
+    "estrus_behavior",
+    "ovulation",
+    "tail_hair_loss",
+    "diarrhea",
+    "rumen_motility",
+    "milk_yield"
+  ]
 }
