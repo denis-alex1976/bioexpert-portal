@@ -152,3 +152,28 @@ def control_daemon_proc(proc_id: str, action: str):
         if _is_pid_alive(pid):
             subprocess.run(["taskkill", "/PID", str(pid), "/F"], creationflags=0x08000000, stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         update_proc_state(proc_id, status="stopped", pid=0, task_title="Остановлен пользователем")
+
+def replay_pending_commits(proc_id: str) -> int:
+    pf = PENDING_DIR / f"{proc_id}.jsonl"
+    if not pf.exists() or pf.stat().st_size == 0:
+        return 0
+    lines = [ln for ln in pf.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
+    cx = sqlite3.connect(str(DB_PATH), timeout=30.0)
+    cx.execute("PRAGMA busy_timeout=60000;")
+    applied = 0
+    for ln in lines:
+        rec = json.loads(ln)
+        for _att in range(8):
+            try:
+                cx.execute("BEGIN IMMEDIATE;")
+                for q, pr in rec.get("ops", []):
+                    cx.execute(q, pr)
+                cx.commit()
+                applied += 1; break
+            except sqlite3.OperationalError as _oe:
+                cx.rollback()
+                if "locked" in str(_oe).lower() and _att < 7: time.sleep(0.2 * (_att + 1)); continue
+                raise
+    cx.close()
+    pf.unlink(missing_ok=True)
+    return applied
