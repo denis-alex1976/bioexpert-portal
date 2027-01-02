@@ -1857,7 +1857,7 @@ def backfill_quotes_from_local_pdf(api_key: str, source_name: str, file_name: st
     if not pdf_p or not pdf_p.exists(): return {"pages_done": 0, "updated": 0, "remaining_cards": 0, "usd": 0.0, "error": "PDF не найден"}
     cx = sqlite3.connect("knowledge_core/kb.sqlite", timeout=60.0); cx.row_factory = sqlite3.Row
     pat = f"%{str(source_name or '')[:42]}%" if len(str(source_name or "").strip()) >= 8 else f"%{str(file_name or '').replace('.pdf','')[:40]}%"
-    rows = cx.execute("SELECT mf_id, page_num, fact_summary, source_tier, status, quality_notes, sources_json FROM cards WHERE sources_json LIKE ? AND LENGTH(TRIM(COALESCE(exact_quote,''))) < 15 AND COALESCE(quality_notes,'') NOT LIKE '%quote_not_found%' ORDER BY page_num ASC, rowid ASC", (pat,)).fetchall()
+    rows = cx.execute("SELECT mf_id, page_num, fact_summary, source_tier, status, quality_notes, sources_json FROM cards WHERE sources_json LIKE ? AND (LENGTH(TRIM(COALESCE(exact_quote,''))) < 15 OR (LENGTH(TRIM(COALESCE(exact_quote,''))) < 90 AND COALESCE(quality_notes,'') LIKE 'reasoner_keep%')) AND COALESCE(quality_notes,'') NOT LIKE '%quote_not_found%' ORDER BY page_num ASC, rowid ASC", (pat,)).fetchall()
     if not rows: cx.close(); return {"pages_done": 0, "updated": 0, "remaining_cards": 0, "usd": 0.0, "error": ""}
     by_pg: Dict[int, List[Any]] = {}
     for r in rows:
