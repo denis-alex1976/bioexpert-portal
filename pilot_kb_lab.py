@@ -1688,12 +1688,11 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
     cx.close()
     if target_status == "partially_confirmed":
         sys_p = (
-            "Ты строгий научный рецензент базы знаний Биоэксперт. Задача: решить, заслуживает ли карточка перевода из partially_confirmed в высший статус confirmed. "
-            "ЗАПРЕЩЕНО додумывать, экстраполировать или опираться на общие знания при отсутствии дословной цитаты! "
-            "Верни ТОЛЬКО JSON: {\"decisions\":[{\"mf_id\":\"...\",\"action\":\"CONFIRM|DEPRECATE|KEEP\",\"note\":\"краткое пояснение до 140 симв.\"}]}. "
-            "Правила: 1) CONFIRM — ТОЛЬКО если quote непустая (>=15 симв.), источник (sources) указан, и КАЖДОЕ число, вид животных и утверждение в fact на 100% дословно подтверждаются цитатой quote без малейших искажений; "
-            "2) DEPRECATE — если quote искажена OCR, противоречит fact или содержит научную/числовую ошибку; "
-            "3) KEEP — во всех остальных случаях (если quote пустая, неполная или fact шире цитаты)."
+            "Ты строгий научный рецензент базы знаний Биоэксперт. Реши судьбу карточки (partially_confirmed -> confirmed) И попутно заполни пустые структурированные поля строго по тексту fact/quote (если данных нет — пустая строка, не выдумывать!). "
+            "Верни ТОЛЬКО JSON: {\"decisions\":[{\"mf_id\":\"...\",\"action\":\"CONFIRM|DEPRECATE|KEEP\",\"note\":\"до 120 симв.\",\"nosology\":\"КОД_ИЗ_КАТАЛОГА_ИЛИ_ПУСТО\",\"macro\":\"макропризнаки вскрытия\",\"signs\":\"клиника\",\"protocol\":\"протокол врача\",\"sampling\":\"биоматериал/группа/условия\",\"econ\":\"влияние на продуктивность/ущерб\",\"gaps\":\"почему неполных старых анализов мало\",\"matrix\":\"serum|plasma|whole_blood|milk|swab|feces|tissue_organ|feed\",\"age\":\"neonate|calf|heifer|lactating|dry|adult|piglet|grower|broiler|layer\"}]}. "
+            "Правила: 1) CONFIRM — если quote непустая (>=15 симв.), источник указан, а ключевой факт и ВСЕ числа/единицы/дозы из fact подтверждаются цитатой (допускается точный перевод EN->RU, контекст колонки таблицы и общеизвестное базовое биохимическое определение без новых цифр/доз); "
+            "2) DEPRECATE — если quote искажена OCR, противоречит fact или содержит числовую/научную ошибку; "
+            "3) KEEP — если quote пустая или ключевая цифра/доза из fact не подтверждена цитатой."
         )
     else:
         sys_p = (
@@ -1732,6 +1731,11 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
         if act == "CONFIRM" and target_status == "partially_confirmed" and len(str(r["exact_quote"] or "").strip()) < 15:
             act = "KEEP"
             nt = "Нет дословной цитаты (>=15 симв.) для высшего статуса confirmed"
+        _valid_nos = set(json.loads(Path("knowledge_core/taxonomy_enums.json").read_text(encoding="utf-8"))["nosology_catalog"].keys()) if Path("knowledge_core/taxonomy_enums.json").exists() else set()
+        _nos = str(dc.get("nosology") or "").strip().upper()
+        if _nos not in _valid_nos: _nos = ""
+        _sp_j = json.dumps({"spec": str(dc.get("sampling") or "").strip()}, ensure_ascii=False) if str(dc.get("sampling") or "").strip() else ""
+        cx.execute("UPDATE cards SET nosology_canon=COALESCE(NULLIF(nosology_canon,''),NULLIF(?,'')), macroscopic_findings=COALESCE(NULLIF(macroscopic_findings,''),NULLIF(?,'')), clinical_signs=COALESCE(NULLIF(clinical_signs,''),NULLIF(?,'')), actionable_protocol=COALESCE(NULLIF(actionable_protocol,''),NULLIF(?,'')), sampling_spec_json=CASE WHEN COALESCE(sampling_spec_json,'') IN ('','{}') AND ?!='' THEN ? ELSE sampling_spec_json END, econ_and_prod_impact=COALESCE(NULLIF(econ_and_prod_impact,''),NULLIF(?,'')), prerequisite_gaps_note=COALESCE(NULLIF(prerequisite_gaps_note,''),NULLIF(?,'')), matrix_type=COALESCE(NULLIF(matrix_type,''),NULLIF(?,'')), age_group=COALESCE(NULLIF(age_group,''),NULLIF(?,'')) WHERE mf_id=?", (_nos, str(dc.get("macro") or "").strip()[:400], str(dc.get("signs") or "").strip()[:400], str(dc.get("protocol") or "").strip()[:400], _sp_j, _sp_j, str(dc.get("econ") or "").strip()[:300], str(dc.get("gaps") or "").strip()[:300], str(dc.get("matrix") or "").strip()[:40], str(dc.get("age") or "").strip()[:40], mid))
         if act == "CONFIRM":
             _new_st = "confirmed" if target_status == "partially_confirmed" else "partially_confirmed"
             cx.execute("UPDATE cards SET status=?, quality_notes=? WHERE mf_id=?", (_new_st, f"reasoner_ok: {nt}"[:240], mid))
@@ -1884,7 +1888,7 @@ def backfill_quotes_from_local_pdf(api_key: str, source_name: str, file_name: st
             for r in by_pg[pg]: cx.execute("UPDATE cards SET quality_notes=TRIM(COALESCE(quality_notes,'') || '; quote_not_found', '; ') WHERE mf_id=?", (r["mf_id"],))
             continue
         req = [{"mf_id": r["mf_id"], "fact_summary": r["fact_summary"]} for r in by_pg[pg]]
-        sys_p = 'Извлеки ДОСЛОВНУЮ цитату НА ЯЗЫКЕ ОРИГИНАЛА (EN/RU, 20-240 симв., в одну строку без переносов), подтверждающую fact_summary. Не переводи! Если нет - "". JSON: {"quotes":[{"mf_id":"...","quote":"..."}]}.'
+        sys_p = 'Извлеки ДОСЛОВНУЮ цитату НА ЯЗЫКЕ ОРИГИНАЛА (EN/RU, 40-650 симв., полными предложениями со всеми цифрами, единицами и контекстом, без обрезкиов), подтверждающую fact_summary. Не переводи! Если нет - "". JSON: {"quotes":[{"mf_id":"...","quote":"..."}]}.'
         try:
             res, stb = _call_deepseek_single_batch(f"ТЕКСТ:\n{blob}\n\nКАРТОЧКИ:\n{json.dumps(req, ensure_ascii=False)}", api_key, "deepseek-chat", custom_sys=sys_p)
             b_usd += float((stb or {}).get("usd", 0.0) or 0.0)

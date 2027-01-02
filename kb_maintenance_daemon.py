@@ -113,7 +113,7 @@ def _step_reasoner_cards(api_key: str, priority_only: bool = False, parallel_bat
     cx = sqlite3.connect(DB_PATH, timeout=60.0)
     seq = [("conflict", "cattle"), ("conflict", "Все"), ("unverified", "cattle"), ("unverified", "Все")] if priority_only else [("partially_confirmed", "cattle"), ("partially_confirmed", "Все")]
     for st_n, sh in seq:
-        q = "SELECT COUNT(*) FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep%'"
+        q = "SELECT COUNT(*) FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep_final:%'"
         p = [st_n] + (["cattle"] if sh == "cattle" else [])
         if sh == "cattle": q += " AND species_shard=?"
         if st_n == "partially_confirmed": q += " AND LENGTH(TRIM(COALESCE(exact_quote,''))) >= 15"

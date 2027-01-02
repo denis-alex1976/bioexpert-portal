@@ -84,6 +84,7 @@ def step_extract_table_matrix(api_key: str) -> tuple:
             md_tabs = "\n\n".join(t.to_markdown() for t in tabs.tables[:3])[:5500]
             found_txt = f"Источник: {src_name} | Стр. {found_pg}\n{md_tabs}"
             st["cur_hash"], st["cur_page"] = target.stem, pno + 1
+            _save_state(st)
             break
     doc.close()
     if not found_txt:

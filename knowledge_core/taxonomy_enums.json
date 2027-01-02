@@ -1,0 +1,413 @@
+{
+  "causal_stage": [
+    "STAGE_1_PREDISPOSING",
+    "STAGE_2_COMPENSATION",
+    "STAGE_3_DECOMPENSATION",
+    "STAGE_4_CLINICAL",
+    "STAGE_5_TERMINAL_LESION",
+    "STAGE_6_INTERVENTION_ECON"
+  ],
+  "organ_system": [
+    "HEPATOBILIARY",
+    "RESPIRATORY",
+    "GASTROINTESTINAL",
+    "REPRODUCTIVE_UDDER",
+    "HEMATOPOIETIC_IMMUNE",
+    "MUSCULOSKELETAL",
+    "SYSTEMIC_METABOLIC",
+    "MULTI_ORGAN"
+  ],
+  "clinical_role": [
+    "DIAG_SCREENING",
+    "DIAG_CONFIRM",
+    "PATHOGENESIS_LESION",
+    "DIFF_DIAGNOSIS",
+    "THERAPY_PREVENTION",
+    "WITHDRAWAL_NUTRITION",
+    "MONITORING",
+    "PROGNOSIS"
+  ],
+  "diagnostic_value_tier": [
+    "TIER_1_MUST_HAVE",
+    "TIER_2_DIFFERENTIAL",
+    "TIER_3_DEEP_AUDIT"
+  ],
+  "clinical_significance": [
+    "NORMAL",
+    "GREY_ZONE",
+    "LOW_ALERT",
+    "HIGH_ALERT",
+    "PATHOGNOMONIC",
+    "SCREENING"
+  ],
+  "nosology_catalog": {
+    "KETOSIS_SUBCLINICAL": [
+      "кетоз",
+      "ketos",
+      "бгб",
+      "bhb",
+      "бета-гидроксибутират",
+      "ацетонем"
+    ],
+    "FATTY_LIVER": [
+      "жиров дистроф печен",
+      "жиров гепатоз",
+      "fatty liver",
+      "стеатоз печен",
+      "нэжк",
+      "nefa"
+    ],
+    "RUMINAL_ACIDOSIS": [
+      "ацидоз рубц",
+      "sara",
+      "ruminal acidosis",
+      "молочнокисл ацидоз",
+      "лактат рубц"
+    ],
+    "HYPOCALCEMIA": [
+      "гипокальцием",
+      "родильн парез",
+      "milk fever",
+      "hypocalcem"
+    ],
+    "HYPOMAGNESEMIA": [
+      "гипомагнием",
+      "пастбищн тетан",
+      "hypomagnesem"
+    ],
+    "BRD_PASTEURELLOSIS": [
+      "пастереллез",
+      "mannheimia",
+      "pasteurella",
+      "плевропневмон",
+      "бронхопневмон",
+      "brd"
+    ],
+    "MYCOPLASMOSIS": [
+      "микоплазм",
+      "mycoplasma bovis",
+      "mycoplasma"
+    ],
+    "BVDV": [
+      "вирусн диаре",
+      "bvdv",
+      "вд-бс"
+    ],
+    "IBR": [
+      "инфекционн ринотрахеит",
+      "ирт",
+      "bohv-1",
+      "ibr"
+    ],
+    "PI3_BRSV": [
+      "парагрипп-3",
+      "пг-3",
+      "респираторно-синцитиальн",
+      "brsv"
+    ],
+    "MASTITIS": [
+      "мастит",
+      "mastitis",
+      "соматическ клет",
+      "scc"
+    ],
+    "ENDOMETRITIS": [
+      "эндометрит",
+      "метрит",
+      "endometrit",
+      "задержан послед"
+    ],
+    "SALMONELLOSIS": [
+      "сальмонелл",
+      "salmonell"
+    ],
+    "CLOSTRIDIOSIS": [
+      "клострид",
+      "clostrid",
+      "энтеротоксем"
+    ],
+    "COLIBACILLOSIS": [
+      "колибактериоз",
+      "escherichia coli",
+      "e. coli",
+      "k99"
+    ],
+    "CRYPTOSPORIDIOSIS": [
+      "криптоспорид",
+      "cryptosporid"
+    ],
+    "ROTAVIRUS_CORONAVIRUS": [
+      "ротавирус",
+      "коронавирус",
+      "rotavirus",
+      "coronavirus"
+    ],
+    "NEONATAL_DIARRHEA": [
+      "диаре телят",
+      "неонатальн диаре",
+      "диспепс"
+    ],
+    "BOVINE_LEUKOSIS": [
+      "лейкоз крс",
+      "blv",
+      "bovine leukemia"
+    ],
+    "LEPTOSPIROSIS": [
+      "лептоспироз",
+      "leptospir"
+    ],
+    "BRUCELLOSIS": [
+      "бруцеллез",
+      "brucell"
+    ],
+    "TUBERCULOSIS": [
+      "туберкулез",
+      "mycobacterium bovis"
+    ],
+    "FMD": [
+      "ящур",
+      "foot-and-mouth"
+    ],
+    "LUMPY_SKIN": [
+      "нодулярн дерматит",
+      "lumpy skin"
+    ],
+    "RABIES": [
+      "бешенств",
+      "rabies"
+    ],
+    "ASF_CSF": [
+      "африканск чум свиней",
+      "ачс",
+      "классическ чум свиней",
+      "кчс"
+    ],
+    "PRRS": [
+      "ррсс",
+      "prrs"
+    ],
+    "CIRCOVIRUS": [
+      "цирковирус",
+      "pcv2"
+    ],
+    "NEWCASTLE_IB": [
+      "ньюкаслск болезн",
+      "инфекционн бронхит кур",
+      "ибк"
+    ],
+    "COCCIDIOSIS": [
+      "кокцидиоз",
+      "эймериоз",
+      "eimeria"
+    ],
+    "FASCIOLIASIS": [
+      "фасциолез",
+      "fasciola"
+    ],
+    "LAMINITIS_HOOF": [
+      "ламинит",
+      "пододерматит",
+      "пальцев дерматит",
+      "mortellaro",
+      "хромот"
+    ],
+    "ABOMASAL_DISPLACEMENT": [
+      "смещен сычуг",
+      "abomasal displacement"
+    ],
+    "MYCOTOXICOSIS": [
+      "микотоксин",
+      "афлатоксин",
+      "зеараленон",
+      "вомитоксин",
+      "t-2 токсин",
+      "охратоксин"
+    ],
+    "SEPSIS_MODS": [
+      "сепсис",
+      "септицем",
+      "полиорганн недостаточн",
+      "эндотоксем"
+    ],
+    "ENDEMIC_GOITER": [
+      "эндемическ зоб",
+      "struma endemica",
+      "йодн дефицит",
+      "дефицит йода"
+    ],
+    "DERMATOPHYTOSIS": [
+      "трихофит",
+      "микроспор",
+      "стригущ лишай",
+      "дерматофитоз",
+      "trichophyton",
+      "microsporum"
+    ],
+    "EDEMA_DISEASE_SWINE": [
+      "отечн болезн",
+      "веротоксин",
+      "vt2e",
+      "edema disease"
+    ],
+    "SWINE_ERYSIPELAS": [
+      "рож свиней",
+      "erysipelothrix",
+      "рожист"
+    ],
+    "AUJESZKY_DISEASE": [
+      "ауески",
+      "псевдобешенств",
+      "aujeszky",
+      "prv"
+    ],
+    "PARVOVIRUS_SWINE": [
+      "парвовирус",
+      "parvovirus",
+      "ппвс"
+    ],
+    "PIROPLASMOSIS_BABESIOSIS": [
+      "пироплазмоз",
+      "бабезиоз",
+      "babesia",
+      "piroplasma"
+    ],
+    "ANAPLASMOSIS": [
+      "анаплазмоз",
+      "anaplasma"
+    ],
+    "THEILERIOSIS": [
+      "тейлериоз",
+      "theileria"
+    ],
+    "CHLAMYDIOSIS": [
+      "хламидиоз",
+      "chlamydia",
+      "chlamydophila"
+    ],
+    "CAMPYLOBACTERIOSIS": [
+      "кампилобактериоз",
+      "campylobacter",
+      "вибриоз"
+    ],
+    "TRICHOMONIASIS": [
+      "трихомоноз",
+      "trichomonas",
+      "tritrichomonas"
+    ],
+    "LISTERIOSIS": [
+      "листериоз",
+      "listeria"
+    ],
+    "ANTHRAX": [
+      "сибирск язв",
+      "bacillus anthracis",
+      "anthrax"
+    ],
+    "NECROBACILLOSIS": [
+      "некробактериоз",
+      "fusobacterium necrophorum",
+      "копытн гнил"
+    ],
+    "ACTINOBACILLOSIS": [
+      "актинобациллез",
+      "актиномикоз",
+      "actinobacillus",
+      "actinomyces"
+    ],
+    "HISTOMONOSIS": [
+      "гистомоноз",
+      "histomonas",
+      "черн головк"
+    ],
+    "MAREK_DISEASE": [
+      "марека",
+      "marek"
+    ],
+    "GUMBORO_IBD": [
+      "гамборо",
+      "бурсальн болезн",
+      "ибб",
+      "gumboro",
+      "bursal disease"
+    ],
+    "HYPOVITAMINOSIS_ADE_SE": [
+      "гиповитаминоз",
+      "авитаминоз",
+      "дефицит селен",
+      "беломышечн болезн",
+      "дефицит витамин"
+    ],
+    "OSTEODYSTROPHY_RICKETS": [
+      "остеодистроф",
+      "рахит",
+      "остеомаляц",
+      "rickets",
+      "osteodystroph"
+    ],
+    "RUMINAL_TYMPANY": [
+      "тимпан",
+      "вздут рубц",
+      "bloat"
+    ],
+    "OMASAL_ABOMASAL_IMPACTION": [
+      "завал книжк",
+      "закупорк книжк",
+      "гипотон преджелудк",
+      "атон преджелудк"
+    ],
+    "RETAINED_PLACENTA": [
+      "задержан послед",
+      "retained placenta"
+    ],
+    "VON_WILLEBRAND_COAGULOPATHY": [
+      "виллебранд",
+      "vwd",
+      "коагулопат",
+      "тромбоцитопен",
+      "двс-синдром"
+    ],
+    "DIABETES_MELLITUS": [
+      "сахарн диабет",
+      "инсулинорезистентн",
+      "diabetes mellitus"
+    ],
+    "NEPHROPATHY_NEPHRITIS": [
+      "нефрит",
+      "нефроз",
+      "нефропат",
+      "протеинур",
+      "почечн недостаточн",
+      "гломерулонефрит"
+    ],
+    "HEPATITIS_CHOLANGITIS": [
+      "гепатит",
+      "холангит",
+      "холецистит",
+      "желтух",
+      "цирроз печен"
+    ],
+    "PLEUROPNEUMONIA_SWINE": [
+      "актинобациллярн плевропневмон",
+      "апп",
+      "actinobacillus pleuropneumoniae"
+    ],
+    "MYCOPLASMA_HYOPNEUMONIAE": [
+      "энзоотическ пневмон свиней",
+      "mycoplasma hyopneumoniae"
+    ],
+    "CANINE_PARVO_DISTEMPER": [
+      "чум плотоядн",
+      "парвовирусн энтерит",
+      "panleukopenia",
+      "панлейкопен"
+    ],
+    "HELMINTHIASIS_GENERAL": [
+      "гельминтоз",
+      "стронгилят",
+      "диктиокаулез",
+      "аскаридоз",
+      "мониезиоз",
+      "трихоцефалез"
+    ]
+  }
+}
