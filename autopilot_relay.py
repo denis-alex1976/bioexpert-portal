@@ -22,7 +22,7 @@ def _has_work(pid: str) -> bool:
             tot_p = len(list(PDF_ROOT.rglob("*.pdf"))) if PDF_ROOT.exists() else 114
             return done_c < max(1, tot_p)
         if pid == "daemon_1":
-            return cx.execute("SELECT COUNT(*) FROM cards WHERE status='partially_confirmed' AND LENGTH(TRIM(COALESCE(exact_quote,'')))<15").fetchone()[0] > 0
+            return cx.execute("SELECT COUNT(*) FROM cards WHERE status != 'deprecated' AND (LENGTH(TRIM(COALESCE(exact_quote,''))) < 15 OR (LENGTH(TRIM(COALESCE(exact_quote,''))) < 90 AND COALESCE(quality_notes,'') LIKE 'reasoner_keep%')) AND COALESCE(quality_notes,'') NOT LIKE '%quote_not_found%'").fetchone()[0] > 0
     finally: cx.close()
     return False
 

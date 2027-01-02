@@ -112,7 +112,7 @@ def load_all_proc_states() -> dict:
         try: legacy = json.loads(STATE_PATH.read_text(encoding="utf-8-sig"))
         except Exception: legacy = {}
     st = {}
-    for k in ["worker", "daemon_1", "daemon_2", "daemon_3"]:
+    for k in ["worker", "daemon_classifier", "daemon_1", "daemon_2", "daemon_3"]:
         pf = _proc_state_file(k)
         row = None
         if pf.exists():
