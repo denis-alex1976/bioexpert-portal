@@ -2125,6 +2125,15 @@ def render_superadmin_cabinet() -> None:
                 _bc[2].number_input('P2 Демон №1 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_1_daily_usd', 1.0)), step=0.25, key='ap_cap_d1', on_change=_on_p_cap_chg)
                 _bc[3].number_input('P3 Демон №2 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_2_daily_usd', 2.5)), step=0.25, key='ap_cap_d2', on_change=_on_p_cap_chg)
                 _bc[4].number_input('P4 Демон №3 $/сут', min_value=0.0, max_value=200.0, value=float(_bcfg.get('daemon_3_daily_usd', 1.5)), step=0.25, key='ap_cap_d3', on_change=_on_p_cap_chg)
+                _cs0 = _pstates.get('daemon_classifier', {})
+                _cc1, _cc2, _cc3, _cb1 = st.columns([3.2, 2.3, 1.4, 1.56], vertical_alignment='center')
+                _cc1.markdown(f"**🧭 Демон №0: Классификатор таксономии и графа** (`{_cs0.get('status', 'completed')}`)")
+                _cc1.caption(str(_cs0.get('task_title') or 'Детерминированная разметка 33 655 карт. и графа causal_links (0 API)')[:85])
+                _cdn, _ctt = int(_cs0.get('done') or 33655), max(1, int(_cs0.get('total') or 33655))
+                _cc2.progress(min(1.0, _cdn / _ctt), text=f"{_cdn}/{_ctt} · 0.0000 USD (локально)")
+                _cc3.markdown("Расход: **0.0000 USD**  \nТариф: **0 API**")
+                if _cb1.button('▶️ Обновить граф', key='ap_run_cls0', help='Запустить детерминированную классификацию (0 USD)', use_container_width=True):
+                    import daemon_classifier as _dc0; _dc0.run_classification(); st.rerun(scope='fragment')
                 for _did, _dname in [('daemon_1', '🧹 Демон №1: Санитар БД и Цитаты'), ('daemon_2', '⚖️ Демон №2: ИИ-Арбитр карточек (95%+)'), ('daemon_3', '🧠 Демон №3: Синтезатор гипотез и Здоровья')]:
                     _ds = _pstates.get(_did, {}); _dst = str(_ds.get('status') or 'stopped'); _eb = get_effective_budget(_did)
                     _ico = {'running': '🟢', 'paused_user': '⏸️', 'stopped': '⏹️', 'yielding': '🟡', 'paused_budget': '🔴'}.get(_dst, '⚪')
