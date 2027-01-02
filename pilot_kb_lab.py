@@ -1674,7 +1674,7 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
         p_c.append(species_shard)
     _q_ext = " AND LENGTH(TRIM(COALESCE(exact_quote,''))) >= 15" if target_status == "partially_confirmed" else ""
     _tot_lim = int(batch_size) * max(1, int(parallel_batches))
-    rows = cx.execute(f"SELECT * FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep%'{sp_sql}{_q_ext} ORDER BY rowid ASC LIMIT ?", p_c + [_tot_lim]).fetchall()
+    rows = cx.execute(f"SELECT * FROM cards WHERE status=? AND COALESCE(quality_notes,'') NOT LIKE 'reasoner_keep_final:%'{sp_sql}{_q_ext} ORDER BY rowid ASC LIMIT ?", p_c + [_tot_lim]).fetchall()
     if not rows:
         cx.close(); return {"checked": 0, "confirmed": 0, "deprecated": 0, "kept": 0}
     payload = []
@@ -1684,7 +1684,7 @@ def audit_kb_conflicts_and_unverified_with_reasoner(api_key: str, target_status:
             for cf in cx.execute("SELECT conflict_with_id, detail FROM conflicts WHERE mf_id=? LIMIT 2", (r["mf_id"],)).fetchall():
                 pr = cx.execute("SELECT mf_id, species, fact_summary, exact_quote FROM cards WHERE mf_id=?", (cf["conflict_with_id"],)).fetchone()
                 if pr: peers.append({"peer_id": pr["mf_id"], "detail": cf["detail"], "peer_fact": pr["fact_summary"], "peer_quote": (pr["exact_quote"] or "")[:240]})
-        payload.append({"mf_id": r["mf_id"], "species": r["species"], "sources": r["sources_json"], "quality_notes": r["quality_notes"], "fact": r["fact_summary"], "mechanism": (r["pathogenesis_chain"] or "")[:200], "quote": (r["exact_quote"] or "")[:320], "peers": peers})
+        payload.append({"mf_id": r["mf_id"], "species": r["species"], "sources": r["sources_json"], "quality_notes": r["quality_notes"], "fact": r["fact_summary"], "mechanism": (r["pathogenesis_chain"] or "")[:200], "quote": (r["exact_quote"] or "")[:650], "peers": peers})
     cx.close()
     if target_status == "partially_confirmed":
         sys_p = (
