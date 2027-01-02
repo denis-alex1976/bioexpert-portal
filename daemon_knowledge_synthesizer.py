@@ -43,7 +43,9 @@ def _refresh_profile_health():
 def main():
     replay_pending_commits(PROC_ID)
     update_proc_state(PROC_ID, status="running", pid=os.getpid(), task_title="Инициализация Синтезатора знаний", force_start=True)
+    _syn_tick = 0
     while True:
+        _syn_tick += 1
         st = load_all_proc_states().get(PROC_ID, {})
         if st.get("status") in ("paused_user", "stopped"):
             if st.get("status") == "stopped": break
