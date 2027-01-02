@@ -2133,7 +2133,7 @@ def render_superadmin_cabinet() -> None:
                 _cc2.progress(min(1.0, _cdn / _ctt), text=f"{_cdn}/{_ctt} · 0.0000 USD (локально)")
                 _cc3.markdown("Расход: **0.0000 USD**  \nТариф: **0 API**")
                 if _cb1.button('▶️ Обновить граф', key='ap_run_cls0', help='Запустить детерминированную классификацию (0 USD)', use_container_width=True):
-                    import daemon_classifier as _dc0; _dc0.run_classification(); st.rerun(scope='fragment')
+                    import importlib.util as _iu; _sp0 = _iu.spec_from_file_location('daemon_classifier', Path(__file__).resolve().parent / 'daemon_classifier.py'); _dc0 = _iu.module_from_spec(_sp0); _sp0.loader.exec_module(_dc0); _dc0.run_classification(); st.rerun(scope='fragment')
                 for _did, _dname in [('daemon_1', '🧹 Демон №1: Санитар БД и Цитаты'), ('daemon_2', '⚖️ Демон №2: ИИ-Арбитр карточек (95%+)'), ('daemon_3', '🧠 Демон №3: Синтезатор гипотез и Здоровья')]:
                     _ds = _pstates.get(_did, {}); _dst = str(_ds.get('status') or 'stopped'); _eb = get_effective_budget(_did)
                     _ico = {'running': '🟢', 'paused_user': '⏸️', 'stopped': '⏹️', 'yielding': '🟡', 'paused_budget': '🔴'}.get(_dst, '⚪')
