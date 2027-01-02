@@ -80,9 +80,12 @@ def main():
             cx.close()
             if api_key:
                 u1 = _get_ledger_usd()
-                _ca, _ma, _tlbl, _pd, _pt = step_extract_table_matrix(api_key)
-                record_process_spend(PROC_ID, max(0.0, _get_ledger_usd() - u1))
-                update_proc_state(PROC_ID, status="running", task_title=_tlbl, done=_pd, total=max(1, _pt), eta_min=round(max(0, _pt - _pd) * 0.25, 1), est_rem_usd=round(max(0, _pt - _pd) * 0.0012, 4))
+                try:
+                    _ca, _ma, _tlbl, _pd, _pt = step_extract_table_matrix(api_key)
+                    record_process_spend(PROC_ID, max(0.0, _get_ledger_usd() - u1))
+                    update_proc_state(PROC_ID, status="running", task_title=_tlbl, done=_pd, total=max(1, _pt), eta_min=round(max(0, _pt - _pd) * 0.25, 1), est_rem_usd=round(max(0, _pt - _pd) * 0.0012, 4))
+                except Exception as _et:
+                    update_proc_state(PROC_ID, status="running", task_title=f"Таблицы PDF (повтор шага): {str(_et)[:55]}")
             else:
                 update_proc_state(PROC_ID, status="running", task_title=f"В очереди гипотез: {rem_d}", done=now_a, total=max(1, now_a + rem_d), eta_min=round(rem_d * 0.12, 1), est_rem_usd=round(rem_d * 0.0008, 4))
         except Exception as e:
